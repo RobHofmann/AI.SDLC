@@ -67,7 +67,7 @@ function Get-PageTitle([string[]]$lines) {
 }
 
 # The text up to the first sentence end. A stop inside a code span, or one that a letter or digit
-# follows (as in v2.8.0), does not end the sentence, and neither does e.g., i.e., vs. or cf.
+# follows (as in v1.8.0), does not end the sentence, and neither does e.g., i.e., vs. or cf.
 function Get-FirstSentence([string]$text) {
     $inCode = $false
     for ($i = 0; $i -lt $text.Length; $i++) {

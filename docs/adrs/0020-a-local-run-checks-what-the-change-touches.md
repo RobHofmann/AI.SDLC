@@ -92,7 +92,7 @@ run may do less, as long as it never hides a finding the build would make.
 
 ## References
 
-- Issue #48, the story, which ports this from the upstream copy of the framework.
+- Issue #48, the story.
 - git merge-base and git diff, which `ChangedFiles.psm1` uses to list the change: https://git-scm.com/docs/git-merge-base
 
 ## Related

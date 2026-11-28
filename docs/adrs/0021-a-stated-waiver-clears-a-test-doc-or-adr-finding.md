@@ -81,7 +81,7 @@ person had to step in, and the reason was lost in the chat (#60).
 
 ## References
 
-- Issue #60, the story, which ports this from the upstream copy of the framework.
+- Issue #60, the story.
 - git interpret-trailers and the `%(trailers)` format: https://git-scm.com/docs/git-interpret-trailers
 
 ## Related

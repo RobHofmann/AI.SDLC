@@ -94,7 +94,7 @@ the old form stops the build loop.
 
 1. **Keep the limit of 8 criteria for both forms.** Rejected, because a story with 8 criteria is slow
    to refine and often holds more than one concern.
-2. **Use 5 criteria for the old form too.** Rejected, because every open port issue uses the old form
+2. **Use 5 criteria for the old form too.** Rejected, because every open issue of that time uses the old form
    and some have 5 to 8 criteria. A new limit on them would stop issues that a person already refined.
 3. **Change every old issue to the new form.** Rejected, because a person owns the text of an issue,
    and a rewrite gives no gain to an issue that is already refined.
