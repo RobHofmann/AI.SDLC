@@ -16,7 +16,8 @@ Each entry names its issue, as `#42`.
   `pwsh -NoProfile -File` every argument is a string, so that form stays allowed. The six rules move to
   `retiredAllow` of the pack, so `Sync-AllowRules.ps1` removes them from `.claude/settings.json`. The
   `.EXAMPLE` blocks of the pull request scripts show the `pwsh -NoProfile -File` form. A test fails on
-  any shipped allow rule that runs a `.ps1` file directly in PowerShell (#111).
+  any shipped allow rule that runs a `.ps1` file directly in PowerShell. Both scripts now take
+  `-DescriptionFile <path>`, because under `-File` a multi-line description cannot be built from a file (#111).
 - The core `ask` list now asks before `git fetch --upload-pack`, and before `--ext-diff` and `--output` on
   `git log`, `git diff` and `git show`. These options run a program or write a file. The rules match the
   short prefixes `--upl`, `--ext` and `--out`, because git accepts an unambiguous prefix of a long

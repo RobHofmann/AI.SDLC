@@ -35,7 +35,14 @@ Check-PrHygiene.ps1 is the build-side backstop for the same traps.
 PR title (single line).
 
 .PARAMETER Description
-PR description. May be multi-line; pass it as one string and let this script split it safely.
+PR description. May be multi-line; pass it as one string and let this script split it safely. Under
+`pwsh -File` every argument is a string, so pass a multi-line description with -DescriptionFile.
+Pass this or -DescriptionFile, not both.
+
+.PARAMETER DescriptionFile
+Path of a file that holds the PR description. The script reads it as UTF-8 raw text and uses it as the
+description, with every rule that applies to -Description. Pass this or -Description, not both. Throws
+when the file does not exist.
 
 .PARAMETER Repository
 Target repository as owner/name. Defaults to github.repository in aisdlc.json; when that is empty,
@@ -55,6 +62,9 @@ Test seam. A scriptblock that receives the gh argument array (string[]) and retu
 omitted, the real `gh` CLI is used. Tests pass a fake to exercise the flow offline.
 
 .EXAMPLE
+pwsh -NoProfile -File .claude/skills/github-pull-requests/scripts/New-PullRequest.ps1 -Title "Fix truncated PR descriptions" -SourceBranch 42-pr-descriptions -DescriptionFile temp/pr.md
+
+.EXAMPLE
 pwsh -NoProfile -File .claude/skills/github-pull-requests/scripts/New-PullRequest.ps1 -Title "Fix truncated PR descriptions" -SourceBranch 42-pr-descriptions -Description "Make PR creation pass the description as a file and verify the read-back. Fixes #n"
 
 .OUTPUTS
@@ -69,8 +79,11 @@ param(
     [ValidateNotNullOrEmpty()]
     [string]$Title,
 
-    [Parameter(Mandatory = $true)]
+    [Parameter()]
     [string]$Description,
+
+    [Parameter()]
+    [string]$DescriptionFile,
 
     [Parameter()]
     [string]$Repository,
@@ -101,6 +114,12 @@ if (-not $TargetBranch -and $github) { $TargetBranch = [string]$github.trunk }
 if (-not $TargetBranch) { $TargetBranch = 'main' }
 
 Import-Module (Join-Path $PSScriptRoot 'PullRequestDescription.psm1') -Force
+
+$hasDescription = $PSBoundParameters.ContainsKey('Description')
+$hasDescriptionFile = $PSBoundParameters.ContainsKey('DescriptionFile')
+if ($hasDescription -and $hasDescriptionFile) { throw 'Pass -Description or -DescriptionFile, not both.' }
+if (-not $hasDescription -and -not $hasDescriptionFile) { throw 'Pass -Description or -DescriptionFile.' }
+if ($hasDescriptionFile) { $Description = Read-PrDescriptionFile -Path $DescriptionFile }
 
 function New-PullRequest {
     param(
