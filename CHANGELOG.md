@@ -373,7 +373,9 @@ What a consumer does when it takes this release:
 - Run `Sync-AllowRules.ps1` on the update branch and commit `.claude/settings.json`. It removes the
   wide push and runner rules and adds the ask rules. Push a story branch as `git push origin <branch>`;
   any other push, a runner call with other options and `Invoke-PesterGate.ps1` now ask for a prompt.
-  `-Check` fails on a `git push` rule of your own: remove it, or the push may reach `main` (#108).
+  `-Check` fails on a `git push` allow rule that no package wrote, and `Sync-AllowRules.ps1` warns about it.
+  Remove such a wide rule of your own, because a push may then reach `main` without a prompt. Or keep it
+  and accept the warning: the gate is Advisory, so it never stops a build (#108).
 - Move a `paths.sourceRoot` or `paths.sourceRoots` folder that lies outside the repository, or behind a
   link, to a folder inside it. Every gate that reads the settings now fails until you do (#105).
 - When one of your own tests lists each file that `AiSdlcConfig.psm1` reads, such as a test of the

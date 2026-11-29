@@ -260,8 +260,8 @@ A gate that fails or cannot check prints its checks text before its own output. 
 - Mode: Advisory
 - Runs in: pull request action (as a warning), local run
 - Script: `.claude/skills/ai-sdlc-gates/scripts/Sync-AllowRules.ps1`
-- Checks: It builds the allow rules from the `allow` lists of the installed packages and fails when one is missing from `.claude/settings.json`. It does not remove a rule, and it does not check the local knowledge folder. Exit 2 means a package list or the settings file cannot be read, and exit 3 means there is no installed package to read.
-- Fix: Run `Sync-AllowRules.ps1` without `-Check` and commit `.claude/settings.json`.
+- Checks: It fails when `.claude/settings.json` misses an allow or ask rule of an installed package. It also fails on a retired rule, a wildcard over a scripts folder, or a `git push` allow rule that no package wrote. It never removes a rule, and it skips the local knowledge folder. Exit 2 means a package list or the settings file cannot be read, and exit 3 means there is no installed package to read.
+- Fix: Run `Sync-AllowRules.ps1` without `-Check` and commit `.claude/settings.json`, and remove a `git push` rule of your own by hand.
 
 ## bicep
 
