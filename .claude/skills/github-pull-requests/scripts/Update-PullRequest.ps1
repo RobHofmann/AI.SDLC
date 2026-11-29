@@ -39,10 +39,10 @@ Test seam. A scriptblock that receives the gh argument array (string[]) and retu
 omitted, the real `gh` CLI is used.
 
 .EXAMPLE
-./.claude/skills/github-pull-requests/scripts/Update-PullRequest.ps1 -Id 42 -Description (Get-Content temp/evidence.md -Raw)
+pwsh -NoProfile -File .claude/skills/github-pull-requests/scripts/Update-PullRequest.ps1 -Id 42 -Description "Show the owner on the order page. Fixes #n"
 
 .EXAMPLE
-./.claude/skills/github-pull-requests/scripts/Update-PullRequest.ps1 -Id 42 -Title "Show the owner on the order page"
+pwsh -NoProfile -File .claude/skills/github-pull-requests/scripts/Update-PullRequest.ps1 -Id 42 -Title "Show the owner on the order page"
 
 .OUTPUTS
 The read-back pull request object (number, url, title, body, isDraft). Throws when the change did not land or gh fails.

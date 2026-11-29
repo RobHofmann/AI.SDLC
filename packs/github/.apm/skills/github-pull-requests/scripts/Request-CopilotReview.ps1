@@ -40,13 +40,13 @@ Test seam. A scriptblock that receives the git argument array (string[]) and ret
 omitted, the real `git` is used, and a non-zero exit code is a failure.
 
 .EXAMPLE
-./.claude/skills/github-pull-requests/scripts/Request-CopilotReview.ps1 -Id 42
+pwsh -NoProfile -File .claude/skills/github-pull-requests/scripts/Request-CopilotReview.ps1 -Id 42
 
 .EXAMPLE
-./.claude/skills/github-pull-requests/scripts/Request-CopilotReview.ps1 -Id 42 -Repository contoso/portal -MinChangedLines 50
+pwsh -NoProfile -File .claude/skills/github-pull-requests/scripts/Request-CopilotReview.ps1 -Id 42 -Repository contoso/portal -MinChangedLines 50
 
 .EXAMPLE
-./.claude/skills/github-pull-requests/scripts/Request-CopilotReview.ps1 -Id 42 -Force
+pwsh -NoProfile -File .claude/skills/github-pull-requests/scripts/Request-CopilotReview.ps1 -Id 42 -Force
 
 .OUTPUTS
 An object with Requested (bool), Reason (string), ChangedLines (int or $null) and ReviewedCommit

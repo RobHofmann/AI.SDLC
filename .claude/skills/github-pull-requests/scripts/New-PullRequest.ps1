@@ -55,18 +55,7 @@ Test seam. A scriptblock that receives the gh argument array (string[]) and retu
 omitted, the real `gh` CLI is used. Tests pass a fake to exercise the flow offline.
 
 .EXAMPLE
-./.claude/skills/github-pull-requests/scripts/New-PullRequest.ps1 -Title "Fix truncated PR descriptions" -SourceBranch 42-pr-descriptions -Description @'
-## Summary
-
-Make PR creation pass the description as a file and verify the read-back.
-
-Fixes #n
-
-## Change
-
-- Add a tested helper.
-- Update the guidance.
-'@
+pwsh -NoProfile -File .claude/skills/github-pull-requests/scripts/New-PullRequest.ps1 -Title "Fix truncated PR descriptions" -SourceBranch 42-pr-descriptions -Description "Make PR creation pass the description as a file and verify the read-back. Fixes #n"
 
 .OUTPUTS
 On success, the read-back PR object (number, url, title, body, isDraft) with one more property,

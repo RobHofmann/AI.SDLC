@@ -11,12 +11,6 @@
     "pwsh -NoProfile -File .claude/skills/github-pull-requests/scripts/Request-CopilotReview.ps1 *",
     "pwsh .claude/skills/github-pull-requests/scripts/Update-PullRequest.ps1 *",
     "pwsh .claude/skills/github-pull-requests/scripts/Request-CopilotReview.ps1 *",
-    "PowerShell(./.claude/skills/github-pull-requests/scripts/New-PullRequest.ps1 *)",
-    "PowerShell(./.claude/skills/github-pull-requests/scripts/Update-PullRequest.ps1 *)",
-    "PowerShell(& ./.claude/skills/github-pull-requests/scripts/New-PullRequest.ps1 *)",
-    "PowerShell(& ./.claude/skills/github-pull-requests/scripts/Update-PullRequest.ps1 *)",
-    "PowerShell(.claude/skills/github-pull-requests/scripts/New-PullRequest.ps1 *)",
-    "PowerShell(.claude/skills/github-pull-requests/scripts/Update-PullRequest.ps1 *)",
     "pwsh -NoProfile -File .claude/skills/github-pull-requests/scripts/Get-PullRequestFeedback.ps1 *",
     "pwsh .claude/skills/github-pull-requests/scripts/Get-PullRequestFeedback.ps1 *",
     "pwsh -NoProfile -File .claude/skills/github-pull-requests/scripts/Reply-PullRequestThread.ps1 *",
@@ -48,5 +42,13 @@
     "gh issue view *",
     "gh issue list",
     "gh issue list *"
+  ],
+  "retiredAllow": [
+    "PowerShell(./.claude/skills/github-pull-requests/scripts/New-PullRequest.ps1 *)",
+    "PowerShell(./.claude/skills/github-pull-requests/scripts/Update-PullRequest.ps1 *)",
+    "PowerShell(& ./.claude/skills/github-pull-requests/scripts/New-PullRequest.ps1 *)",
+    "PowerShell(& ./.claude/skills/github-pull-requests/scripts/Update-PullRequest.ps1 *)",
+    "PowerShell(.claude/skills/github-pull-requests/scripts/New-PullRequest.ps1 *)",
+    "PowerShell(.claude/skills/github-pull-requests/scripts/Update-PullRequest.ps1 *)"
   ]
 }

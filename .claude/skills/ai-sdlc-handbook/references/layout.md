@@ -223,10 +223,16 @@ Three more lists in a `gates.json` narrow what runs without a prompt:
   allows `git push origin <digit>*`, a story branch, and asks for any extra argument, refspec or shell
   character after it. A push to `main` always asks, also when a hook is broken. The agent push hook
   `Deny-IncompletePush.ps1` and the git pre-push hook refuse a push to `main` as a second guard. A rule
-  cannot match a literal `*`, so a glob after the branch is left to those hooks.
+  cannot match a literal `*`, so a glob after the branch is left to those hooks. The core also asks
+  for the long options of `git fetch`, `git log`, `git diff` and `git show` that run a program or write a
+  file. A rule matches the short prefix, such as `--upl`, because git accepts an unambiguous prefix of a
+  long option. The plain read forms stay allowed.
 - `retiredAllow` lists rules that a release took back, such as `git push origin *` and the runners with
-  a star. The script never writes them, removes them from `.claude/settings.json`, and `-Check` fails
-  on one.
+  a star. A pack may list its own, as the github pack does for the direct PowerShell calls of
+  `New-PullRequest.ps1` and `Update-PullRequest.ps1`. Such a call can pass a script block to a
+  test-seam parameter, so only the `pwsh -NoProfile -File` form is allowed, where every argument is a
+  string. An entry that names its shell, such as `PowerShell(...)`, is matched as it is. The script never
+  writes a retired rule, removes it from `.claude/settings.json`, and `-Check` fails on one.
 - A rule that names the folder of a skill a release retired, `.claude/skills/<old>/`, is removed too,
   when the installed `sync-manifest.json` lists `<old>` and no such folder exists. `-Check` lists it
   without failing.

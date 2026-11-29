@@ -136,12 +136,6 @@
       "PowerShell(gh issue view *)",
       "Bash(gh issue list *)",
       "PowerShell(gh issue list *)",
-      "PowerShell(./.claude/skills/github-pull-requests/scripts/New-PullRequest.ps1 *)",
-      "PowerShell(./.claude/skills/github-pull-requests/scripts/Update-PullRequest.ps1 *)",
-      "PowerShell(& ./.claude/skills/github-pull-requests/scripts/New-PullRequest.ps1 *)",
-      "PowerShell(& ./.claude/skills/github-pull-requests/scripts/Update-PullRequest.ps1 *)",
-      "PowerShell(.claude/skills/github-pull-requests/scripts/New-PullRequest.ps1 *)",
-      "PowerShell(.claude/skills/github-pull-requests/scripts/Update-PullRequest.ps1 *)",
       "Bash(gh auth status)",
       "PowerShell(gh auth status)",
       "Bash(gh auth status *)",
@@ -525,7 +519,21 @@
       "Bash(git push --set-upstream origin *.*)",
       "PowerShell(git push --set-upstream origin *.*)",
       "Bash(git push --set-upstream origin *!*)",
-      "PowerShell(git push --set-upstream origin *!*)"
+      "PowerShell(git push --set-upstream origin *!*)",
+      "Bash(git fetch *--upl*)",
+      "PowerShell(git fetch *--upl*)",
+      "Bash(git log *--ext*)",
+      "PowerShell(git log *--ext*)",
+      "Bash(git log *--out*)",
+      "PowerShell(git log *--out*)",
+      "Bash(git diff *--ext*)",
+      "PowerShell(git diff *--ext*)",
+      "Bash(git diff *--out*)",
+      "PowerShell(git diff *--out*)",
+      "Bash(git show *--ext*)",
+      "PowerShell(git show *--ext*)",
+      "Bash(git show *--out*)",
+      "PowerShell(git show *--out*)"
     ]
   }
 }

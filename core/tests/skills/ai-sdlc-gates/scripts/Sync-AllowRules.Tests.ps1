@@ -560,6 +560,62 @@ Describe 'Allow rules of the shipped packages' {
         @($allow | Where-Object { [string]$_ -match $script:Wildcard }) | Should -BeNullOrEmpty
     }
 
+    It 'has no allow entry that runs a .ps1 file directly in PowerShell, where a script block literal can reach a test seam' -Tag '#111' {
+        if ($script:NoSource) { Set-ItResult -Skipped -Because 'this copy is installed, so it has no package sources'; return }
+        # A direct call can pass a script block to a [scriptblock] parameter. With pwsh -File every argument is a string.
+        $direct = '^\s*(?:&\s*)?(?:\.[\\/]|\.claude[\\/])\S*\.ps1\b'
+        $bad = foreach ($manifest in $script:Manifests) {
+            $data = Get-Content -LiteralPath $manifest.FullName -Raw | ConvertFrom-Json -AsHashtable
+            foreach ($entry in @($data['allow'])) {
+                $text = [string]$entry
+                if ($text -match '^Bash\(') { continue }
+                $body = if ($text -match '^PowerShell\((?<body>.*)\)$') { $Matches['body'] } else { $text }
+                if ($body -match $direct) { "$($manifest.FullName): $entry" }
+            }
+        }
+        @($bad) | Should -BeNullOrEmpty
+    }
+
+    It 'lists the six direct pull request script rules as retired, so a consumer loses them' -Tag '#111' {
+        if ($script:NoSource) { Set-ItResult -Skipped -Because 'this copy is installed, so it has no package sources'; return }
+        $path = Join-Path $script:Source 'packs' 'github' '.apm' 'skills' 'github-pull-requests' 'gates.json'
+        $retired = @((Get-Content -LiteralPath $path -Raw | ConvertFrom-Json -AsHashtable)['retiredAllow'])
+        $base = '.claude/skills/github-pull-requests/scripts'
+        $expected = foreach ($script in 'New-PullRequest.ps1', 'Update-PullRequest.ps1') {
+            foreach ($prefix in './', '& ./', '') { "PowerShell($prefix$base/$script *)" }
+        }
+        @($expected).Count | Should -Be 6
+        foreach ($rule in $expected) { $retired | Should -Contain $rule }
+    }
+
+    It 'removes the six direct pull request script rules from a settings file, and keeps the pwsh -File rules' -Tag '#111' {
+        if ($script:NoSource) { Set-ItResult -Skipped -Because 'this copy is installed, so it has no package sources'; return }
+        $path = Join-Path $script:Source 'packs' 'github' '.apm' 'skills' 'github-pull-requests' 'gates.json'
+        $manifest = Get-Content -LiteralPath $path -Raw | ConvertFrom-Json -AsHashtable
+        $base = '.claude/skills/github-pull-requests/scripts'
+        $old = @("PowerShell(./$base/New-PullRequest.ps1 *)", "PowerShell(./$base/Update-PullRequest.ps1 *)",
+            "PowerShell(& ./$base/New-PullRequest.ps1 *)", "PowerShell(& ./$base/Update-PullRequest.ps1 *)",
+            "PowerShell($base/New-PullRequest.ps1 *)", "PowerShell($base/Update-PullRequest.ps1 *)")
+        $root = Join-Path ([System.IO.Path]::GetTempPath()) ('sar-' + [guid]::NewGuid().ToString('n'))
+        try {
+            $folder = Join-Path $root '.claude' 'skills' 'github-pull-requests'
+            New-Item -ItemType Directory -Path $folder -Force | Out-Null
+            Set-Content -LiteralPath (Join-Path $root 'aisdlc.json') -Value '{ "paths": { "knowledgeRoot": "knowledge-missing" } }' -Encoding utf8
+            Set-Content -LiteralPath (Join-Path $root 'apm.yml') -Value "dependencies:`n  apm:`n    - ../AI.SDLC/packs/github"
+            Set-Content -LiteralPath (Join-Path $folder 'gates.json') -Value ($manifest | ConvertTo-Json -Depth 5) -Encoding utf8
+            [IO.File]::WriteAllText((Join-Path $root '.claude' 'settings.json'), (@{ permissions = @{ allow = $old } } | ConvertTo-Json -Depth 5))
+
+            $run = Invoke-ScriptInProcess -Path $script:Script -Arguments @('-RepoRoot', $root)
+            $allow = @((Get-Content -LiteralPath (Join-Path $root '.claude' 'settings.json') -Raw | ConvertFrom-Json -AsHashtable)['permissions']['allow'])
+
+            $run.ExitCode | Should -Be 0
+            foreach ($rule in $old) { $allow | Should -Not -Contain $rule }
+            $allow | Should -Contain "PowerShell(pwsh -NoProfile -File $base/New-PullRequest.ps1 *)"
+            $allow | Should -Contain "Bash(pwsh $base/Update-PullRequest.ps1 *)"
+        }
+        finally { Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
     Context 'the push and runner rules, in the core source and in the committed settings' {
         BeforeAll {
             # A rule matches the whole command, and its star matches any text, spaces and colons too.
@@ -636,6 +692,70 @@ Describe 'Allow rules of the shipped packages' {
                 $runners.Count | Should -BeGreaterThan 0
                 @($runners | Where-Object { [string]$_ -match '\*' }) | Should -BeNullOrEmpty -Because "$($set.Name) names each runner call exactly"
             }
+        }
+
+        It 'asks before a git read command that runs a program or writes a file: <Command>' -Tag '#112' -ForEach @(
+            @{ Command = 'git fetch --upload-pack=calc origin' }
+            @{ Command = 'git fetch --upl=calc origin' }
+            @{ Command = 'git fetch origin --upload-pack calc' }
+            @{ Command = 'git log --ext-diff -p' }
+            @{ Command = 'git log --ext=x' }
+            @{ Command = 'git log --output=out.txt' }
+            @{ Command = 'git log -p --out out.txt' }
+            @{ Command = 'git diff --ext-diff' }
+            @{ Command = 'git diff HEAD --output=out.txt' }
+            @{ Command = 'git show --ext-diff HEAD' }
+            @{ Command = 'git show HEAD --output=out.txt' }
+        ) {
+            if (-not $script:IsSource) { Set-ItResult -Skipped -Because 'this copy is an installed consumer, with no package source'; return }
+            foreach ($set in $script:RuleSets) {
+                Test-RuleMatch -Rules $set.Ask -Command $Command | Should -BeTrue -Because "$($set.Name) must ask before: $Command"
+            }
+        }
+
+        It 'still lets the plain git read commands run without a prompt: <Command>' -Tag '#112' -ForEach @(
+            @{ Command = 'git fetch origin' }
+            @{ Command = 'git fetch --all --prune' }
+            @{ Command = 'git log --oneline -n 5' }
+            @{ Command = 'git log origin/main..HEAD' }
+            @{ Command = 'git diff --stat origin/main' }
+            @{ Command = 'git diff --name-only HEAD~1' }
+            @{ Command = 'git show HEAD:README.md' }
+            @{ Command = 'git show --stat HEAD' }
+        ) {
+            if (-not $script:IsSource) { Set-ItResult -Skipped -Because 'this copy is an installed consumer, with no package source'; return }
+            foreach ($set in $script:RuleSets) {
+                Test-RuleMatch -Rules $set.Allow -Command $Command | Should -BeTrue -Because "$($set.Name) allows $Command"
+                Test-RuleMatch -Rules $set.Ask -Command $Command | Should -BeFalse -Because "$($set.Name) does not ask for $Command"
+            }
+        }
+
+        It 'writes the git read ask rules into permissions.ask in both shells' -Tag '#112' {
+            if (-not $script:IsSource) { Set-ItResult -Skipped -Because 'this copy is an installed consumer, with no package source'; return }
+            $core = Get-Content -LiteralPath (Join-Path $script:Source 'core' '.apm' 'skills' 'ai-sdlc-gates' 'gates.json') -Raw | ConvertFrom-Json -AsHashtable
+            $root = Join-Path ([System.IO.Path]::GetTempPath()) ('sar-' + [guid]::NewGuid().ToString('n'))
+            try {
+                $folder = Join-Path $root '.claude' 'skills' 'ai-sdlc-gates'
+                New-Item -ItemType Directory -Path $folder -Force | Out-Null
+                Set-Content -LiteralPath (Join-Path $root 'aisdlc.json') -Value '{ "paths": { "knowledgeRoot": "knowledge-missing" } }' -Encoding utf8
+                Set-Content -LiteralPath (Join-Path $root 'apm.yml') -Value "dependencies:`n  apm:"
+                Set-Content -LiteralPath (Join-Path $folder 'gates.json') -Value ($core | ConvertTo-Json -Depth 5) -Encoding utf8
+
+                $run = Invoke-ScriptInProcess -Path $script:Script -Arguments @('-RepoRoot', $root)
+                $settings = Get-Content -LiteralPath (Join-Path $root '.claude' 'settings.json') -Raw | ConvertFrom-Json -AsHashtable
+
+                $run.ExitCode | Should -Be 0
+                $rules = @('git fetch *--upl*', 'git log *--ext*', 'git log *--out*', 'git diff *--ext*', 'git diff *--out*', 'git show *--ext*', 'git show *--out*')
+                foreach ($rule in $rules) {
+                    $settings.permissions.ask | Should -Contain "Bash($rule)"
+                    $settings.permissions.ask | Should -Contain "PowerShell($rule)"
+                }
+                foreach ($read in 'git fetch *', 'git log *', 'git diff *', 'git show *') {
+                    $settings.permissions.allow | Should -Contain "Bash($read)"
+                    $settings.permissions.allow | Should -Contain "PowerShell($read)"
+                }
+            }
+            finally { Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue }
         }
     }
 
