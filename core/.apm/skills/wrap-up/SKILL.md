@@ -61,7 +61,9 @@ a human asks for it.
 0. **Check the branch.** When the current branch is `main` or `master`, or its name holds no story
    key, stop before step 1 and say so. A story key looks like `42-<topic>`, or the bare `42` for a bug. Ask the person to create the story
    branch from the current state (`git switch -c <number>-<topic>`); the work moves with it. When there is
-   no story yet, `/write-story` makes one first. A calling loop has made the branch already.
+   no story yet, `/write-story` makes one first. A calling loop has made the branch already. An update
+   branch `ai-sdlc-v<version>` passes when its update commit says `Refs <owner/repo>#<n>`, as
+   `run-preflight` reads it (#114).
 1. **Read what the change did, not what it was meant to do.** Diff the branch against its base and
    list the behaviour that changed. Nothing is committed yet, so run `git add --intent-to-add .`, then
    `git diff $(git merge-base origin/main HEAD)`; a diff of two commits leaves the work out. Work from the diff, because the plan and the result drift.

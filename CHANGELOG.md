@@ -24,6 +24,17 @@ Each entry names its issue, as `#42`.
   option. The plain read forms stay allowed. A rule reads the command text, so it catches the plain
   spellings only; a spelling that a quote or an escape splits up is left to #116. A program that a git
   config file names, such as a textconv driver, is out of scope (#112).
+- `Update-AiSdlc.ps1` no longer stops on a finding that `apm audit --ci` reports in an old git worktree
+  under `.claude/worktrees/`. APM 0.31.0 scans those folders and has no option to leave them out. The
+  audit now writes a JSON report. When the only failed check is `content-integrity` and every finding lies
+  under `.claude/worktrees/`, the update warns and names the worktree. Any other failure still stops (#113).
+- The pre-flight row IssueContract is a SKIP, not a FAIL, on an `ai-sdlc-v*` branch. A commit of the
+  branch must name its story with `Refs <owner/repo>#<n>`, for a repository in
+  `tracker.acceptedRepositories`. Any other branch with no story key still fails. The change is in `Invoke-IssuePreflight.ps1` of the
+  github-issues pack (#114).
+- The description of an update pull request no longer shows a "From the AI.SDLC changelog" line with an
+  empty list. When the release steps move to the comment, the description says so right under its steps
+  heading (#115).
 
 ## v2.0.0 - 2026-11-27
 

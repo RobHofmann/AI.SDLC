@@ -101,7 +101,9 @@ offline-reproducible by nature: the skill handles them, or the script reports wh
   (`gh auth status`). When it is not, the agent runs `check-pr-contract` as part of the pre-flight. A
   branch with no story key is a FAIL row, with or without `gh`, because the pre-flight has no pull request title or
   description. `wrap-up` step 0 refuses such a branch before the pre-flight, so rename the branch
-  (`git branch -m <number>-<topic>`, such as `42-short-name`).
+  (`git branch -m <number>-<topic>`, such as `42-short-name`). An update branch (`ai-sdlc-v<version>`) is
+  the exception. Its row is a SKIP when a commit of the branch says `Refs <owner/repo>#<n>`. The
+  repository must be in `tracker.acceptedRepositories`. Then the receipt can be written.
 - **Human review** - not reproducible and not tried. The PR is where a reviewer reads the change. An
   automatic AI review does not sit here, because a person at Checkpoint Bravo reads the change.
 

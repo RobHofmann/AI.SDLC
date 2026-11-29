@@ -207,12 +207,15 @@ function New-UpdateDescription {
         $intro = (@($intro, '', '## Before you merge', '', 'Do these in this pull request. A step left for after the merge needs a second pull request.', '') + $todo) -join "`n"
     }
 
+    # One block per release: its line and its steps. A block stays whole or goes to the comment (#115).
+    $blocks = @($Step | Group-Object Release | ForEach-Object {
+            $lines = [System.Collections.Generic.List[string]]@("From the AI.SDLC changelog, $($_.Name):", '')
+            foreach ($s in $_.Group) { $lines.AddRange([string[]]@($s.Text, '')) }
+            , @($lines)
+        })
     $stepLines = [System.Collections.Generic.List[string]]@('## What the release asks of this repository', '')
     if ($Step.Count -eq 0) { $stepLines.Add("No release $range lists steps for a consumer.") }
-    foreach ($release in @($Step | Group-Object Release)) {
-        $stepLines.AddRange([string[]]@("From the AI.SDLC changelog, $($release.Name):", ''))
-        foreach ($s in $release.Group) { $stepLines.AddRange([string[]]@($s.Text, '')) }
-    }
+    foreach ($block in $blocks) { $stepLines.AddRange([string[]]$block) }
 
     $join = { param([string[]]$Part) (($Part -join "`n").TrimEnd()) }
     $description = & $join (@($intro, '') + $names + $fullList + @('') + $stepLines)
@@ -231,15 +234,21 @@ function New-UpdateDescription {
         $keptFiles.Add($line)
     }
     if ($keptFiles.Count -lt $perFile.Count) { $keptFiles.Add("* and $($perFile.Count - $keptFiles.Count) more file(s)") }
-    $rest = "The rest of the steps is in the comment on this pull request, and in CHANGELOG.md of AI.SDLC at $Ref."
     $head = & $join (@($intro, '') + $names + $keptFiles + $listNote + @(''))
-    $kept = [System.Collections.Generic.List[string]]::new()
-    foreach ($line in $stepLines) {
-        if (($head.Length + (& $join $kept).Length + $line.Length + $rest.Length + 4) -gt 4000) { break }
-        $kept.Add($line)
-    }
     $comment = & $join (@($comment, '', 'The steps of each release, from the AI.SDLC changelog:', '') + @($stepLines | Select-Object -Skip 2))
-    return [pscustomobject]@{ Description = (& $join (@($head) + $kept + @('', $rest))); Comment = $comment }
+    if ($Step.Count -eq 0) { return [pscustomobject]@{ Description = (& $join (@($head) + $stepLines)); Comment = $comment } }
+
+    # The note under the heading comes first, so a reader sees at once where the steps are.
+    $where = 'on this pull request, and in CHANGELOG.md of AI.SDLC at ' + $Ref + '.'
+    $note = "The steps of the release are in the comment $where"
+    $partial = "These steps fit here. The rest of the steps is in the comment $where"
+    $kept = [System.Collections.Generic.List[string]]::new()
+    foreach ($block in $blocks) {
+        if (($head.Length + $partial.Length + (& $join (@($kept) + $block)).Length + 8) -gt 4000) { break }
+        $kept.AddRange([string[]]$block)
+    }
+    $answer = @($stepLines[0], '', $(if ($kept.Count -eq 0) { $note } else { $partial }), '') + $kept
+    return [pscustomobject]@{ Description = (& $join (@($head) + $answer)); Comment = $comment }
 }
 
 function Close-SupersededUpdatePullRequest {

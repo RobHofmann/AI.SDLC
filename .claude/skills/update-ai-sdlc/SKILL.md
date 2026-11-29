@@ -38,6 +38,8 @@ Two rules hold in every run of every skill, and each is defined in one place:
    names to rename, history files for `paths.historyPaths`, and the steps of each release from the AI.SDLC
    changelog. Check out `ai-sdlc-<tag>`, make each change, run the tests and
    `Invoke-LocalGates.ps1`, commit and push. A step left for after the merge needs a second pull request.
+   When the steps do not fit in the description, it says so under its steps heading. Then the steps are
+   in a comment on the pull request.
 4. **Hand over.** Report the pull request link and what is done. The owner merges it (Checkpoint Bravo).
 
 The script runs `Update-AiSdlc.ps1 -NoGates`, because the pull request workflow runs the gates.
