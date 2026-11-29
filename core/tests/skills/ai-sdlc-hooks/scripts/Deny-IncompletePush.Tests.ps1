@@ -462,6 +462,9 @@ exit 0
 
             $out | Should -Match '"permissionDecision":"deny"'
             $out | Should -Match 'outside the repository'
+            $reason = ($out.Trim() | ConvertFrom-Json).permissionDecisionReason
+            $reason | Should -Not -Match ([regex]::Escape($root))
+            $reason | Should -Not -Match ([regex]::Escape(($root -replace '\\', '/')))
         }
 
         It 'denies on an exit code other than 0, 2 or 3, as on exit 1' -Tag '#46' {
@@ -1011,6 +1014,9 @@ exit 0
             $r.Output | Should -Match 'aisdlc.json cannot be read'
             $r.Output | Should -Match 'Fix aisdlc.json, commit, and push again'
             $r.Output | Should -Not -Match ([regex]::Escape($script:Broken))
+            # The raw output escapes a backslash, so on Windows only the decoded reason shows a leaked path.
+            ($r.Output | ConvertFrom-Json).permissionDecisionReason | Should -Not -Match ([regex]::Escape($script:Broken))
+            ($r.Output | ConvertFrom-Json).permissionDecisionReason | Should -Match 'aisdlc\.json is not valid JSON'
         }
 
         It 'refuses a push when aisdlc.json is valid JSON but paths is not an object' -Tag '#52' {

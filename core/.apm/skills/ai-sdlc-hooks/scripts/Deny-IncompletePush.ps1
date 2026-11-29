@@ -673,6 +673,10 @@ if (-not $ReceiptRoot -and $targetInstalls) {
     }
     catch {
         $why = @("$($_.Exception.Message)" -split '\r?\n' | Where-Object { $_.Trim() })[0]
+        # The deny text names paths from the repository root, so it never shows a local folder.
+        foreach ($rootForm in @($targetRoot, ($targetRoot -replace '\\', '/')) | Select-Object -Unique) {
+            $why = $why.Replace($rootForm.TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar, '').Replace($rootForm.TrimEnd('\', '/') + '/', '').Replace($rootForm.TrimEnd('\', '/'), '.')
+        }
         Write-Deny ('This push is refused because aisdlc.json cannot be read as AI-SDLC settings. ' +
             'It may not be valid JSON, it may miss paths.preflightReceipts, or it may name a source folder outside the repository. ' +
             "The reason: $why. Fix aisdlc.json, commit, and push again.")

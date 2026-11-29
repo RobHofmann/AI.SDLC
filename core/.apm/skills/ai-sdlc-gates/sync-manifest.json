@@ -104,7 +104,7 @@
         ".claude/skills/ai-sdlc-hooks/githooks/pre-push": "533a71908e94a6b24c32a76de0634dd806f04c22",
         ".claude/skills/ai-sdlc-hooks/scripts/AiSdlcSetup.ps1": "085409f0714900488229f62b9fbdd753b270665a",
         ".claude/skills/ai-sdlc-hooks/scripts/Deny-AgentMerge.ps1": "5345cf58fdb4d8433a48564048f510b9a893795a",
-        ".claude/skills/ai-sdlc-hooks/scripts/Deny-IncompletePush.ps1": "c5db98d32ada1835ead56bd73de3d1cef827e52b",
+        ".claude/skills/ai-sdlc-hooks/scripts/Deny-IncompletePush.ps1": "9543a306fb679e77f541848d06d13edd008b1f69",
         ".claude/skills/ai-sdlc-hooks/scripts/Deny-SharedFileEdit.ps1": "b0e195680d8ac7e42ede5467ef48d8b0da37c363",
         ".claude/skills/ai-sdlc-hooks/scripts/Find-RetiredSkillNames.ps1": "0fbee4d36100521520ebf37056a5f002e1f6e727",
         ".claude/skills/ai-sdlc-hooks/scripts/HookPayload.psm1": "4ff145e88cffb93f38d37ce4d072e7adf3b180e3",
