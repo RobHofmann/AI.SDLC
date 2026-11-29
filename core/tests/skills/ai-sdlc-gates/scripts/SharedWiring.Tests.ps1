@@ -248,7 +248,7 @@ Describe 'The shared scripts are wired the same way in every repository' {
     }
 
     Context 'the shared pull request action' {
-        It 'ships the composite action with its three inputs and no Azure DevOps logging command' {
+        It 'ships the composite action with its three inputs and only GitHub workflow commands' {
             $action = Join-Path (Find-Skill 'ai-sdlc-gates') 'assets' 'actions' 'ai-sdlc-pr' 'action.yml'
             Test-Path -LiteralPath $action | Should -BeTrue
             $text = Get-Content -LiteralPath $action -Raw -Encoding utf8

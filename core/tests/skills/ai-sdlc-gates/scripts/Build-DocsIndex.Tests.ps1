@@ -118,7 +118,7 @@ Describe 'Build-DocsIndex' {
 
         It 'does not end the sentence at <Case>' -Tag '89' -ForEach @(
             @{ Case = 'e.g.'; Text = 'Use a gate, e.g. the docs gate, to check it. Next.'; Expected = 'Use a gate, e.g. the docs gate, to check it.' }
-            @{ Case = 'a version'; Text = 'Release v2.8.0 changed the index. Next.'; Expected = 'Release v2.8.0 changed the index.' }
+            @{ Case = 'a version'; Text = 'Release v1.8.0 changed the index. Next.'; Expected = 'Release v1.8.0 changed the index.' }
             @{ Case = 'a dot inside a code span'; Text = 'Run `Build. It now` to write it. Next.'; Expected = 'Run `Build. It now` to write it.' }
         ) {
             Set-Page -Relative 'docs/cases.md' -Text "# Cases`n`n$Text`n"

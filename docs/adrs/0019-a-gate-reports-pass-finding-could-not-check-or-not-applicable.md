@@ -128,7 +128,7 @@ with them stay the same.
 
 ## References
 
-- Issue #46, the story, which ports this contract from the upstream copy of the framework.
+- Issue #46, the story.
 - GitHub workflow commands, `error` and `warning`: https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands
 - Exit codes and job results in GitHub Actions: https://docs.github.com/en/actions/how-tos/create-and-publish-actions/set-exit-codes
 

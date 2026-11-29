@@ -92,7 +92,7 @@ Describe 'GateAnnotation' {
         $blocking | Should -Match '(?m)^::error title=Check-X\.ps1::'
     }
 
-    It 'writes no Azure DevOps logging command, only GitHub workflow commands' {
+    It 'writes only GitHub workflow commands, no other logging command' {
         $r = Invoke-Annotation -Lines $script:Findings -ExitCode 1
 
         $r.Written | Should -Not -Match '##vso'
