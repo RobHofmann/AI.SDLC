@@ -260,8 +260,8 @@ A gate that fails or cannot check prints its checks text before its own output. 
 - Mode: Advisory
 - Runs in: pull request action (as a warning), local run
 - Script: `.claude/skills/ai-sdlc-gates/scripts/Sync-AllowRules.ps1`
-- Checks: It builds the allow rules from the `allow` lists of the installed packages and fails when one is missing from `.claude/settings.json`. It does not remove a rule, and it does not check the local knowledge folder. Exit 2 means a package list or the settings file cannot be read, and exit 3 means there is no installed package to read.
-- Fix: Run `Sync-AllowRules.ps1` without `-Check` and commit `.claude/settings.json`.
+- Checks: It fails when `.claude/settings.json` misses an allow or ask rule of an installed package. It also fails on a retired rule, a wildcard over a scripts folder, or a `git push` allow rule that no package wrote. It never removes a rule, and it skips the local knowledge folder. Exit 2 means a package list or the settings file cannot be read, and exit 3 means there is no installed package to read.
+- Fix: Run `Sync-AllowRules.ps1` without `-Check` and commit `.claude/settings.json`, and remove a `git push` rule of your own by hand.
 
 ## bicep
 
@@ -286,23 +286,14 @@ A gate that fails or cannot check prints its checks text before its own output. 
 
 ## blazor
 
-### Razor components have no interface over a state class, no inline style block and no document type
+### Components have no inline style block, I*State interface or DOCTYPE outside the app component, and attributes sit above members
 
 - Clause: AI-SDLC
 - Mode: Blocking
 - Runs in: pre-push hook, pull request action, local run
 - Script: `.claude/skills/razor-conventions/scripts/Check-RazorConventions.ps1`
-- Checks: It scans the source root for an `I*State` interface, an inline `<style>` block in a `.razor` file and a `<!DOCTYPE` outside the app component. It does not check attribute placement, which has its own gate. Exit 2 means `paths.sourceRoot` is not set, and exit 3 means the source folder is missing or holds no `.razor` and no `.cs` file.
-- Fix: Use the state class itself, move the styles into a `.razor.css` file, and keep the document type only in the app component.
-
-### Component attributes sit on their own line above the member they mark
-
-- Clause: AI-SDLC
-- Mode: Blocking
-- Runs in: pre-push hook, pull request action, local run
-- Script: `.claude/skills/razor-conventions/scripts/Check-RazorAttributePlacement.ps1`
-- Checks: It scans the source root for a component attribute that shares a line with the member below it. It does not check the other rules of `Check-RazorConventions.ps1`. Exit 2 means `paths.sourceRoot` is not set, and it never exits 3.
-- Fix: Move the attribute onto its own line above its member.
+- Checks: It reads the `.razor` and `.cs` files under `paths.sourceRoot`. It fails on an `I*State` interface, an inline `<style>` block and a `<!DOCTYPE` outside the app component. It also fails on an attribute on the same line as its member. Exit 2 means `paths.sourceRoot` is not set or the old key `dotnet.portalAppComponent` is still set, and exit 3 means there is no file to read.
+- Fix: Use the state class, move each style to the `.razor.css` file, keep the DOCTYPE in the app component, and put each attribute above its member.
 
 ## dotnet
 

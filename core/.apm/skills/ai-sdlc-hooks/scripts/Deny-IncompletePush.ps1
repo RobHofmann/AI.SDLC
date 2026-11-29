@@ -672,8 +672,22 @@ if (-not $ReceiptRoot -and $targetInstalls) {
         $ReceiptRoot = Join-Path $targetRoot $receiptFolder
     }
     catch {
-        Write-Deny ('This push is refused because aisdlc.json cannot be read as AI-SDLC settings (it is not valid JSON, ' +
-            'or it is not a settings object with paths.preflightReceipts). Fix aisdlc.json, commit, and push again.')
+        # The deny text names paths from the repository root, so it never shows a local folder. The
+        # redaction must not throw: an error here would reach the trap, which lets the push through.
+        $why = 'the settings could not be read'
+        try {
+            $first = [string](@("$($_.Exception.Message)" -split '\r?\n' | Where-Object { $_.Trim() })[0])
+            foreach ($rootForm in @("$targetRoot", ("$targetRoot" -replace '\\', '/')) | Select-Object -Unique) {
+                $trimmed = $rootForm.TrimEnd('\', '/')
+                if (-not $trimmed) { continue }
+                $first = $first.Replace($trimmed + '\', '').Replace($trimmed + '/', '').Replace($trimmed, '.')
+            }
+            if ($first.Trim()) { $why = $first }
+        }
+        catch { $why = 'the settings could not be read' }
+        Write-Deny ('This push is refused because aisdlc.json cannot be read as AI-SDLC settings. ' +
+            'It may not be valid JSON, it may miss paths.preflightReceipts, or it may name a source folder outside the repository. ' +
+            "The reason: $why. Fix aisdlc.json, commit, and push again.")
         exit 0
     }
 }
