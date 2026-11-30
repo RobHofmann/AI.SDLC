@@ -11,6 +11,9 @@
     story key (42-short-name, or the bare number 42 of a bug branch) is a FAIL row, so the pre-flight
     writes no receipt, with or without gh. Set PR_STORY_KEY to name the key of a branch that cannot
     carry it. Outside a git repository there is no branch, and this step is left out.
+    A branch whose name starts with ai-sdlc-v is an update branch: it carries no issue number, so the row
+    is SKIP when a commit between origin/<trunk> and HEAD names a story with "Refs <owner/repo>#<n>" for a
+    repository in tracker.acceptedRepositories. Without such a commit it is a FAIL row like any other.
     On main or master in a repository that sets git.allowTrunkPush, the row is SKIP: a change there has
     no story or pull request on purpose.
 
@@ -52,6 +55,21 @@ function Test-GhReady {
     return ($LASTEXITCODE -eq 0)
 }
 
+# An update branch (ai-sdlc-v<version>) carries no issue number: its story is the AI.SDLC release issue,
+# named in a commit as "Refs <owner/repo>#<n>". That key counts only for a repository in
+# tracker.acceptedRepositories, the same rule Check-PrStoryContract.ps1 applies to the pull request.
+function Get-UpdateBranchStory {
+    $accepted = @((Get-AiSdlcConfig -RepoRoot $RepoRoot).tracker.acceptedRepositories | Where-Object { $_ } | ForEach-Object { ([string]$_).Trim() })
+    if ($accepted.Count -eq 0) { return $null }
+    $trunk = Get-AiSdlcMainBranch -RepoRoot $RepoRoot
+    $messages = (git -C $RepoRoot log --format=%B "$trunk..HEAD" 2>$null) -join "`n"
+    if ($LASTEXITCODE -ne 0) { return $null }
+    foreach ($match in [regex]::Matches($messages, '(?im)^Refs\s+(?<repo>[\w.-]+/[\w.-]+)#(?<n>\d+)\b')) {
+        if ($accepted -contains $match.Groups['repo'].Value) { return "$($match.Groups['repo'].Value)#$($match.Groups['n'].Value)" }
+    }
+    return $null
+}
+
 Write-Host "Issue contract (gh; the same check runs from the run-preflight skill)..." -ForegroundColor Cyan
 $branch = [string](git -C $RepoRoot rev-parse --abbrev-ref HEAD 2>$null)
 # The story key needs no GitHub read, so a branch without one fails before the gh check. The branch rule
@@ -62,6 +80,9 @@ if (Test-AiSdlcGateOff -RepoRoot $RepoRoot -Script 'Check-PrStoryContract.ps1') 
 }
 elseif ($branch -in 'main', 'master' -and -not $env:PR_STORY_KEY -and (Test-AiSdlcTrunkPushAllowed -RepoRoot $RepoRoot)) {
     [pscustomobject]@{ Check = 'IssueContract (story + ADR)'; Status = 'SKIP'; Detail = "branch '$branch' is the main branch, and git.allowTrunkPush in aisdlc.json lets a change go there without a story or pull request" }
+}
+elseif ($branch -like 'ai-sdlc-v*' -and -not $env:PR_STORY_KEY -and -not (Get-AiSdlcBranchStoryKey -Branch $branch) -and ($updateStory = Get-UpdateBranchStory)) {
+    [pscustomobject]@{ Check = 'IssueContract (story + ADR)'; Status = 'SKIP'; Detail = "branch '$branch' is an update branch, and a commit of it names the story $updateStory in a repository of tracker.acceptedRepositories; the pull request check reads that story" }
 }
 elseif ($branch -and -not ($env:PR_STORY_KEY -or (Get-AiSdlcBranchStoryKey -Branch $branch))) {
     [pscustomobject]@{ Check = 'IssueContract (story + ADR)'; Status = 'FAIL'; Detail = "branch '$branch' names no story key, and the pre-flight has no pull request title or body to read; start the branch name with the issue number (42-short-name), or set PR_STORY_KEY to the key" }

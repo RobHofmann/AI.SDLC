@@ -65,6 +65,49 @@ Describe 'Invoke-IssuePreflight' {
             finally { Set-Content -LiteralPath $config -Value $saved -NoNewline }
         }
 
+        Context 'on an update branch (#114)' {
+            BeforeAll {
+                $script:Update = Join-Path $TestDrive 'update-repo'
+                New-Item -ItemType Directory -Path $script:Update -Force | Out-Null
+                Set-Content -LiteralPath (Join-Path $script:Update 'aisdlc.json') -Value '{ "tracker": { "repository": "contoso/portal", "acceptedRepositories": ["contoso/ai-sdlc"] } }'
+                git -C $script:Update init -q -b main 2>$null
+                git -C $script:Update -c user.name=t -c user.email=t@example.com add . 2>$null
+                git -C $script:Update -c user.name=t -c user.email=t@example.com commit -q -m init 2>$null
+                git -C $script:Update update-ref refs/remotes/origin/main HEAD
+                $script:Commit = { param($Branch, $Message)
+                    git -C $script:Update checkout -q -B $Branch origin/main 2>$null
+                    Set-Content -LiteralPath (Join-Path $script:Update "$([guid]::NewGuid().ToString('n')).txt") -Value 'x'
+                    git -C $script:Update add . 2>$null
+                    git -C $script:Update -c user.name=t -c user.email=t@example.com commit -q -m $Message 2>$null
+                }
+            }
+
+            It 'returns a SKIP row that names the accepted repository, when a commit of an ai-sdlc-v branch refers to its story' {
+                & $script:Commit 'ai-sdlc-v2.0.1' "Take the shared AI-SDLC at v2.0.1`n`nRefs contoso/ai-sdlc#42"
+
+                $rows = @(& $script:ScriptUnderTest -RepoRoot $script:Update -GhCommand $script:NoGh 6>$null)
+
+                $rows.Count | Should -Be 1
+                $rows[0].Status | Should -Be 'SKIP'
+                $rows[0].Detail | Should -Match 'contoso/ai-sdlc#42'
+                $rows[0].Detail | Should -Match 'tracker.acceptedRepositories'
+            }
+
+            It 'still fails an ai-sdlc-v branch whose commits refer to a repository that is not accepted, or to no story' {
+                & $script:Commit 'ai-sdlc-v2.0.2' "Take the shared AI-SDLC at v2.0.2`n`nRefs contoso/elsewhere#42"
+                @(& $script:ScriptUnderTest -RepoRoot $script:Update -GhCommand $script:NoGh 6>$null)[0].Status | Should -Be 'FAIL'
+
+                & $script:Commit 'ai-sdlc-v2.0.3' 'Take the shared AI-SDLC at v2.0.3'
+                @(& $script:ScriptUnderTest -RepoRoot $script:Update -GhCommand $script:NoGh 6>$null)[0].Status | Should -Be 'FAIL'
+            }
+
+            It 'still fails another branch with no story key, even when a commit refers to an accepted story' {
+                & $script:Commit 'feature/no-key' "A change`n`nRefs contoso/ai-sdlc#42"
+
+                @(& $script:ScriptUnderTest -RepoRoot $script:Update -GhCommand $script:NoGh 6>$null)[0].Status | Should -Be 'FAIL'
+            }
+        }
+
         It 'returns NEEDS-GH for a branch that names a story key' {
             git -C $script:Repo checkout -q -B 1234-a-change 2>$null
 

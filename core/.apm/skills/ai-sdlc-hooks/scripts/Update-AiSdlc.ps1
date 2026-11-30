@@ -18,7 +18,9 @@
        git: URL of the first "- git:" dependency with path: core; every dependency with that same URL
        moves. A dependency from any other source keeps its ref.
     3. It runs apm install, which resolves the changed refs and writes apm.lock.yaml. Then it runs
-       apm audit --ci, which fails when the lock, apm.yml and the installed files do not agree.
+       apm audit --ci, which fails when the lock, apm.yml and the installed files do not agree. It does
+       not fail on a finding that lies only in an old git worktree under .claude/worktrees/, which APM
+       also scans; the script warns and names the worktree instead (#113).
     4. It stages apm.yml, apm.lock.yaml and the installed files under .claude/, and marks the git hooks
        executable, which APM does not keep.
     5. It writes the shared parts of AGENTS.md with Sync-AgentsFile.ps1 and stages the file. When the

@@ -48,7 +48,10 @@ dependencies:
     BeforeEach {
         $global:UpdateAiSdlcTest = @{ ApmCalls = [System.Collections.Generic.List[string]]::new(); ApmExit = 0; AuditExit = 0 }
         Mock apm {
-            $global:UpdateAiSdlcTest.ApmCalls.Add(($args -join ' '))
+            $global:UpdateAiSdlcTest.ApmCalls.Add((($args -join ' ') -replace ' -o .*$', ''))
+            if ($args[0] -eq 'audit' -and $global:UpdateAiSdlcTest.AuditReport) {
+                Set-Content -LiteralPath $args[([array]::IndexOf($args, '-o') + 1)] -Value $global:UpdateAiSdlcTest.AuditReport
+            }
             $global:LASTEXITCODE = if ($args[0] -eq 'audit') { $global:UpdateAiSdlcTest.AuditExit } else { $global:UpdateAiSdlcTest.ApmExit }
         }
         Mock Get-ItemProperty { [pscustomobject]@{ LongPathsEnabled = 1 } }
@@ -63,7 +66,7 @@ dependencies:
         Invoke-Update -Root $root -Extra @{ Ref = 'v1.2.0'; NoGates = $true } | Out-Null
 
         Should -Invoke Start-Process -Times 1 -Exactly -ParameterFilter { $Verb -eq 'RunAs' }
-        $global:UpdateAiSdlcTest.ApmCalls | Should -Be @('install', 'audit --ci')
+        $global:UpdateAiSdlcTest.ApmCalls | Should -Be @('install', 'audit --ci --no-fail-fast --format json')
     }
 
     It 'stops before the install when long paths stay off' -Skip:(-not $IsWindows) {
@@ -85,7 +88,7 @@ dependencies:
         $out = Invoke-Update -Root $root -Extra @{ Ref = 'v1.2.0' }
 
         $LASTEXITCODE | Should -Be 0 -Because $out
-        $global:UpdateAiSdlcTest.ApmCalls | Should -Be @('install', 'audit --ci')
+        $global:UpdateAiSdlcTest.ApmCalls | Should -Be @('install', 'audit --ci --no-fail-fast --format json')
         $refs = @(Select-String -LiteralPath (Join-Path $root 'apm.yml') -Pattern '^\s+ref:\s*(\S+)' | ForEach-Object { $_.Matches[0].Groups[1].Value })
         $refs | Should -Be @('v1.2.0', 'v0.3.1', 'v1.2.0')
         Get-Content (Join-Path $root 'AGENTS.md') -Raw | Should -Match 'synced'
@@ -297,8 +300,47 @@ dependencies:
         $root = New-ConsumerRepo
 
         { & (Join-Path $root '.claude' 'skills' 'ai-sdlc-hooks' 'scripts' 'Update-AiSdlc.ps1') -RepoRoot $root -Ref v1.2.0 *> $null } | Should -Throw '*apm audit --ci failed*'
-        $global:UpdateAiSdlcTest.ApmCalls | Should -Be @('install', 'audit --ci')
+        $global:UpdateAiSdlcTest.ApmCalls | Should -Be @('install', 'audit --ci --no-fail-fast --format json')
         @(git -C $root diff --cached --name-only) | Should -HaveCount 0
+    }
+
+    Context 'apm audit findings under .claude/worktrees (#113)' {
+        BeforeAll {
+            function Get-AuditReport {
+                param([string]$Check = 'content-integrity', [string[]]$Details)
+                @{ passed = $false; checks = @(@{ name = $Check; passed = $false; message = 'failed'; details = $Details }); summary = @{ total = 1; passed = 0; failed = 1 } } | ConvertTo-Json -Depth 5
+            }
+        }
+
+        It 'goes on with a warning that names the worktree when the only failed check is content-integrity in worktrees' {
+            $global:UpdateAiSdlcTest.AuditExit = 1
+            $global:UpdateAiSdlcTest.AuditReport = Get-AuditReport -Details @('unicode: .claude/worktrees/old-story/node_modules/pkg/README.md', 'unicode: .claude/worktrees/old-story/node_modules/pkg/b.md', 'unicode: .claude/worktrees/other/x.md')
+            $root = New-ConsumerRepo
+
+            $out = Invoke-Update -Root $root -Extra @{ Ref = 'v1.2.0'; NoGates = $true }
+
+            $LASTEXITCODE | Should -Be 0 -Because $out
+            $out | Should -Match 'so the update goes on: \.claude/worktrees/old-story, \.claude/worktrees/other\.'
+            @(git -C $root diff --cached --name-only) | Should -Contain 'apm.yml'
+        }
+
+        It 'still stops when a content-integrity finding lies outside worktrees' {
+            $global:UpdateAiSdlcTest.AuditExit = 1
+            $global:UpdateAiSdlcTest.AuditReport = Get-AuditReport -Details @('unicode: .claude/worktrees/old/x.md', 'unicode: .claude/skills/a/SKILL.md')
+            $root = New-ConsumerRepo
+
+            { & (Join-Path $root '.claude' 'skills' 'ai-sdlc-hooks' 'scripts' 'Update-AiSdlc.ps1') -RepoRoot $root -Ref v1.2.0 *> $null } | Should -Throw '*apm audit --ci failed*'
+            @(git -C $root diff --cached --name-only) | Should -HaveCount 0
+        }
+
+        It 'still stops when another check failed, even with findings only in worktrees' {
+            $global:UpdateAiSdlcTest.AuditExit = 1
+            $global:UpdateAiSdlcTest.AuditReport = Get-AuditReport -Check 'deployed-files-present' -Details @('.claude/worktrees/old/x.md')
+            $root = New-ConsumerRepo
+
+            { & (Join-Path $root '.claude' 'skills' 'ai-sdlc-hooks' 'scripts' 'Update-AiSdlc.ps1') -RepoRoot $root -Ref v1.2.0 *> $null } | Should -Throw '*apm audit --ci failed*'
+            @(git -C $root diff --cached --name-only) | Should -HaveCount 0
+        }
     }
 
     It 'does nothing when the repository is already on the tag' {

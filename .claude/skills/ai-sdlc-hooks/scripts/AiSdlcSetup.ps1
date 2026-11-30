@@ -247,6 +247,52 @@ function Get-ApmDeployedFile {
     return @($paths | Select-Object -Unique)
 }
 
+function Invoke-ApmAudit {
+    <#
+    .SYNOPSIS
+        Runs apm audit --ci in the current folder and returns its exit code, except for old git worktrees.
+    .DESCRIPTION
+        APM 0.31.0 also scans the git worktrees under .claude/worktrees/ and has no option to leave a
+        folder out. A worktree with node_modules then fails the content-integrity check on third-party
+        files (#113). So the audit writes a JSON report to a temp file. When the only failed check is
+        content-integrity and every finding lies under .claude/worktrees/, this prints a warning that
+        names the worktree folders and returns 0. Any other failure keeps the exit code of apm. A report
+        that cannot be read leaves the exit code as it is.
+    #>
+    [CmdletBinding()]
+    [OutputType([int])]
+    param()
+
+    $report = Join-Path ([IO.Path]::GetTempPath()) ('aisdlc-audit-' + [guid]::NewGuid().ToString('n') + '.json')
+    try {
+        # --no-fail-fast runs every check, so "the only failed check" is known and not just the first one.
+        apm audit --ci --no-fail-fast --format json -o $report | Out-Host
+        $code = $LASTEXITCODE
+        if ($code -eq 0 -or -not (Test-Path -LiteralPath $report -PathType Leaf)) { return $code }
+        $data = try { Get-Content -LiteralPath $report -Raw | ConvertFrom-Json -ErrorAction Stop } catch { $null }
+        $failed = @($data.checks | Where-Object { $_ -and $_.passed -eq $false })
+        if ($failed.Count -eq 0) { return $code }
+        foreach ($check in $failed) {
+            Write-Host "apm audit: $($check.name) failed - $($check.message)" -ForegroundColor Red
+            foreach ($detail in @($check.details)) { Write-Host "  $detail" }
+        }
+        if ($failed.Count -ne 1 -or $failed[0].name -ne 'content-integrity') { return $code }
+
+        $folders = [Collections.Generic.SortedSet[string]]::new()
+        foreach ($detail in @($failed[0].details)) {
+            $path = if ([string]$detail -match '^[A-Za-z-]+:\s+(.+)$') { $Matches[1].Trim() } else { '' }
+            if ([IO.Path]::IsPathRooted($path)) { $path = [IO.Path]::GetRelativePath((Get-Location).Path, $path) }
+            $path = ($path -replace '\\', '/') -replace '^\./', ''
+            if ($path -notmatch '^\.claude/worktrees/([^/]+)/') { return $code }
+            [void]$folders.Add(".claude/worktrees/$($Matches[1])")
+        }
+        if ($folders.Count -eq 0) { return $code }
+        Write-Host "apm audit found hidden Unicode only in git worktree folders, which are not part of the installed files, so the update goes on: $($folders -join ', '). Remove an old worktree with git worktree remove." -ForegroundColor Yellow
+        return 0
+    }
+    finally { Remove-Item -LiteralPath $report -Force -ErrorAction SilentlyContinue }
+}
+
 function Invoke-ApmInstall {
     [CmdletBinding()]
     param(
@@ -266,8 +312,7 @@ function Invoke-ApmInstall {
         try {
             $code = Invoke-WithoutSonarToken { apm @Arguments | Out-Host; $LASTEXITCODE }
             if ($code -eq 0 -and $AuditCode) {
-                apm audit --ci | Out-Host
-                $AuditCode.Value = $LASTEXITCODE
+                $AuditCode.Value = Invoke-ApmAudit
             }
         }
         finally { Pop-Location }
@@ -300,8 +345,7 @@ function Invoke-ApmInstall {
         try {
             $code = Invoke-WithoutSonarToken { apm @Arguments | Out-Host; $LASTEXITCODE }
             if ($code -eq 0 -and $AuditCode) {
-                apm audit --ci | Out-Host
-                $AuditCode.Value = $LASTEXITCODE
+                $AuditCode.Value = Invoke-ApmAudit
             }
         }
         finally { Pop-Location }

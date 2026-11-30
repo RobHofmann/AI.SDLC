@@ -363,7 +363,7 @@ Describe 'AiSdlcSetup' {
 
             $audit | Should -Be 0
             $script:Calls.Count | Should -Be 2
-            $script:Calls[1] | Should -BeLike 'audit --ci @ *'
+            $script:Calls[1] | Should -BeLike 'audit --ci --no-fail-fast --format json -o * @ *'
             $script:Calls[1] | Should -Not -BeLike "* @ $((Resolve-Path -LiteralPath $script:Repo).Path)"
         }
 

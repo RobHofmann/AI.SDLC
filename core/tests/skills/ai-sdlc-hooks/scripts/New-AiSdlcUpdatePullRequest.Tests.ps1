@@ -332,6 +332,46 @@ exit 0
             @($r.GhCalls | Where-Object { $_ -match '^pr comment 4242 --body-file ' }) | Should -HaveCount 1
         }
 
+        It 'keeps the steps in the description, under their release line, when they fit (#115)' -Tag '115' {
+            $r = Invoke-Update -Consumer (New-Consumer -FindOutput $script:Finding) -Source (New-Source)
+
+            $r.Body | Should -Match ([regex]::Escape("## What the release asks of this repository`n`nFrom the AI.SDLC changelog, v1.1.0:"))
+            $r.Body | Should -Match '\* Run the new step once\.'
+            $r.Body | Should -Not -Match 'steps are in the comment'
+        }
+
+        It 'keeps a release block that fits, drops one that does not, and says so under the heading (#115)' -Tag '115' {
+            $many = @("Retired skill names: 150 place(s) in the repository's own files still use an old skill name.")
+            foreach ($i in 1..150) { $many += "  docs/page-$i.md:1  generate-code -> implement" }
+            $long = 'A long newest step. ' * 150
+            # The releases are listed oldest first, so the small older one is kept and the huge newest one goes to the comment.
+            $changelog = "# Changelog`n`n## v1.1.0 - 2026-10-02`n`nWhat a consumer does when it takes this release:`n`n- $long`n`n## v1.0.5 - 2026-10-01`n`nWhat a consumer does when it takes this release:`n`n- The small older step.`n"
+            $r = Invoke-Update -Consumer (New-Consumer -FindOutput $many) -Source (New-Source -Changelog $changelog) -CreatePullRequest
+
+            $r.Code | Should -Be 0 -Because $r.Output
+            $r.Body.Length | Should -BeLessOrEqual 4100
+            $r.Body | Should -Match '## What the release asks of this repository\n\nThese steps fit here\. The rest of the steps is in the comment'
+            $r.Body | Should -Match ([regex]::Escape('From the AI.SDLC changelog, v1.0.5:'))
+            $r.Body | Should -Match ([regex]::Escape('* The small older step.'))
+            $r.Body | Should -Not -Match 'v1\.1\.0:|A long newest step'
+            $r.Comment | Should -Match ([regex]::Escape($long.Trim()))
+        }
+
+        It 'says right under the heading that the steps are in the comment, and writes no release line with an empty list (#115)' -Tag '115' {
+            $many = @("Retired skill names: 150 place(s) in the repository's own files still use an old skill name.")
+            foreach ($i in 1..150) { $many += "  docs/page-$i.md:1  generate-code -> implement" }
+            $long = 'A long step. ' * 200
+            $changelog = "# Changelog`n`n## v1.1.0 - 2026-10-02`n`nWhat a consumer does when it takes this release:`n`n- $long`n"
+            $r = Invoke-Update -Consumer (New-Consumer -FindOutput $many) -Source (New-Source -Changelog $changelog) -CreatePullRequest
+
+            $r.Code | Should -Be 0 -Because $r.Output
+            $r.Body.Length | Should -BeLessOrEqual 4100
+            $r.Body | Should -Match '## What the release asks of this repository\n\nThe steps of the release are in the comment on this pull request'
+            $r.Body | Should -Not -Match 'From the AI\.SDLC changelog'
+            $r.Comment | Should -Match ([regex]::Escape('From the AI.SDLC changelog, v1.1.0:'))
+            $r.Comment | Should -Match ([regex]::Escape($long.Trim()))
+        }
+
         It 'says so in one line when there are no findings and no steps' {
             $none = @('Retired skill names: no file of the repository uses an old skill name.')
             $r = Invoke-Update -Consumer (New-Consumer -FindOutput $none) -Source (New-Source -Changelog "# Changelog`n`n## v1.1.0 - 2026-10-02`n`n- A change.`n")

@@ -187,7 +187,9 @@ it with the token in `GITHUB_APM_PAT`; a public source needs nothing. The script
 1. It moves the `ref` of every AI.SDLC entry in `apm.yml` to the new tag. An AI.SDLC entry is one whose
    `git:` URL is the same as that of the entry with `path: core`. It never touches the `ref` of another dependency.
 2. It runs `apm install`, then `apm audit --ci`. It stops when the two disagree, before it stages
-   anything.
+   anything. One finding does not stop it. APM also scans the git worktrees under `.claude/worktrees/`
+   and cannot leave them out. So when the only failed check is `content-integrity` and every finding lies
+   there, the script warns and goes on.
 3. It stages the install and marks the git hooks executable, which APM does not keep.
 4. It runs `Sync-AgentsFile.ps1`. When the root `CLAUDE.md` only imports `AGENTS.md`, that script also
    moves the import to `.claude/CLAUDE.md` and stages the move. Then `Find-RetiredSkillNames.ps1` lists each line in the repository's
