@@ -39,7 +39,7 @@ approves a story or another document, before it is written to an issue or a page
 ## What to know
 
 - The shared files are read-only in a repository that installs them. A fix goes into AI.SDLC.
-- A person signs off, never the agent ([C09](../core/.apm/skills/ai-sdlc-handbook/references/constitution.md)). The agent opens a draft pull request, only a person publishes it, and the owner's merge is the approval.
+- A person signs off, never the agent ([C09](../core/.apm/skills/ai-sdlc-handbook/references/constitution.md)). The agent opens a draft pull request, a person publishes it, and the owner's merge is the approval. The agent merges or publishes only when the developer approves that one action in the permission prompt.
 - Two reviews run before the pull request opens. One checks the change against the issue: a missing
   criterion, or code nobody asked for. The other checks how it is built. You read them as two short
   reports in the pull request.

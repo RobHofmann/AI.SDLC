@@ -148,7 +148,7 @@ the plan may be a few lines in this thread. Only the story file depends on size 
 10. **Work the PR feedback.** Hand the PR to `fix-pr-feedback` (github pack) in loop mode.
     It waits for the PR checks and the review bots. It fixes and pushes until no bot finding
     is open. Then Checkpoint Bravo: a person checks the draft on GitHub, publishes it with Ready for review,
-    and merges it. The merge is the approval; the agent never publishes or merges. When the person says
+    and merges it. The merge is the approval; the agent never publishes or merges on its own judgement. When the person says
     the draft is published, run `move-story` (github-issues pack), which adds the in-review label to the open stories.
 
 
@@ -170,7 +170,7 @@ A new ADR that follows an existing pattern is not a stop.
 
 - **Delegate, do not reimplement.** Each step calls its owning skill or agent. If one is missing, do
   the step yourself and keep the order.
-- **Never sign off** ([C09](/.claude/skills/ai-sdlc-handbook/references/constitution.md)). Never approve, vote on, complete or merge the pull request.
+- **Never sign off** ([C09](/.claude/skills/ai-sdlc-handbook/references/constitution.md)). Never approve, vote on or complete the pull request, and never merge or publish it on your own judgement. A merge or a publish runs only on the developer's click in the permission prompt; a go in the chat never counts.
 - **Never deploy.** A deploy is a human act.
 - **Do not skip `wrap-up`.** It holds the docs and the decisions, the two most skipped steps. The push
   deny catches a change without it: run `wrap-up` when it fires, and never skip the push hooks.

@@ -57,3 +57,7 @@ One entry per page (relative link plus a one-sentence summary), grouped by area.
 - [javascript](./packages/javascript.md) - The `javascript` package provides the JavaScript conventions for the browser modules of a repository.
 - [knowledge](./packages/knowledge.md) - The `packs/knowledge` unit holds the skills for the notes on how a platform behaves.
 - [sonarcloud](./packages/sonarcloud.md) - The `packs/sonarcloud` unit gives an agent session in a repository read access to its SonarCloud analysis.
+
+## stories
+
+- [Story #120: Ask the developer before a merge, a draft publish or a push to main](./stories/120.md) - Phase: create.

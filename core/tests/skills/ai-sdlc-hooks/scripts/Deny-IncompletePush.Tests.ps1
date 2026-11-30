@@ -108,14 +108,16 @@ exit 0
             $r.ExitCode | Should -Be 0
         }
 
-        It 'refuses a push to main through git -C in PowerShell' {
+        It 'refuses a push to main through the call operator in PowerShell, which it does not read as a plain push' {
             $r = Invoke-Hook -Payload (New-PowerShellPayload -Command '& git -C "C:/repo" push origin main') -CheckScript $script:CleanCheck
-            $r.Output | Should -Match 'main or master is refused'
+            $r.Output | Should -Match 'This push updates main or master'
+            $r.Output | Should -Match '"permissionDecision":"deny"'
         }
 
-        It 'refuses a push to main that pipes its output on' {
+        It 'asks before a push to main that pipes its output on' {
             $r = Invoke-Hook -Payload (New-PowerShellPayload -Command 'git push origin main 2>&1 | Out-String') -CheckScript $script:CleanCheck
-            $r.Output | Should -Match 'main or master is refused'
+            $r.Output | Should -Match 'This push updates main or master'
+            $r.Output | Should -Match '"permissionDecision":"ask"'
         }
 
         It 'allows a PowerShell command that only looks like a push: <Command>' -ForEach @(
@@ -198,34 +200,73 @@ exit 0
     }
 
     Context 'a push to main or master, which only a merged pull request may change' {
-        It 'refuses <Command> even when the change is complete' -ForEach @(
+        It 'asks before the plain push <Command>, even when the change is complete' -Tag '#120' -ForEach @(
             @{ Command = 'git push origin main' }
             @{ Command = 'git push origin HEAD:main' }
-            @{ Command = 'git push -u origin +feature/x:refs/heads/master' }
             @{ Command = 'git -C C:/repo push origin main' }
             @{ Command = 'git -C "C:/my repo" push origin main' }
-            @{ Command = 'git push origin :main' }
             @{ Command = 'git push origin feature/x:main' }
-            @{ Command = 'git push origin --all' }
             @{ Command = "git push origin HEAD:'main'" }
             @{ Command = 'git push origin "HEAD:refs/heads/main"' }
+        ) {
+            $r = Invoke-Hook -Payload (New-Payload -Command $Command) -CheckScript $script:CleanCheck
+            $decision = $r.Output | ConvertFrom-Json
+            $decision.permissionDecision | Should -Be 'ask'
+            $decision.hookSpecificOutput.permissionDecision | Should -Be 'ask'
+            $decision.hookSpecificOutput.hookEventName | Should -Be 'PreToolUse'
+            $decision.hookSpecificOutput.permissionDecisionReason | Should -Be $decision.permissionDecisionReason
+            $decision.permissionDecisionReason | Should -Match 'This push updates main or master'
+            $decision.permissionDecisionReason | Should -Match 'git pre-push hook still refuses it unless git.allowTrunkPush'
+            $decision.permissionDecisionReason | Should -Match 'A go in the chat does not count'
+            $decision.permissionDecisionReason | Should -Not -Match 'no green pre-flight'
+            $r.Output | Should -Not -Match '"allow"'
+        }
+
+        It 'refuses <Command>, which may rewrite or delete main, whatever the setting' -Tag '#120' -ForEach @(
+            @{ Command = 'git push -u origin +feature/x:refs/heads/master' }
+            @{ Command = 'git push origin :main' }
+            @{ Command = 'git push origin --all' }
             @{ Command = 'git push --mirror origin' }
             @{ Command = 'git push --branches origin' }
+            @{ Command = 'git push --force origin main' }
         ) {
             $r = Invoke-Hook -Payload (New-Payload -Command $Command) -CheckScript $script:CleanCheck
             $r.Output | Should -Match '"permissionDecision":"deny"'
-            $r.Output | Should -Match 'main or master is refused'
+            $r.Output | Should -Not -Match '"permissionDecision":"ask"'
+            $r.Output | Should -Match 'This push updates main or master'
         }
 
-        It 'still refuses a push to main when -RepoRoot is provider-qualified' {
+        It 'still asks before a push to main when -RepoRoot is provider-qualified' {
             $payload = New-Payload -Command 'git push origin main'
             $out = & $script:ScriptUnderTest -Payload $payload -CheckScript $script:CleanCheck -CurrentBranch 'main' -ReceiptRoot $script:Receipts -HeadTree $script:GreenTree -RepoRoot ('Microsoft.PowerShell.Core\FileSystem::' + $script:Installing) *>&1 | Out-String
-            $out | Should -Match '"permissionDecision":"deny"'
-            $out | Should -Match 'main or master is refused'
+            $out | Should -Match '"permissionDecision":"ask"'
+            $out | Should -Match 'This push updates main or master'
+        }
+
+        It 'lets a refusal win over the ask of a push to main: <Case>' -Tag '#120' -ForEach @(
+            @{ Case = 'a completeness gap'; Command = 'git push origin main'; Clean = $false; Expect = 'unfinished' }
+            @{ Case = 'a commit the hook cannot tell'; Command = 'git push origin no-such-branch:main'; Clean = $true; Expect = 'cannot tell which commit' }
+        ) {
+            $arguments = @{ Payload = (New-Payload -Command $Command) }
+            if ($Clean) { $arguments.CheckScript = $script:CleanCheck }
+            $r = Invoke-Hook @arguments
+            $r.Output | Should -Match '"permissionDecision":"deny"'
+            $r.Output | Should -Not -Match '"permissionDecision":"ask"'
+            $r.Output | Should -Match $Expect
+        }
+
+        It 'names both reasons in one ask for a push to main with no receipt' -Tag '#120' {
+            $r = Invoke-Hook -Payload (New-Payload -Command 'git push origin main') -CheckScript $script:CleanCheck -Tree $script:UncheckedTree
+            $decision = $r.Output | ConvertFrom-Json
+            $decision.permissionDecision | Should -Be 'ask'
+            $decision.permissionDecisionReason | Should -Match 'This push updates main or master'
+            $decision.permissionDecisionReason | Should -Match 'no green pre-flight'
         }
         It 'refuses a push to main that comes second in a chain' {
             $r = Invoke-Hook -Payload (New-Payload -Command 'git push origin 1-story && git push origin main') -CheckScript $script:CleanCheck
-            $r.Output | Should -Match 'main or master is refused'
+            $r.Output | Should -Match 'This push updates main or master'
+            $r.Output | Should -Match '"permissionDecision":"deny"'
+            $r.Output | Should -Not -Match '"permissionDecision":"ask"'
         }
 
         It 'refuses a push of <Command> while the current branch is main, because git reads it as HEAD' -Tag '#52' -ForEach @(
@@ -233,17 +274,20 @@ exit 0
             @{ Command = 'git push origin head' }
         ) {
             $r = Invoke-Hook -Payload (New-Payload -Command $Command) -CheckScript $script:CleanCheck -Branch 'main'
-            $r.Output | Should -Match 'main or master is refused'
+            $r.Output | Should -Match 'This push updates main or master'
+            $r.Output | Should -Match '"permissionDecision":"ask"'
         }
 
-        It 'refuses a bare push while the current branch is main' {
+        It 'asks before a bare push while the current branch is main' {
             $r = Invoke-Hook -Payload (New-Payload -Command 'git push') -CheckScript $script:CleanCheck -Branch 'main'
-            $r.Output | Should -Match 'main or master is refused'
+            $r.Output | Should -Match 'This push updates main or master'
+            $r.Output | Should -Match '"permissionDecision":"ask"'
         }
 
-        It 'refuses pushing HEAD while the current branch is master' {
+        It 'asks before pushing HEAD while the current branch is master' {
             $r = Invoke-Hook -Payload (New-Payload -Command 'git push origin HEAD') -CheckScript $script:CleanCheck -Branch 'master'
-            $r.Output | Should -Match 'main or master is refused'
+            $r.Output | Should -Match 'This push updates main or master'
+            $r.Output | Should -Match '"permissionDecision":"ask"'
         }
 
         It 'allows a complete push of a story branch, even one whose name contains main' {
@@ -279,6 +323,7 @@ exit 0
             git -C $script:LocalOnly add aisdlc.json
             git -C $script:LocalOnly commit --quiet -m off --no-verify
             git -C $script:LocalOnly update-ref refs/remotes/origin/main HEAD
+            git -C $script:LocalOnly update-ref refs/heads/main HEAD
             Set-Content -LiteralPath (Join-Path $script:LocalOnly 'aisdlc.json') -Value '{ "git": { "allowTrunkPush": true } }'
 
             function Invoke-OptedInHook {
@@ -355,31 +400,38 @@ exit 0
             $r.Output | Should -Match 'allowTrunkPush'
         }
 
-        It 'refuses a trunk push when only the working tree switches the setting on' {
+        It 'asks before a trunk push when only the working tree switches the setting on' -Tag '#120' {
             $payload = New-Payload -Command 'git push origin main'
             $out = & $script:ScriptUnderTest -Payload $payload -CheckScript $script:CleanCheck -CurrentBranch 'main' -ReceiptRoot $script:Receipts -HeadTree $script:GreenTree -RepoRoot $script:LocalOnly *>&1 | Out-String
-            $out | Should -Match '"permissionDecision":"deny"'
+            $out | Should -Match '"permissionDecision":"ask"'
             $out | Should -Match 'refs/remotes/origin/main'
         }
 
         It 'still runs the completeness check on a trunk push' {
             $r = Invoke-OptedInHook -Command 'git push origin main' -CheckScript $script:GapCheck
             $r.Output | Should -Match '"permissionDecision":"deny"'
-            $r.Output | Should -Not -Match 'main or master is refused'
+            $r.Output | Should -Not -Match 'This push updates main or master'
         }
     }
 
     Context 'a push whose commit has no green pre-flight, which Checkpoint Bravo relies on' {
-        It 'refuses a complete change whose commit has no receipt, and names wrap-up' {
+        It 'asks before a complete change whose commit has no receipt, and names wrap-up' -Tag '#120' {
             $r = Invoke-Hook -Payload (New-Payload -Command 'git push -u origin feature/1-x') -CheckScript $script:CleanCheck -Tree $script:UncheckedTree
-            $r.Output | Should -Match '"permissionDecision":"deny"'
+            $decision = $r.Output | ConvertFrom-Json
+            $decision.permissionDecision | Should -Be 'ask'
+            $decision.hookSpecificOutput.permissionDecision | Should -Be 'ask'
+            $decision.permissionDecisionReason | Should -Match 'no green pre-flight'
+            $decision.permissionDecisionReason | Should -Not -Match 'This push updates main or master'
+            $r.Output | Should -Not -Match '"allow"'
             $r.Output | Should -Match 'wrap-up'
             $r.Output | Should -Match 'SkipTests'
             $r.ExitCode | Should -Be 0
         }
 
-        It 'refuses a commit whose receipt says FAIL' {
+        It 'asks before a commit whose receipt says FAIL' {
             $r = Invoke-Hook -Payload (New-Payload -Command 'git push') -CheckScript $script:CleanCheck -Tree $script:FailedTree
+            $r.Output | Should -Match '"permissionDecision":"ask"'
+            $r.Output | Should -Not -Match '"allow"'
             $r.Output | Should -Match 'no green pre-flight'
             $r.Output | Should -Match 'when no check fails' -Because 'a REVIEW, SKIP or NOT-AVAIL row does not stop the receipt'
             $r.Output | Should -Match 'paths\.preflightReceipts' -Because 'the receipt folder comes from aisdlc.json'
@@ -396,9 +448,10 @@ exit 0
             $r.Output | Should -Not -Match 'run-preflight'
         }
 
-        It 'refuses a bare push to main before it looks for a receipt' {
+        It 'asks before a bare push to main, with no word on a receipt it has' {
             $r = Invoke-Hook -Payload (New-Payload -Command 'git push') -CheckScript $script:CleanCheck -Branch 'main' -Tree $script:GreenTree
-            $r.Output | Should -Match 'main or master is refused'
+            $r.Output | Should -Match 'This push updates main or master'
+            $r.Output | Should -Match '"permissionDecision":"ask"'
         }
     }
 
@@ -568,10 +621,21 @@ exit 0
             $out | Should -Match '"permissionDecision":"deny"'
         }
 
+        It 'still asks before a push to main that sends nothing new, because it moves main' -Tag '#120' {
+            $out = Invoke-SentHook -Command 'git push origin feature/1-x:main'
+
+            $out | Should -Match '"permissionDecision":"ask"'
+            $out | Should -Match 'This push updates main or master'
+            $out | Should -Not -Match 'unfinished' -Because 'a push that sends nothing new skips the completeness check'
+            $out | Should -Not -Match 'no green pre-flight'
+        }
+
         It 'still refuses a push to main first, also a delete' {
             $out = Invoke-SentHook -Command 'git push origin --delete main'
 
-            $out | Should -Match 'main or master is refused'
+            $out | Should -Match 'This push updates main or master'
+            $out | Should -Match '"permissionDecision":"deny"'
+            $out | Should -Not -Match '"permissionDecision":"ask"'
         }
     }
 
@@ -610,10 +674,11 @@ exit 0
             $out | Should -BeNullOrEmpty
         }
 
-        It 'still refuses a push to main in that repository' {
+        It 'still asks before a push to main in that repository' {
             $out = Invoke-OtherHook -Command ('git -C "{0}" push origin main' -f $script:Other)
 
-            $out | Should -Match 'main or master is refused'
+            $out | Should -Match 'This push updates main or master'
+            $out | Should -Match '"permissionDecision":"ask"'
         }
 
         It 'runs the finish check against a target repository that installs the AI-SDLC' {
@@ -694,7 +759,9 @@ exit 1
             try {
                 $out = Invoke-CdHook -Command ('cd {0} && git push' -f $script:Target) -CheckScript $script:CleanCheck
 
-                $out | Should -Match 'main or master is refused'
+                $out | Should -Match 'This push updates main or master'
+                $out | Should -Match '"permissionDecision":"deny"'
+                $out | Should -Not -Match '"permissionDecision":"ask"'
             }
             finally { git -C $script:CdTarget checkout -q feature/x 2>$null }
         }
@@ -868,7 +935,7 @@ exit 0
             Write-PreflightReceipt -ReceiptRoot $script:WorktreeReceipts -Tree $script:WorktreeTree -Status PASS | Out-Null
 
             (Invoke-WorktreeHook -Command 'git push') | Should -BeNullOrEmpty
-            (Invoke-WorktreeHook -Command 'git push' -Cwd $script:MainCheckout) | Should -Match 'main or master is refused'
+            (Invoke-WorktreeHook -Command 'git push' -Cwd $script:MainCheckout) | Should -Match 'This push updates main or master'
         }
 
         It 'judges the worktree after the quoted <Tool> form <Command>, with a space in the folder, from the main checkout' -ForEach @(
@@ -961,16 +1028,22 @@ exit 0
             $r = Invoke-Hook -Payload (New-Payload -Command 'git push') -CheckScript $script:CleanCheck -Tree $script:GreenTree
             $r.ExitCode | Should -Be 0
             $json = $r.Output | ConvertFrom-Json
-            @($json.PSObject.Properties.Name) | Should -Be @('systemMessage')
+            @($json.PSObject.Properties.Name | Sort-Object) | Should -Be @('additionalContext', 'hookSpecificOutput', 'systemMessage')
+            $json.additionalContext | Should -Be $json.systemMessage -Because 'the agent gets the same signal as the developer (ADR 0030)'
+            $json.hookSpecificOutput.additionalContext | Should -Be $json.systemMessage
+            $r.Output | Should -Not -Match 'permissionDecision'
             $json.systemMessage | Should -Match 'completeness check could not start'
             $json.systemMessage | Should -Match 'boom'
         }
 
-        It 'refuses a commit with no receipt' -Tag '#52' {
+        It 'asks before a commit with no receipt, and carries the note' -Tag '#52' {
             $r = Invoke-Hook -Payload (New-Payload -Command 'git push') -CheckScript $script:CleanCheck -Tree $script:UncheckedTree
             $r.ExitCode | Should -Be 0
-            ($r.Output | ConvertFrom-Json).permissionDecision | Should -Be 'deny'
-            $r.Output | Should -Match 'no green pre-flight'
+            $decision = $r.Output | ConvertFrom-Json
+            $decision.permissionDecision | Should -Be 'ask'
+            $decision.permissionDecisionReason | Should -Match 'no green pre-flight'
+            $decision.permissionDecisionReason | Should -Match 'could not check'
+            $decision.systemMessage | Should -Match 'could not check'
         }
     }
 
@@ -979,17 +1052,23 @@ exit 0
             $r = Invoke-Hook -Payload (New-Payload -Command 'git push') -CheckScript (Join-Path $TestDrive 'missing.ps1') -Tree $script:GreenTree
             $r.ExitCode | Should -Be 0
             $json = $r.Output | ConvertFrom-Json
-            @($json.PSObject.Properties.Name) | Should -Be @('systemMessage')
+            @($json.PSObject.Properties.Name | Sort-Object) | Should -Be @('additionalContext', 'hookSpecificOutput', 'systemMessage')
+            $json.additionalContext | Should -Be $json.systemMessage -Because 'the agent gets the same signal as the developer (ADR 0030)'
+            $json.hookSpecificOutput.additionalContext | Should -Be $json.systemMessage
+            $r.Output | Should -Not -Match 'permissionDecision'
             $json.systemMessage | Should -Match 'could not check'
             $json.systemMessage | Should -Match 'script is missing: missing\.ps1'
             $json.systemMessage | Should -Not -Match ([regex]::Escape($TestDrive))
         }
 
-        It 'refuses a commit with no receipt' -Tag '#52' {
+        It 'asks before a commit with no receipt, and carries the note' -Tag '#52' {
             $r = Invoke-Hook -Payload (New-Payload -Command 'git push') -CheckScript (Join-Path $TestDrive 'missing.ps1') -Tree $script:UncheckedTree
             $r.ExitCode | Should -Be 0
-            ($r.Output | ConvertFrom-Json).permissionDecision | Should -Be 'deny'
-            $r.Output | Should -Match 'no green pre-flight'
+            $decision = $r.Output | ConvertFrom-Json
+            $decision.permissionDecision | Should -Be 'ask'
+            $decision.permissionDecisionReason | Should -Match 'no green pre-flight'
+            $decision.permissionDecisionReason | Should -Match 'could not check'
+            $decision.systemMessage | Should -Match 'could not check'
         }
     }
 
@@ -1034,7 +1113,7 @@ exit 0
             $r = Invoke-BrokenHook -Command 'git push origin main'
             ($r.Output | ConvertFrom-Json).permissionDecision | Should -Be 'deny'
             $r.Output | Should -Match 'aisdlc.json cannot be read'
-            $r.Output | Should -Not -Match 'main or master is refused'
+            $r.Output | Should -Not -Match 'This push updates main or master'
         }
 
         It 'does not refuse a valid settings file, and finds the receipt in the default folder' -Tag '#52' {
@@ -1147,6 +1226,16 @@ exit 0
     }
 
     Context 'a matching or wildcard push, and a heads/ target, which may reach main (#52)' {
+        It 'asks before the plain push <Command> as one that reaches main' -Tag '#52', '#120' -ForEach @(
+            @{ Command = 'git push origin HEAD:heads/main' }
+            @{ Command = 'git push origin feature/x:heads/master' }
+        ) {
+            $r = Invoke-Hook -Payload (New-Payload -Command $Command) -CheckScript $script:CleanCheck
+
+            $r.Output | Should -Match '"permissionDecision":"ask"'
+            $r.Output | Should -Match 'This push updates main or master'
+        }
+
         It 'refuses <Command> as one that may reach main' -Tag '#52' -ForEach @(
             @{ Command = 'git push origin :' }
             @{ Command = 'git push origin +:' }
@@ -1154,20 +1243,17 @@ exit 0
             @{ Command = "git push origin 'refs/heads/*:refs/heads/*'" }
             @{ Command = 'git push -f origin +refs/heads/*:refs/heads/*' }
             @{ Command = 'git push origin feature/x && git push origin :' }
-            @{ Command = 'git push origin HEAD:heads/main' }
-            @{ Command = 'git push origin feature/x:heads/master' }
-            @{ Command = 'git push origin HEAD:refs/heads/main' }
         ) {
             $r = Invoke-Hook -Payload (New-Payload -Command $Command) -CheckScript $script:CleanCheck
 
             $r.Output | Should -Match '"permissionDecision":"deny"'
-            $r.Output | Should -Match 'main or master is refused'
+            $r.Output | Should -Match 'This push updates main or master'
         }
 
         It 'does not call a tag wildcard a push to main' -Tag '#52' {
             $r = Invoke-Hook -Payload (New-Payload -Command 'git push origin refs/tags/*:refs/tags/*') -CheckScript $script:CleanCheck
 
-            $r.Output | Should -Not -Match 'main or master is refused'
+            $r.Output | Should -Not -Match 'This push updates main or master'
         }
 
         It 'keeps refusing a matching push in a repository that sets git.allowTrunkPush' -Tag '#52' {
@@ -1228,7 +1314,9 @@ exit 0
         ) {
             $r = Invoke-Hook -Payload (New-Payload -Command $Command) -CheckScript $script:CleanCheck
 
-            $r.Output | Should -Match 'main or master is refused'
+            $r.Output | Should -Match 'This push updates main or master'
+            $r.Output | Should -Match '"permissionDecision":"deny"'
+            $r.Output | Should -Not -Match '"permissionDecision":"ask"'
         }
 
         It 'does not read git -C <dir> as a git -c option' -Tag '#52' {
@@ -1256,23 +1344,27 @@ exit 0
             }
         }
 
-        It 'refuses <Command> when <Key> is <Value>' -Tag '#52' -ForEach @(
-            @{ Key = 'push.default'; Value = 'matching'; Command = 'git push origin' }
-            @{ Key = 'push.default'; Value = 'matching'; Command = 'git push' }
-            @{ Key = 'remote.origin.push'; Value = ':'; Command = 'git push origin' }
-            @{ Key = 'remote.origin.push'; Value = 'refs/heads/*:refs/heads/*'; Command = 'git push' }
-            @{ Key = 'remote.origin.push'; Value = 'HEAD:refs/heads/main'; Command = 'git push origin' }
-            @{ Key = 'remote.origin.mirror'; Value = 'true'; Command = 'git push origin' }
-            @{ Key = 'remote.origin.mirror'; Value = 'true'; Command = 'git push' }
-            @{ Key = 'branch.feature/x.merge'; Value = 'refs/heads/main'; Command = 'git push' }
-            @{ Key = 'branch.feature/x.merge'; Value = 'refs/heads/master'; Command = 'git push origin' }
-            @{ Key = 'remote.origin.push'; Value = 'refs/heads/feature/x:refs/heads/main'; Command = 'git push origin feature/x' }
+        It 'gives <Decision> for <Command> when <Key> is <Value>' -Tag '#52' -ForEach @(
+            @{ Key = 'push.default'; Value = 'matching'; Command = 'git push origin'; Decision = 'deny' }
+            @{ Key = 'push.default'; Value = 'matching'; Command = 'git push'; Decision = 'deny' }
+            @{ Key = 'remote.origin.push'; Value = ':'; Command = 'git push origin'; Decision = 'ask' }
+            @{ Key = 'remote.origin.push'; Value = 'refs/heads/*:refs/heads/*'; Command = 'git push'; Decision = 'deny' }
+            @{ Key = 'remote.origin.push'; Value = 'HEAD:refs/heads/main'; Command = 'git push origin'; Decision = 'ask' }
+            @{ Key = 'remote.origin.mirror'; Value = 'true'; Command = 'git push origin'; Decision = 'deny' }
+            @{ Key = 'remote.origin.mirror'; Value = 'true'; Command = 'git push'; Decision = 'deny' }
+            @{ Key = 'branch.feature/x.merge'; Value = 'refs/heads/main'; Command = 'git push'; Decision = 'ask' }
+            @{ Key = 'branch.feature/x.merge'; Value = 'refs/heads/master'; Command = 'git push origin'; Decision = 'ask' }
+            @{ Key = 'remote.origin.push'; Value = 'refs/heads/feature/x:refs/heads/main'; Command = 'git push origin feature/x'; Decision = 'ask' }
         ) {
             $repo = New-ConfiguredRepo -Name ('configured-' + [guid]::NewGuid().ToString('N')) -Key $Key -Value $Value
 
             $out = Invoke-ConfiguredHook -Repo $repo -Command $Command
 
-            $out | Should -Match 'main or master is refused'
+            # A bare push under matching or a wildcard refspec sends commits the hook cannot tell, and a mirror
+            # remote rewrites main, so those refuse; the refusal wins over the ask (ADR 0030).
+            $out | Should -Match ('"permissionDecision":"{0}"' -f $Decision)
+            $out | Should -Not -Match '"allow"'
+            if ($Decision -eq 'ask') { $out | Should -Match 'This push updates main or master' }
         }
 
         It 'reads only the remote a bare push goes to, not a backup mirror' -Tag '#52' {
@@ -1283,13 +1375,15 @@ exit 0
             $out | Should -Not -Match 'permissionDecision'
         }
 
-        It 'reads the push remote set for the branch on a bare push' -Tag '#52' {
+        It 'reads the push remote set for the branch on a bare push, and refuses a mirror' -Tag '#52' {
             $repo = New-ConfiguredRepo -Name 'configured-pushremote' -Key 'remote.backup.mirror' -Value 'true'
             git -C $repo config branch.feature/x.pushRemote backup
 
             $out = Invoke-ConfiguredHook -Repo $repo -Command 'git push'
 
-            $out | Should -Match 'main or master is refused'
+            $out | Should -Match 'This push updates main or master'
+            $out | Should -Match '"permissionDecision":"deny"'
+            $out | Should -Not -Match '"permissionDecision":"ask"'
         }
 
         It 'reads the remote that <Command> names' -Tag '#52' -ForEach @(
@@ -1300,7 +1394,9 @@ exit 0
 
             $out = Invoke-ConfiguredHook -Repo $repo -Command $Command
 
-            $out | Should -Match 'main or master is refused'
+            # The backup remote is a mirror, so the push rewrites main and is refused (ADR 0030).
+            $out | Should -Match '"permissionDecision":"deny"'
+            $out | Should -Match 'sets up as a mirror'
         }
 
         It 'allows a complete push when the configured push refspec names a story branch' -Tag '#52' {
@@ -1354,13 +1450,13 @@ exit 0
             }
         }
 
-        It 'refuses a push of another branch when only HEAD has a receipt' -Tag '#52' {
+        It 'asks before a push of another branch when only HEAD has a receipt' -Tag '#52' {
             $receipts = Join-Path $script:Tips 'head-only'
             Write-PreflightReceipt -ReceiptRoot $receipts -Tree $script:HeadTreeOfTips -Status PASS | Out-Null
 
             $out = Invoke-TipsHook -Command 'git push origin other' -ReceiptRoot $receipts
 
-            $out | Should -Match '"permissionDecision":"deny"'
+            $out | Should -Match '"permissionDecision":"ask"'
             $out | Should -Match 'no green pre-flight'
         }
 
@@ -1489,6 +1585,41 @@ exit 0
             $out | Should -Not -Match 'permissionDecision'
             ($out | ConvertFrom-Json).systemMessage | Should -Match 'unexpected error'
             ($out | ConvertFrom-Json).systemMessage | Should -Match 'no-such-folder'
+        }
+
+        It 'gives the agent the same warning as the developer, as a signal' -Tag '#120' {
+            $missing = Join-Path -Path $TestDrive -ChildPath 'no-such-folder'
+            $shell = Get-Command -Name pwsh -CommandType Application | Select-Object -First 1
+
+            $out = & $shell -NoProfile -File $script:ScriptUnderTest -Payload (New-Payload -Command 'git push origin feature/x') -CheckScript $script:CleanCheck -CurrentBranch 'feature/x' -ReceiptRoot $script:Receipts -HeadTree $script:GreenTree -RepoRoot $missing 2>&1 | Out-String
+
+            $json = $out | ConvertFrom-Json
+            $json.additionalContext | Should -Be $json.systemMessage
+            $json.hookSpecificOutput.hookEventName | Should -Be 'PreToolUse'
+            $json.hookSpecificOutput.additionalContext | Should -Be $json.systemMessage
+        }
+
+        It 'refuses a push to main when an unexpected error follows the main check, because the later checks did not run' -Tag '#120' {
+            $throwing = Join-Path -Path $TestDrive -ChildPath 'throwing-install'
+            $throwingHooks = Join-Path -Path $throwing -ChildPath 'skills' 'ai-sdlc-hooks' 'scripts'
+            $throwingGates = Join-Path -Path $throwing -ChildPath 'skills' 'ai-sdlc-gates' 'scripts'
+            New-Item -ItemType Directory -Path $throwingHooks, $throwingGates -Force | Out-Null
+            Copy-Item -LiteralPath $script:ScriptUnderTest, (Join-Path -Path $script:ScriptFolder -ChildPath 'HookPayload.psm1') -Destination $throwingHooks
+            Copy-Item -LiteralPath (Join-Path -Path $script:ScriptFolder -ChildPath '..' '..' 'ai-sdlc-gates' 'scripts' 'AiSdlcConfig.psm1') -Destination $throwingGates
+            Set-Content -LiteralPath (Join-Path $throwingGates 'PreflightReceipt.psm1') -Value @'
+function Test-PushSendsNothingNew { throw 'boom after the main check' }
+function Test-PreflightReceipt { return $true }
+'@
+            $shell = Get-Command -Name pwsh -CommandType Application | Select-Object -First 1
+
+            $out = & $shell -NoProfile -File (Join-Path -Path $throwingHooks -ChildPath 'Deny-IncompletePush.ps1') -Payload (New-Payload -Command 'git push origin main') -CheckScript $script:CleanCheck -CurrentBranch 'feature/x' -ReceiptRoot $script:Receipts -HeadTree $script:GreenTree -RepoRoot $script:Installing 2>&1 | Out-String
+
+            $LASTEXITCODE | Should -Be 0
+            $json = $out | ConvertFrom-Json
+            $json.permissionDecision | Should -Be 'deny'
+            $json.hookSpecificOutput.permissionDecision | Should -Be 'deny'
+            $json.permissionDecisionReason | Should -Match 'This push updates main or master'
+            $json.permissionDecisionReason | Should -Match 'completeness and receipt checks did not run: boom after the main check'
         }
 
         It 'stays silent for a shell command that is not a push' -Tag '#52' {

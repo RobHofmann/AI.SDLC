@@ -10,7 +10,7 @@ quotes on its way through the shell, and a here-string from bash leaks its `@` m
 
 This script removes those traps and proves the result:
   0. It always creates a draft (`gh pr create --draft`) and puts the "Before you publish" block at the
-     top of the description (Add-PrPublishCheck). The agent never publishes a draft; the person does.
+     top of the description (Add-PrPublishCheck). The agent never publishes a draft on its own judgement; the person does.
   1. It writes the description to a temporary file and passes `--body-file <file>`, which gh reads
      whole, blank lines and quotes included. The file is removed after the call.
   2. It refuses an empty/whitespace-only description outright (your own text, before the block is

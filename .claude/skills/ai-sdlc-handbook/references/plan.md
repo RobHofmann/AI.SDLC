@@ -100,7 +100,7 @@ These were checked, not assumed. Each one decides where something lives.
     requirement: every hand-off names how to do the step without one. Contract:
     [orchestration.md](orchestration.md).
 12. **A human signs off.** An agent reports evidence. It never marks a criterion done or moves a work item
-    to done. It never resolves a flagged conflict, and never approves or merges a pull request. Constitution C09
+    to done. It never resolves a flagged conflict, never approves a pull request, and never merges one on its own judgement. Constitution C09
     ([constitution.md](constitution.md)).
 13. **One source, many repositories.** The core and the packs are shared from AI.SDLC and installed with
     APM. A repository installs the packs that fit its stack and keeps its own facts in `aisdlc.json`, so

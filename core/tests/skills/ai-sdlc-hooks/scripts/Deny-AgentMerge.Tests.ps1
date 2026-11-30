@@ -21,8 +21,8 @@ Describe 'Deny-AgentMerge' {
         }
     }
 
-    Context 'the merge commands it refuses' {
-        It 'refuses <Command>' -ForEach @(
+    Context 'the merge commands it asks about' {
+        It 'asks before <Command>' -ForEach @(
             @{ Command = 'gh pr merge 42 --squash' }
             @{ Command = 'gh pr merge --auto --squash 42' }
             @{ Command = 'gh -R contoso/portal pr merge 42' }
@@ -38,20 +38,21 @@ Describe 'Deny-AgentMerge' {
 
             $r.ExitCode | Should -Be 0
             $decision = $r.Output | ConvertFrom-Json
-            $decision.permissionDecision | Should -Be 'deny'
-            $decision.hookSpecificOutput.permissionDecision | Should -Be 'deny'
-            $decision.permissionDecisionReason | Should -Match 'owner'
+            $decision.permissionDecision | Should -Be 'ask'
+            $decision.hookSpecificOutput.permissionDecision | Should -Be 'ask'
+            $decision.hookSpecificOutput.permissionDecisionReason | Should -Be $decision.permissionDecisionReason
+            $decision.permissionDecisionReason | Should -Match 'merge'
         }
 
-        It 'refuses a merge through the PowerShell tool and in the Copilot payload shape' {
+        It 'asks before a merge through the PowerShell tool and in the Copilot payload shape' {
             $r = Invoke-Hook -Payload (New-Payload -Command 'gh pr merge 42' -Tool 'PowerShell' -Copilot)
 
-            ($r.Output | ConvertFrom-Json).permissionDecision | Should -Be 'deny'
+            ($r.Output | ConvertFrom-Json).permissionDecision | Should -Be 'ask'
         }
     }
 
-    Context 'the publish commands it refuses' {
-        It 'refuses <Command>' -ForEach @(
+    Context 'the publish commands it asks about' {
+        It 'asks before <Command>' -ForEach @(
             @{ Command = 'gh pr ready 42' }
             @{ Command = 'gh pr ready' }
             @{ Command = 'gh -R contoso/portal pr ready 42' }
@@ -71,15 +72,70 @@ Describe 'Deny-AgentMerge' {
 
             $r.ExitCode | Should -Be 0
             $decision = $r.Output | ConvertFrom-Json
-            $decision.permissionDecision | Should -Be 'deny'
-            $decision.hookSpecificOutput.permissionDecision | Should -Be 'deny'
-            $decision.permissionDecisionReason | Should -Match 'draft'
+            $decision.permissionDecision | Should -Be 'ask'
+            $decision.hookSpecificOutput.permissionDecision | Should -Be 'ask'
+            $decision.hookSpecificOutput.permissionDecisionReason | Should -Be $decision.permissionDecisionReason
+            $decision.permissionDecisionReason | Should -Match 'publishes a draft'
         }
 
-        It 'refuses a publish through the PowerShell tool and in the Copilot payload shape' {
+        It 'asks before a publish through the PowerShell tool and in the Copilot payload shape' {
             $r = Invoke-Hook -Payload (New-Payload -Command 'gh pr ready 42' -Tool 'PowerShell' -Copilot)
 
-            ($r.Output | ConvertFrom-Json).permissionDecision | Should -Be 'deny'
+            ($r.Output | ConvertFrom-Json).permissionDecision | Should -Be 'ask'
+        }
+    }
+
+    Context 'the reason names the action' {
+        It 'names <Action> for <Command>' -ForEach @(
+            @{ Command = 'gh pr merge 42 --squash'; Action = 'merges a pull request, which cannot be undone' }
+            @{ Command = 'gh api -X PUT repos/contoso/portal/pulls/42/merge'; Action = 'merges a pull request, which cannot be undone' }
+            @{ Command = 'gh pr merge --auto --squash 42'; Action = 'merges it later when its checks pass' }
+            @{ Command = 'gh pr merge "--auto" 42'; Action = 'merges it later when its checks pass' }
+            @{ Command = 'gh pr merge --auto=true 42'; Action = 'merges it later when its checks pass' }
+            @{ Command = 'gh pr merge 42 --disable-auto'; Action = 'turns off auto-merge of a pull request' }
+            @{ Command = 'gh pr merge 42 && gh pr view 42 --auto'; Action = 'merges a pull request, which cannot be undone' }
+            @{ Command = 'gh api graphql -f query="mutation { enablePullRequestAutoMerge(input: {}) { clientMutationId } }"'; Action = 'merges it later when its checks pass' }
+            @{ Command = 'gh pr ready 42'; Action = 'publishes a draft pull request' }
+        ) {
+            $r = Invoke-Hook -Payload (New-Payload -Command $Command)
+
+            ($r.Output | ConvertFrom-Json).permissionDecisionReason | Should -Match ([regex]::Escape($Action))
+        }
+
+        It 'names both actions when one command publishes and merges' {
+            $r = Invoke-Hook -Payload (New-Payload -Command 'gh pr ready 42 && gh pr merge 42 --squash')
+
+            $reason = ($r.Output | ConvertFrom-Json).permissionDecisionReason
+            $reason | Should -Match 'merges a pull request'
+            $reason | Should -Match 'publishes a draft pull request'
+        }
+
+        It 'says a go in the chat does not count, and what the agent does when no prompt can show' {
+            $r = Invoke-Hook -Payload (New-Payload -Command 'gh pr merge 42')
+
+            $reason = ($r.Output | ConvertFrom-Json).permissionDecisionReason
+            $reason | Should -Match 'A go in the chat does not count'
+            $reason | Should -Match 'When no prompt can show, the command is refused'
+        }
+    }
+
+    Context 'where no prompt can show, the tool refuses the ask' {
+        # The tools turn an ask into a refusal in a -p run, in dontAsk and in a non-interactive Copilot CLI
+        # run (evidence on #119). That holds only while the hook never returns allow and writes ask in the
+        # shape each tool reads, so these tests pin the output, not the tool.
+        It 'never returns allow, in the <Shape> shape' -ForEach @(
+            @{ Shape = 'Claude Code'; Copilot = $false }
+            @{ Shape = 'Copilot CLI'; Copilot = $true }
+        ) {
+            foreach ($command in 'gh pr merge 42', 'gh pr ready 42', 'gh pr merge --auto 42') {
+                $r = Invoke-Hook -Payload (New-Payload -Command $command -Copilot:$Copilot)
+
+                $r.Output | Should -Not -Match '"allow"'
+                $decision = $r.Output | ConvertFrom-Json
+                $decision.permissionDecision | Should -Be 'ask'
+                $decision.hookSpecificOutput.hookEventName | Should -Be 'PreToolUse'
+                $decision.hookSpecificOutput.permissionDecision | Should -Be 'ask'
+            }
         }
     }
 

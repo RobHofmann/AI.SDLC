@@ -359,7 +359,7 @@ exit 1
             @($commands | Where-Object { $_ -notmatch $form }) | Should -BeNullOrEmpty -Because 'a relative path fails after a cd, and a $ sign is read by bash in Claude Code and by pwsh in Copilot CLI'
         }
 
-        It 'hands the payload on stdin to the script, so the wired push check still refuses a push to main from a subfolder' -Tag '51' {
+        It 'hands the payload on stdin to the script, so the wired push check still stops a push to main from a subfolder' -Tag '51' {
             $settings = Get-AiSdlcHookSettings -From $script:ScriptFolder
             $wired = @($settings.hooks.PreToolUse | ForEach-Object { $_.hooks } | ForEach-Object { $_.command } | Where-Object { $_ -like '*Deny-IncompletePush.ps1*' })[0]
             $wired | Should -Not -BeNullOrEmpty
@@ -377,7 +377,8 @@ exit 1
                 Pop-Location
                 $env:CLAUDE_PROJECT_DIR = $previous
             }
-            ($output -join '') | Should -Match '"permissionDecision":\s*"deny"'
+            # A push to main asks, or is refused when a later check refuses it (ADR 0030); it never runs unasked.
+            ($output -join '') | Should -Match '"permissionDecision":\s*"(?:ask|deny)"'
         }
 
         It 'finds the dotnet build step through the postEdit entry of dotnet-gates' {

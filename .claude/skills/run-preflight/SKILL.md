@@ -70,8 +70,8 @@ Two rules hold in every run of every skill, and each is defined in one place:
 4. **Hand back; do not push.** First the checks are green, the `REVIEW` rows are triaged, and the fixes
    are made and re-checked. Then report the result to the calling skill or the person. A green full run on a
    clean, committed tree writes the receipt `temp/preflight/<tree>.json`. The push hook
-   `Deny-IncompletePush.ps1` first runs the change-completeness check. Then it refuses a push whose commit
-   has no receipt, so run this on the commit you are about to push, not before it. A `-SkipTests` run writes no receipt. The calling loop then pushes
+   `Deny-IncompletePush.ps1` first runs the change-completeness check. Then it asks the developer before a push whose commit
+   has no receipt. So run this on the commit you are about to push, not before it. A `-SkipTests` run writes no receipt. The calling loop then pushes
    and opens or updates the pull request on its own
    ([orchestration.md](/.claude/skills/ai-sdlc-handbook/references/orchestration.md)); this skill never pushes.
 

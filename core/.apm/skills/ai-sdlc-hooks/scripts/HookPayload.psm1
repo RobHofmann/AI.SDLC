@@ -168,20 +168,40 @@ function New-HookContextOutput {
     <#
     .SYNOPSIS
         Returns the compact JSON that hands a text to the agent as additionalContext, in both tool shapes.
+
+    .DESCRIPTION
+        With SystemMessage, the output also holds a systemMessage, which Claude Code shows to the
+        developer. So one signal reaches both the agent and the developer (ADR 0030). The output never
+        holds a permission decision.
+
+    .PARAMETER EventName
+        The hook event, such as PreToolUse.
+
+    .PARAMETER Text
+        The text the agent gets.
+
+    .PARAMETER SystemMessage
+        The text the developer sees. Left out when empty.
+
+    .EXAMPLE
+        New-HookContextOutput -EventName PreToolUse -Text $note -SystemMessage $note
     #>
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)][string]$EventName,
-        [Parameter(Mandatory)][string]$Text
+        [Parameter(Mandatory)][string]$Text,
+        [string]$SystemMessage
     )
 
-    return ([ordered]@{
-            additionalContext  = $Text
-            hookSpecificOutput = [ordered]@{
-                hookEventName     = $EventName
-                additionalContext = $Text
-            }
-        } | ConvertTo-Json -Depth 5 -Compress)
+    $output = [ordered]@{
+        additionalContext  = $Text
+        hookSpecificOutput = [ordered]@{
+            hookEventName     = $EventName
+            additionalContext = $Text
+        }
+    }
+    if ($SystemMessage) { $output.systemMessage = $SystemMessage }
+    return ($output | ConvertTo-Json -Depth 5 -Compress)
 }
 
 function Split-ShellWord {

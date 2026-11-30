@@ -17,8 +17,8 @@ time; at a checkpoint, a person judges the content.
 | Bravo: change ready | Every local check is green, and the loop has pushed the story branch and opened or updated the pull request | The pull request: the diff and the evidence record in its description | Approving and merging it, or sending it back with review comments |
 
 Up to Checkpoint Bravo nothing waits for a person. `wrap-up` commits, and the loop pushes the story branch and
-opens or updates the pull request on its own. It never pushes to `main` or `master`. The agent never approves,
-votes on, completes or merges a pull request, and never closes an issue or changes its `refined` label (clause C09). After the
+opens or updates the pull request on its own. It never pushes to `main` or `master` on its own judgement. The agent never approves,
+votes on or completes a pull request. It never merges one or publishes a draft on its own judgement. It never closes an issue or changes its `refined` label (clause C09). After the
 review, `fix-pr-feedback` fixes the findings, runs every check again and pushes the update, which
 comes back to Checkpoint Bravo.
 
@@ -201,10 +201,11 @@ What stays in `.claude/settings.json` is not enforcement:
   `Sync-AllowRules.ps1` writes ([layout](layout.md#allow-rules-come-from-the-packages)). A repository
   may add its own rules. An allow rule only saves a person from a prompt per command.
 - **the push hook** `.claude/skills/ai-sdlc-hooks/scripts/Deny-IncompletePush.ps1`, which both tools run.
-  It refuses a push to `main` or `master`, including a bare push while on `main`. A repository that
-  sets `git.allowTrunkPush` in `aisdlc.json` may update `main` with a plain push, never a force
+  It asks the developer before a plain push to `main` or `master`, including a bare push while on `main`.
+  It refuses a push that may rewrite `main`, such as a force push or a delete (ADR 0030). A repository that
+  sets `git.allowTrunkPush` in `aisdlc.json` may update `main` with a plain push and no prompt, never a force
   push or a delete. The other checks still run on that push. It also refuses a
-  push that leaves tests or docs behind, and a push whose commit has no green pre-flight receipt. A push
+  push that leaves tests or docs behind, and asks before a push whose commit has no green pre-flight receipt. A refusal wins over an ask. A push
   that sends nothing new needs no receipt. Each pushed ref is a delete, or its commit is already on
   the remote it goes to. A release tag is an example. The hook looks the receipt up for the commit of
   each pushed ref, not for `HEAD`. It also refuses a push it cannot check. That covers a matching or
@@ -223,18 +224,19 @@ The commands that must never run unseen are on the stop list above, item 5:
 - the destructive git commands (`reset --hard`, `clean`, `branch -D`, a forced switch);
 - any script that migrates stored data.
 
-The agent stops and asks in chat before any of them. Voting on, completing or merging a pull request is never done by an agent (clause C09).
+The agent stops and asks in chat before any of them. Voting on or completing a pull request is never done by an agent. A merge, a publish of a draft and a push to `main` need the developer's approval of that one action in the permission prompt. A go in the chat never counts (clause C09, ADR 0030).
 
 On GitHub the agent opens the pull request with the owner's `gh` login. So GitHub sees the owner as
 the author, and the owner cannot approve it. So the ruleset on the default branch asks for a pull
 request and the required status checks, with zero required approvals. The owner's merge is the
-approval. The hook `Deny-AgentMerge` refuses `gh pr merge` and a `gh api` call to a merge endpoint, so
-the agent never merges.
+approval. The hook `Deny-AgentMerge` asks before `gh pr merge` and a `gh api` call to a merge endpoint,
+so the agent merges only when the developer clicks to approve it. Where no prompt can show, such as a run
+with `-p`, the tool refuses the ask (ADR 0030).
 
 The agent opens every pull request as a draft, with a `## Before you publish` block at the top of the
-description (ADR 0024). Only the person publishes it. At Checkpoint Bravo the person checks the draft,
-clicks Ready for review, then merges. The same hook refuses `gh pr ready` and the
-`markPullRequestReadyForReview` mutation, so the agent never publishes a draft.
+description (ADR 0024). At Checkpoint Bravo the person checks the draft, clicks Ready for review, then
+merges. The same hook asks before `gh pr ready` and the `markPullRequestReadyForReview` mutation, so
+the agent publishes a draft only when the developer approves that one command.
 
 The loop asks Copilot for a review at set moments, with `Request-CopilotReview.ps1`. It asks right
 after it opens the pull request. It asks again after its own push, when 20 or more lines changed since

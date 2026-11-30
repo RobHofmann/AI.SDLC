@@ -8,6 +8,34 @@ merge is ready to tag, and no second pull request is needed to name the version.
 
 Each entry names its issue, as `#42`.
 
+## v3.0.0 - 2026-12-01
+
+- Clause C09 changes, and the agent asks instead of being refused before an action that is hard to undo.
+  An agent still never signs off on its own judgement. A merge of a pull request or a publish of a draft
+  now needs the developer's explicit approval of that one action, given in the permission prompt; a go
+  in the chat never counts. `Deny-AgentMerge.ps1` returns an ask, not a refusal, for `gh pr merge`, a
+  merge endpoint, the auto-merge mutation, `gh pr ready` and the publish mutation. The reason names the
+  action, and says that an auto-merge runs later. `Deny-IncompletePush.ps1` asks before a plain push to
+  `main` or `master` and before a push with no green pre-flight receipt, in one prompt that names every
+  reason. It refuses a push that may rewrite `main`, such as a force push or a delete, also under
+  `git.allowTrunkPush`, and a plain push under that setting runs with no prompt, as before. Every refusal
+  still runs after an ask is found, and a refusal wins. Its notes become a signal: the developer still
+  sees the note, and the agent gets the same text, through a new `-SystemMessage` parameter of
+  `New-HookContextOutput`. Both hooks write the ask in the shapes Claude Code and Copilot CLI read, and
+  never `allow`. Where no prompt can show, such as a `-p` run or the `dontAsk` mode, the tool refuses
+  the ask, so the action still does not run (#120).
+
+What a consumer does when it takes this release:
+
+- Tell the team that an agent may now merge a pull request or publish a draft after a click on the
+  permission prompt, and that a go in the chat does not count (clause C09). A push to `main` asks too,
+  but the git pre-push hook and the branch rules on the server still refuse it unless they allow it.
+- Check that nothing answers the permission prompt for a person: a `PermissionRequest` hook, a
+  `--permission-prompt-tool` or a `canUseTool` callback. Such a setup can now approve a merge, a
+  publish or a push without a click. Remove it, or make it refuse these commands.
+- A team that wants no agent merge at all keeps it out with a branch rule on the server, such as a
+  required review by another person.
+
 ## v2.1.0 - 2026-12-01
 
 - A new PreToolUse hook, `Invoke-GitReadSignal.ps1`, reads `git fetch`, `git log`, `git diff` and

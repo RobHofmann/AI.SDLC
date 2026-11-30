@@ -29,7 +29,7 @@ because:
   rules: "the allow rules stay, and the ask rules for git read options become a signal (#116)"
   payload: "writes the additionalContext output that a signal uses, in the shapes both tools read"
   prepush: "the git hook that also refuses a push to main, which an approved ask does not pass"
-  constitution: "clause C09 still says the agent never merges; #120 changes it"
+  constitution: "clause C09 says a merge or a publish needs the developer's approval in the permission prompt (#120)"
   docs: "the technical page of the core package, which lists the hooks"
 ---
 
@@ -115,7 +115,7 @@ A payload the hook cannot read, and a bug inside the hook, still fail open, as p
 refusal, the refusal wins.
 
 **3. The place of every current guard.** The "Today" column is the code now. The "Result" column is
-the target, which the story in the last column builds.
+the target, which the story in the last column built. "Today" is the code before #116 and #120.
 
 | Guard | Today | Result | Story |
 |---|---|---|---|
@@ -124,8 +124,8 @@ the target, which the story in the last column builds.
 | Ask rules on `git push origin` and `git push --set-upstream origin` with a second word, a `:` or a special character (`gates.json`) | ask | stay; they keep the push allow rules from covering a refspec the push hook must judge | - |
 | `Deny-AgentMerge.ps1`: merge a pull request | refuse | ask | #120 |
 | `Deny-AgentMerge.ps1`: publish a draft | refuse | ask | #120 |
-| `Deny-IncompletePush.ps1`: push to main or master | refuse, but allow a plain push when `git.allowTrunkPush` is on | ask | #120 |
-| `Deny-IncompletePush.ps1`: force push or delete of main with `git.allowTrunkPush` on | refuse | stay refusal; the setting allows a plain push only, so the command breaks a recorded rule | - |
+| `Deny-IncompletePush.ps1`: plain push to main or master | refuse, but allow a plain push when `git.allowTrunkPush` is on | ask; with `git.allowTrunkPush` on the remote main branch it stays allowed with no prompt, because the repository recorded that exception; a setting only in the working tree counts as none | #120 |
+| `Deny-IncompletePush.ps1`: a push that may rewrite main (force, delete, `+` or `:` refspec, `--all`, `--mirror`, `--no-verify`, a chain, a remote that git sets up as a mirror) | refuse | stay refusal, with or without `git.allowTrunkPush`; no click makes a rewrite of main right, and the fix is a plain push or a pull request | #120 |
 | `Deny-IncompletePush.ps1`: push with no green pre-flight receipt | refuse | ask; a required check did not run, but no fault was found | #120 |
 | `Deny-IncompletePush.ps1`: completeness gap | refuse | stay refusal; the fix is `wrap-up`, and a waiver trailer records an exception | - |
 | `Deny-IncompletePush.ps1`: a push in scope that it cannot judge (bad `aisdlc.json`, missing module, `-c` options, two repositories, unknown commit) | refuse | stay refusal, with the fix named | - |
@@ -145,10 +145,10 @@ agent. So a hook does not read `permission_mode` to choose between ask and refus
 could not, because the payload has no mode. A hook writes its decision in both shapes, as point 5 of
 ADR 0006 says.
 
-**5. What changes when.** The rule and the test hold from this ADR on. The hooks keep refusing a merge, a
-publish and the two pushes until #120 merges. Clause C09 still says the agent never merges or publishes.
-The change of the clause belongs to #120, through `update-constitution`, because the issue scopes the
-spike to the decision.
+**5. What changes when.** The rule and the test hold from this ADR on. #116 built the signal for git
+read options. #120 built the asks for a merge, a publish and the two pushes. It also changed clause C09:
+an agent never signs off on its own judgement. A merge or a publish needs the developer's approval of
+that one action in the permission prompt.
 
 ## Consequences
 
@@ -162,18 +162,18 @@ spike to the decision.
 **Negative:**
 
 - An approved push to main still meets the git pre-push hook, which refuses it unless
-  `git.allowTrunkPush` allows it. Where the setting is on, the ask adds a prompt that is not there today.
-  This is an open point for #120.
+  `git.allowTrunkPush` allows it. The branch rules on the server may refuse it too. The ask reason
+  says so. Where the setting is on the remote main branch, a plain push runs with no prompt, as before.
 - An approved push with no receipt can send commits that the tests and the coverage ratchet did not
   check. The pull request build still runs them.
 - An approved `gh pr merge --auto` merges later. A push to the branch after the click then lands with no
-  new click. This is an open point for #120.
+  new click. The ask reason says so, so the developer approves it knowing that.
 - A signal does not stop the command. A git option that runs a program still runs, and only the agent's
   next step can undo what it did.
 - A `PermissionRequest` hook, a `--permission-prompt-tool` or a `canUseTool` callback can answer the
   prompt without a person (Claude Code docs). That is the developer's own setup, and it moves the
   approval away from a click.
-- What Copilot CLI shows for an ask in its interactive mode is not known. #120 checks it by hand.
+- What Copilot CLI shows for an ask in its interactive mode is not known, and #120 did not check it.
 - An ask rule does not guard Copilot CLI, so a guard that must hold in both tools lives in a hook.
 
 **Neutral:**
@@ -198,10 +198,10 @@ spike to the decision.
 - The runs behind each fact in Context are on #119, with the hook output shape and the tool versions.
 - The tests of each hook check its result: `Deny-AgentMerge.Tests.ps1`, `Deny-IncompletePush.Tests.ps1`,
   `Deny-SharedFileEdit.Tests.ps1`, `Invoke-PostEditCheck.Tests.ps1` and
-  `Invoke-CompactSuggestionHook.Tests.ps1` under `core/tests/`. Today they check the "Today" column;
-  #116 and #120 change them to the "Result" column.
-- Not covered: a test cannot click a prompt. #120 checks by hand that an approved prompt runs the command
-  and a declined one does not.
+  `Invoke-CompactSuggestionHook.Tests.ps1` under `core/tests/`. They check the "Result" column, and that
+  an ask is written in both shapes and never as `allow`, so a tool that cannot prompt refuses it.
+- Not covered: a test cannot click a prompt. That an approved prompt runs the command and a declined one
+  does not is a check by hand, which #120 left open.
 
 ## References
 

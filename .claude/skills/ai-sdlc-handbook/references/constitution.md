@@ -13,7 +13,7 @@ code. A detailed convention belongs on a conventions page, and a single decision
 hook, skill, code review. The status is active, or deferred with the planned target. A deferred check
 is tracked debt, not a wish.
 
-**Version:** 1.3
+**Version:** 1.4
 
 ## Clause IDs
 
@@ -225,19 +225,25 @@ clause in each session.
 
 - **Statement:** On its own judgement, an agent never marks an acceptance criterion done. It also never
   moves a work item to a done or checked state, or resolves a flagged conflict. It shows the evidence (a
-  test name, a response, a gate result) for a human to confirm. It does not approve or merge a pull request
-  either. Opening a pull request is a request for review, not a sign-off, and needs no confirmation. The
-  agent opens every pull request as a draft, and only the person publishes it (ADR 0024). The one status
-  move the agent makes is the in-review label, on the person's publish and GitHub's state (ADR 0022).
-  The merge closes the issue through `Fixes #n`.
+  test name, a response, a gate result) for a human to confirm. It never approves a pull request, and it
+  never merges a pull request or publishes a draft on its own judgement. A merge or a publish needs the
+  developer's explicit approval of that one action, given in the permission prompt. A go in the chat
+  never counts (ADR 0030). Opening a pull request is a request for review, not a sign-off, and needs no
+  confirmation. The agent opens every pull request as a draft (ADR 0024). The one status move the agent
+  makes on its own is the in-review label, on the person's publish and GitHub's state (ADR 0022). The
+  merge closes the issue through `Fixes #n`.
 - **Rationale:** An agent can be wrong or make things up, so a green check it set itself is not
   evidence. Keeping the sign-off with a human keeps the acceptance record trustworthy. The two human
-  checkpoints in [orchestration.md](orchestration.md) apply the same boundary to the whole flow.
+  checkpoints in [orchestration.md](orchestration.md) apply the same boundary to the whole flow. A
+  merge or a publish is hard to undo, so it waits for a click on the permission prompt. A click cannot
+  be misread like a chat message. The developer can still let the agent finish it in the session.
 - **Enforcement:** skill - active (the verification and build skills report evidence and never mark a
-  criterion done). Hook - active: `Deny-AgentMerge.ps1` refuses an agent command that merges a pull
-  request or publishes a draft. Code review - active.
-- **Short form:** An agent never signs off for a human; it shows the evidence. A PR is a draft request
-  for review, and only the person publishes it.
+  criterion done). Hook - active: `Deny-AgentMerge.ps1` asks the developer before an agent command that
+  merges a pull request or publishes a draft, with a reason that names the action. Where no prompt can
+  show, the tool refuses the ask (ADR 0030). Code review - active.
+- **Short form:** An agent never signs off for a human on its own judgement; it shows the evidence. A PR
+  is a draft request for review. A merge or a publish needs the developer's approval in the permission
+  prompt.
 
 ## C10: Code is documented, and a comment says why
 

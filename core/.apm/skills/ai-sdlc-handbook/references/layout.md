@@ -225,7 +225,7 @@ Three more lists in a `gates.json` narrow what runs without a prompt:
   an ask rule before an allow rule, and a star matches any text, spaces and colons too. So the core
   allows `git push origin <digit>*`, a story branch, and asks for any extra argument, refspec or shell
   character after it. A push to `main` always asks, also when a hook is broken. The agent push hook
-  `Deny-IncompletePush.ps1` and the git pre-push hook refuse a push to `main` as a second guard. A rule
+  `Deny-IncompletePush.ps1` asks before a plain push to `main`, and the git pre-push hook refuses it, as a second guard. A rule
   cannot match a literal `*`, so a glob after the branch is left to those hooks. The options of
   `git fetch`, `git log`, `git diff` and `git show` that run a program or write a file get no ask rule.
   The hook `Invoke-GitReadSignal.ps1` gives the agent a signal for them instead (ADR 0030). An ask rule
