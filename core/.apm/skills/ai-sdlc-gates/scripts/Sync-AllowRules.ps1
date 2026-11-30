@@ -28,9 +28,12 @@
     written". It removes a wildcard rule over a scripts folder from .claude/settings.json, because an
     older release wrote it there, and -Check reports it as drift.
 
-    It adds rules and removes only those wildcard rules. A rule the repository added itself stays, and so
-    does a rule of a package that is no longer installed; remove those by hand. The rest of
-    .claude/settings.json, such as the hooks APM writes, is never changed.
+    It adds rules and removes only those wildcard rules and the retired rules. A package lists a rule
+    that a release took back under "retiredAllow" or "retiredAsk" in its gates.json. Such a rule is never
+    written again, a run without -Check removes it from permissions.allow or permissions.ask, and -Check
+    reports it as drift. So an update takes it away from a consumer. A rule the repository added itself
+    stays, and so does a rule of a package that is no longer installed; remove those by hand. The rest
+    of .claude/settings.json, such as the hooks APM writes, is never changed.
 
     Without -Check it also lets the agent read the knowledge repository. When the folder in
     paths.knowledgeRoot exists, its absolute path goes into permissions.additionalDirectories of
@@ -206,11 +209,16 @@ function ConvertTo-ShellRule {
 $wanted = [System.Collections.Generic.List[string]]::new()
 $wantedAsk = [System.Collections.Generic.List[string]]::new()
 $retiredRules = [System.Collections.Generic.List[string]]::new()
+$retiredAskRules = [System.Collections.Generic.List[string]]::new()
 $refused = [System.Collections.Generic.List[string]]::new()
 # A rule that a release retired is never written again, also when an older pack still lists it (#108).
 foreach ($package in $packages) {
     foreach ($entry in @($package.RetiredAllow)) {
         foreach ($rule in (ConvertTo-ShellRule -Entry ([string]$entry))) { if (-not $retiredRules.Contains($rule)) { $retiredRules.Add($rule) } }
+    }
+    # An ask rule can retire too, such as one that a hook replaced: an ask rule wins over the hook (#116).
+    foreach ($entry in @($package.RetiredAsk)) {
+        foreach ($rule in (ConvertTo-ShellRule -Entry ([string]$entry))) { if (-not $retiredAskRules.Contains($rule)) { $retiredAskRules.Add($rule) } }
     }
 }
 foreach ($package in $packages) {
@@ -241,7 +249,9 @@ foreach ($package in $packages) {
     # An ask rule prompts even where an allow rule matches, so it narrows a wide allow rule, such as the
     # push of a story branch, back to the one form that is safe.
     foreach ($entry in @($package.Ask)) {
-        foreach ($rule in (ConvertTo-ShellRule -Entry ([string]$entry))) { if (-not $wantedAsk.Contains($rule)) { $wantedAsk.Add($rule) } }
+        foreach ($rule in (ConvertTo-ShellRule -Entry ([string]$entry))) {
+            if (-not $wantedAsk.Contains($rule) -and -not $retiredAskRules.Contains($rule)) { $wantedAsk.Add($rule) }
+        }
     }
 }
 foreach ($entry in $refused) {
@@ -268,6 +278,7 @@ $missingAsk = @($wantedAsk | Where-Object { $_ -cnotin $asked })
 # Only a shell rule runs a script, so a Read or Edit rule under .claude/skills is left alone.
 $wildcards = @($allowed | Where-Object { [string]$_ -match '^(?:Bash|PowerShell)\(' -and [string]$_ -match $scriptsWildcard })
 $retiredFound = @($allowed | Where-Object { [string]$_ -cin $retiredRules })
+$retiredAskFound = @($asked | Where-Object { [string]$_ -cin $retiredAskRules })
 # A push rule that no package wrote, such as one of the repository or of an old release, may let a push
 # reach the main branch without a prompt. The ask rules narrow only the push rules of the packages (#108).
 $widePush = @($allowed | Where-Object { [string]$_ -cnotin $wanted -and [string]$_ -cnotin $retiredFound -and [string]$_ -match '^(?:Bash|PowerShell)\(\s*git\s+(?:-C\s+\S+\s+)?push\b' })
@@ -298,7 +309,7 @@ if ($packages.Count -eq 0) {
     exit 3
 }
 
-$drift = $missing.Count + $missingAsk.Count + $wildcards.Count + $retiredFound.Count + $widePush.Count
+$drift = $missing.Count + $missingAsk.Count + $wildcards.Count + $retiredFound.Count + $retiredAskFound.Count + $widePush.Count
 if ($drift -eq 0 -and $stale.Count -eq 0) {
     Write-Host "Allow rules OK: .claude/settings.json holds the $($wanted.Count) allow rule(s) and $($wantedAsk.Count) ask rule(s) of $($packages.Count) installed package part(s), no retired rule, and no rule that ends in a wildcard over a scripts folder."
     exit 0
@@ -321,6 +332,10 @@ if ($Check) {
         Write-Host "Allow rules: .claude/settings.json holds $($retiredFound.Count) retired rule(s) that let a wide command run without a prompt, such as a push to the main branch:" -ForegroundColor Red
         foreach ($rule in $retiredFound) { Write-Host "  $rule" }
     }
+    if ($retiredAskFound.Count -gt 0) {
+        Write-Host "Allow rules: permissions.ask in .claude/settings.json holds $($retiredAskFound.Count) retired ask rule(s), which prompt where a hook now gives a signal:" -ForegroundColor Red
+        foreach ($rule in $retiredAskFound) { Write-Host "  $rule" }
+    }
     if ($widePush.Count -gt 0) {
         Write-Host "Allow rules: .claude/settings.json holds $($widePush.Count) push rule(s) that no package wrote, so a push may reach the main branch without a prompt. Remove them by hand:" -ForegroundColor Red
         foreach ($rule in $widePush) { Write-Host "  $rule" }
@@ -339,10 +354,10 @@ foreach ($rule in $widePush) {
 }
 if (-not $settings['permissions']) { $settings['permissions'] = [ordered]@{} }
 $settings['permissions']['allow'] = @($allowed | Where-Object { $_ -cnotin $wildcards -and $_ -cnotin $retiredFound -and $_ -cnotin $stale }) + $missing
-if ($wantedAsk.Count -gt 0 -or $asked.Count -gt 0) { $settings['permissions']['ask'] = @($asked) + $missingAsk }
+if ($wantedAsk.Count -gt 0 -or $asked.Count -gt 0) { $settings['permissions']['ask'] = @($asked | Where-Object { $_ -cnotin $retiredAskFound }) + $missingAsk }
 New-Item -ItemType Directory -Path (Split-Path -Parent $settingsPath) -Force | Out-Null
 $json = (ConvertTo-Json -InputObject $settings -Depth 20) -replace "`r`n", "`n"
 [IO.File]::WriteAllText($settingsPath, "$json`n", [Text.UTF8Encoding]::new($false))
 Write-Host ("Allow rules written: added $($missing.Count) allow rule(s) and $($missingAsk.Count) ask rule(s) of the installed packages to .claude/settings.json. " +
-    "It removed $($wildcards.Count) rule(s) that end in a wildcard over a scripts folder, $($retiredFound.Count) retired rule(s) and $($stale.Count) rule(s) of retired skills. Commit that file.")
+    "It removed $($wildcards.Count) rule(s) that end in a wildcard over a scripts folder, $($retiredFound.Count) retired rule(s), $($retiredAskFound.Count) retired ask rule(s) and $($stale.Count) rule(s) of retired skills. Commit that file.")
 exit 0

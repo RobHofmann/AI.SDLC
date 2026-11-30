@@ -45,6 +45,20 @@
             "statusMessage": "Checking the command does not publish a draft pull request...",
             "command": "pwsh -NoProfile -Command \"& (Join-Path ([Environment]::GetEnvironmentVariable('CLAUDE_PROJECT_DIR') ?? '.') '.claude/skills/ai-sdlc-hooks/scripts/Deny-AgentMerge.ps1')\"",
             "timeout": 30
+          },
+          {
+            "type": "command",
+            "if": "Bash(*git*)",
+            "statusMessage": "Checking the git options...",
+            "command": "pwsh -NoProfile -Command \"& (Join-Path ([Environment]::GetEnvironmentVariable('CLAUDE_PROJECT_DIR') ?? '.') '.claude/skills/ai-sdlc-hooks/scripts/Invoke-GitReadSignal.ps1')\"",
+            "timeout": 30
+          },
+          {
+            "type": "command",
+            "if": "PowerShell(*git*)",
+            "statusMessage": "Checking the git options...",
+            "command": "pwsh -NoProfile -Command \"& (Join-Path ([Environment]::GetEnvironmentVariable('CLAUDE_PROJECT_DIR') ?? '.') '.claude/skills/ai-sdlc-hooks/scripts/Invoke-GitReadSignal.ps1')\"",
+            "timeout": 30
           }
         ]
       },
@@ -519,21 +533,7 @@
       "Bash(git push --set-upstream origin *.*)",
       "PowerShell(git push --set-upstream origin *.*)",
       "Bash(git push --set-upstream origin *!*)",
-      "PowerShell(git push --set-upstream origin *!*)",
-      "Bash(git fetch *--upl*)",
-      "PowerShell(git fetch *--upl*)",
-      "Bash(git log *--ext*)",
-      "PowerShell(git log *--ext*)",
-      "Bash(git log *--out*)",
-      "PowerShell(git log *--out*)",
-      "Bash(git diff *--ext*)",
-      "PowerShell(git diff *--ext*)",
-      "Bash(git diff *--out*)",
-      "PowerShell(git diff *--out*)",
-      "Bash(git show *--ext*)",
-      "PowerShell(git show *--ext*)",
-      "Bash(git show *--out*)",
-      "PowerShell(git show *--out*)"
+      "PowerShell(git push --set-upstream origin *!*)"
     ]
   }
 }

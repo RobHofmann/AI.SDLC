@@ -153,4 +153,55 @@ Describe 'HookPayload' {
             New-HookContextOutput -EventName 'UserPromptSubmit' -Text "line one`nline two" | Should -Not -Match "`n"
         }
     }
+
+    Context 'Get-HookShellName' {
+        It 'returns <Shell> for <Name>' -Tag '#116' -ForEach @(
+            @{ Name = 'the Claude PowerShell tool'; Json = '{"tool_name":"PowerShell"}'; Shell = 'powershell' }
+            @{ Name = 'the Copilot powershell tool'; Json = '{"toolName":"powershell"}'; Shell = 'powershell' }
+            @{ Name = 'the Bash tool'; Json = '{"tool_name":"Bash"}'; Shell = 'bash' }
+            @{ Name = 'a payload that is not JSON'; Json = 'not json'; Shell = 'bash' }
+        ) {
+            Get-HookShellName -Json $Json | Should -Be $Shell
+        }
+    }
+
+    Context 'Split-ShellWord' {
+        It 'splits plain words' -Tag '#116' {
+            (Split-ShellWord 'log --oneline -3') -join '|' | Should -Be 'log|--oneline|-3'
+        }
+
+        It 'takes the quotes out of a quoted and a joined word' -Tag '#116' {
+            (Split-ShellWord 'log "--output=a b" --"ext"-diff ''x''') -join '|' | Should -Be 'log|--output=a b|--ext-diff|x'
+        }
+
+        It 'returns an empty array for empty text' -Tag '#116' {
+            $words = Split-ShellWord ''
+            $null -eq $words | Should -BeFalse
+            $words.Count | Should -Be 0
+        }
+
+        It 'returns null in bash for text a shell would expand: <Text>' -Tag '#116' -ForEach @(
+            @{ Text = 'log --out\put=x' }
+            @{ Text = 'log $OPT' }
+            @{ Text = 'log `echo x`' }
+            @{ Text = 'log "--output=x' }
+            @{ Text = 'log "$HOME"' }
+        ) {
+            Split-ShellWord $Text | Should -BeNullOrEmpty
+            $null -eq (Split-ShellWord $Text) | Should -BeTrue
+        }
+
+        It 'reads a backslash as a plain character in PowerShell' -Tag '#116' {
+            (Split-ShellWord 'diff -- core\a.ps1' -Shell powershell) -join '|' | Should -Be 'diff|--|core\a.ps1'
+        }
+
+        It 'returns null in PowerShell for text it would expand: <Text>' -Tag '#116' -ForEach @(
+            @{ Text = 'log --out`put=x' }
+            @{ Text = 'log $opt' }
+            @{ Text = 'log "--output=$x"' }
+            @{ Text = "log 'x" }
+        ) {
+            $null -eq (Split-ShellWord $Text -Shell powershell) | Should -BeTrue
+        }
+    }
 }

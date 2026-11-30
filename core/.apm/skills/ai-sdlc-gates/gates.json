@@ -129,7 +129,9 @@
     "git push origin *.*",
     "git push origin *!*",
     "git push --set-upstream origin *.*",
-    "git push --set-upstream origin *!*",
+    "git push --set-upstream origin *!*"
+  ],
+  "retiredAsk": [
     "git fetch *--upl*",
     "git log *--ext*",
     "git log *--out*",

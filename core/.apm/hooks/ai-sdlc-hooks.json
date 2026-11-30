@@ -45,6 +45,20 @@
             "command": "pwsh -NoProfile -Command \"& (Join-Path ([Environment]::GetEnvironmentVariable('CLAUDE_PROJECT_DIR') ?? '.') '.claude/skills/ai-sdlc-hooks/scripts/Deny-AgentMerge.ps1')\"",
             "timeout": 30,
             "statusMessage": "Checking the command does not publish a draft pull request..."
+          },
+          {
+            "type": "command",
+            "if": "Bash(*git*)",
+            "command": "pwsh -NoProfile -Command \"& (Join-Path ([Environment]::GetEnvironmentVariable('CLAUDE_PROJECT_DIR') ?? '.') '.claude/skills/ai-sdlc-hooks/scripts/Invoke-GitReadSignal.ps1')\"",
+            "timeout": 30,
+            "statusMessage": "Checking the git options..."
+          },
+          {
+            "type": "command",
+            "if": "PowerShell(*git*)",
+            "command": "pwsh -NoProfile -Command \"& (Join-Path ([Environment]::GetEnvironmentVariable('CLAUDE_PROJECT_DIR') ?? '.') '.claude/skills/ai-sdlc-hooks/scripts/Invoke-GitReadSignal.ps1')\"",
+            "timeout": 30,
+            "statusMessage": "Checking the git options..."
           }
         ]
       },

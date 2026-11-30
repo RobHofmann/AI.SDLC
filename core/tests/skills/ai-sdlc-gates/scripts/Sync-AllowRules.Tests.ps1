@@ -231,6 +231,34 @@ Describe 'Sync-AllowRules' {
             $result.Settings.permissions.allow.Count | Should -Be 6
         }
 
+        It 'removes a retired ask rule in both shells, keeps the rest, and reports it under -Check' -Tag '#116' {
+            $manifest = @{ 'ai-sdlc-gates' = @{ package = 'core'; allow = @('git log *'); ask = @('git push origin * *'); retiredAsk = @('git log *--ext*') } }
+            $settings = '{ "permissions": { "allow": [ "Bash(git log *)", "PowerShell(git log *)" ], "ask": [ "Bash(rm *)", "Bash(git log *--ext*)", "PowerShell(git log *--ext*)", "Bash(git push origin * *)", "PowerShell(git push origin * *)" ] } }'
+            $root = New-AllowRepo -Manifests $manifest -Settings $settings
+
+            $check = Invoke-Sync -Root $root -Check
+
+            $check.Code | Should -Be 1
+            $check.Output | Should -Match ([regex]::Escape('PowerShell(git log *--ext*)'))
+            $check.Settings.permissions.ask.Count | Should -Be 5
+
+            $result = Invoke-Sync -Root $root
+
+            $result.Code | Should -Be 0
+            $result.Settings.permissions.ask | Should -Be @('Bash(rm *)', 'Bash(git push origin * *)', 'PowerShell(git push origin * *)')
+            $result.Output | Should -Match '2 retired ask rule\(s\)'
+        }
+
+        It 'never writes a retired ask rule, also when a package still lists it in ask' -Tag '#116' {
+            $root = New-AllowRepo -Manifests @{ 'ai-sdlc-gates' = @{ package = 'core'; allow = @('git log *'); ask = @('git log *--ext*', 'git push origin * *'); retiredAsk = @('git log *--ext*') } }
+
+            $result = Invoke-Sync -Root $root
+
+            $result.Settings.permissions.ask | Should -Not -Contain 'Bash(git log *--ext*)'
+            $result.Settings.permissions.ask | Should -Contain 'Bash(git push origin * *)'
+            (Invoke-Sync -Root $root -Check).Code | Should -Be 0
+        }
+
         It 'never writes a retired rule, also when a package still lists it in allow' -Tag '#108' {
             $root = New-AllowRepo -Manifests @{ 'ai-sdlc-gates' = @{ package = 'core'; allow = @('git status *', 'git push origin *'); retiredAllow = @('git push origin *') } }
 
@@ -694,7 +722,7 @@ Describe 'Allow rules of the shipped packages' {
             }
         }
 
-        It 'asks before a git read command that runs a program or writes a file: <Command>' -Tag '#112' -ForEach @(
+        It 'no longer asks before a git read command with a risky option, which the hook signals: <Command>' -Tag '#116' -ForEach @(
             @{ Command = 'git fetch --upload-pack=calc origin' }
             @{ Command = 'git fetch --upl=calc origin' }
             @{ Command = 'git fetch origin --upload-pack calc' }
@@ -709,7 +737,8 @@ Describe 'Allow rules of the shipped packages' {
         ) {
             if (-not $script:IsSource) { Set-ItResult -Skipped -Because 'this copy is an installed consumer, with no package source'; return }
             foreach ($set in $script:RuleSets) {
-                Test-RuleMatch -Rules $set.Ask -Command $Command | Should -BeTrue -Because "$($set.Name) must ask before: $Command"
+                Test-RuleMatch -Rules $set.Allow -Command $Command | Should -BeTrue -Because "$($set.Name) allows $Command"
+                Test-RuleMatch -Rules $set.Ask -Command $Command | Should -BeFalse -Because "$($set.Name) leaves $Command to the git read signal hook"
             }
         }
 
@@ -730,7 +759,7 @@ Describe 'Allow rules of the shipped packages' {
             }
         }
 
-        It 'writes the git read ask rules into permissions.ask in both shells' -Tag '#112' {
+        It 'removes the git read ask rules of #112 from a consumer, in both shells, and keeps the read rules' -Tag '#116' {
             if (-not $script:IsSource) { Set-ItResult -Skipped -Because 'this copy is an installed consumer, with no package source'; return }
             $core = Get-Content -LiteralPath (Join-Path $script:Source 'core' '.apm' 'skills' 'ai-sdlc-gates' 'gates.json') -Raw | ConvertFrom-Json -AsHashtable
             $root = Join-Path ([System.IO.Path]::GetTempPath()) ('sar-' + [guid]::NewGuid().ToString('n'))
@@ -740,15 +769,20 @@ Describe 'Allow rules of the shipped packages' {
                 Set-Content -LiteralPath (Join-Path $root 'aisdlc.json') -Value '{ "paths": { "knowledgeRoot": "knowledge-missing" } }' -Encoding utf8
                 Set-Content -LiteralPath (Join-Path $root 'apm.yml') -Value "dependencies:`n  apm:"
                 Set-Content -LiteralPath (Join-Path $folder 'gates.json') -Value ($core | ConvertTo-Json -Depth 5) -Encoding utf8
+                $rules = @('git fetch *--upl*', 'git log *--ext*', 'git log *--out*', 'git diff *--ext*', 'git diff *--out*', 'git show *--ext*', 'git show *--out*')
+                $old = @($rules | ForEach-Object { "Bash($_)"; "PowerShell($_)" })
+                New-Item -ItemType Directory -Path (Join-Path $root '.claude') -Force | Out-Null
+                Set-Content -LiteralPath (Join-Path $root '.claude' 'settings.json') -Value (@{ permissions = @{ allow = @(); ask = $old } } | ConvertTo-Json -Depth 5) -Encoding utf8
 
                 $run = Invoke-ScriptInProcess -Path $script:Script -Arguments @('-RepoRoot', $root)
                 $settings = Get-Content -LiteralPath (Join-Path $root '.claude' 'settings.json') -Raw | ConvertFrom-Json -AsHashtable
 
                 $run.ExitCode | Should -Be 0
-                $rules = @('git fetch *--upl*', 'git log *--ext*', 'git log *--out*', 'git diff *--ext*', 'git diff *--out*', 'git show *--ext*', 'git show *--out*')
+                @($core['ask']) | Should -Not -Contain 'git log *--ext*'
                 foreach ($rule in $rules) {
-                    $settings.permissions.ask | Should -Contain "Bash($rule)"
-                    $settings.permissions.ask | Should -Contain "PowerShell($rule)"
+                    @($core['retiredAsk']) | Should -Contain $rule
+                    $settings.permissions.ask | Should -Not -Contain "Bash($rule)"
+                    $settings.permissions.ask | Should -Not -Contain "PowerShell($rule)"
                 }
                 foreach ($read in 'git fetch *', 'git log *', 'git diff *', 'git show *') {
                     $settings.permissions.allow | Should -Contain "Bash($read)"
