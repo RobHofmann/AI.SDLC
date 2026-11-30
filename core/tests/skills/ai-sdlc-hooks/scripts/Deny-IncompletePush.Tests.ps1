@@ -269,13 +269,21 @@ exit 0
             $r.Output | Should -Not -Match '"permissionDecision":"ask"'
         }
 
-        It 'refuses a push of <Command> while the current branch is main, because git reads it as HEAD' -Tag '#52' -ForEach @(
+        It 'asks before a push of <Command> while the current branch is main, because git reads it as HEAD' -Tag '#52' -ForEach @(
             @{ Command = 'git push origin @' }
-            @{ Command = 'git push origin head' }
         ) {
             $r = Invoke-Hook -Payload (New-Payload -Command $Command) -CheckScript $script:CleanCheck -Branch 'main'
             $r.Output | Should -Match 'This push updates main or master'
             $r.Output | Should -Match '"permissionDecision":"ask"'
+        }
+
+        It 'stops a push of head while the current branch is main, on a file system with or without case' -Tag '#52', '#120' {
+            # A file system that ignores case finds HEAD as head, so the push asks as one to main. Where case
+            # counts, head names no commit, so the refusal for a commit it cannot tell wins (ADR 0030).
+            $r = Invoke-Hook -Payload (New-Payload -Command 'git push origin head') -CheckScript $script:CleanCheck -Branch 'main'
+            $r.Output | Should -Not -Match '"allow"'
+            if ($r.Output -match '"permissionDecision":"ask"') { $r.Output | Should -Match 'This push updates main or master' }
+            else { $r.Output | Should -Match '"permissionDecision":"deny"'; $r.Output | Should -Match 'cannot tell which commit' }
         }
 
         It 'asks before a bare push while the current branch is main' {
