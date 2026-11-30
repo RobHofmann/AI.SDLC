@@ -50,6 +50,9 @@ only. Both are in [the pull request path and the Copilot review](references/pr-p
   before they publish it. Only the person publishes the draft, with Ready for review (ADR 0024).
   Do not write that block in the description you pass. The helper removes every `## Before you publish`
   section of the caller, whatever its text, and adds the standard one once.
+- Pass the description with `-DescriptionFile temp/pr.md`, the evidence record you wrote in `temp/`. Under
+  `pwsh -NoProfile -File` every argument is a string, so a multi-line `-Description` built from a file
+  does not work there. Pass `-Description` or `-DescriptionFile`, not both.
 - The helper passes the description as a file (`gh pr create --body-file <file>`). It reads the PR back
   with `gh pr view --json`, and throws on a lost line, a cut-off or an empty description.
 - Right after the create, the helper asks Copilot for the first review with `Request-CopilotReview.ps1
@@ -74,7 +77,7 @@ PowerShell. `gh pr list` shows no body, so it cannot prove anything. An empty, t
 first-heading-only description is a hard failure: fix it with `Update-PullRequest.ps1` before you go on.
 
 **The title and the description are the agent's to keep true, at any time, with no prompt.**
-`scripts/Update-PullRequest.ps1 -Id <number>` takes `-Title`, `-Description` or both, applies the rules
+`scripts/Update-PullRequest.ps1 -Id <number>` takes `-Title`, `-Description` (or `-DescriptionFile`, for a multi-line text) or both, applies the rules
 above, and reads the result back. On a draft it keeps the `## Before you publish` block at the top of a new
 description. It passes nothing else to `gh pr edit`, so it can never add a reviewer, change the base or mark
 the pull request ready. Keep `gh pr edit` itself behind a prompt. Use it when the

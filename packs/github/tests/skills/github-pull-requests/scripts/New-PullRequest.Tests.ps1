@@ -232,6 +232,53 @@ Describe 'New-PullRequest' {
         $state.Calls.Count | Should -Be 0
     }
 
+    It 'reads the description from -DescriptionFile as UTF-8 text and sends it as the body' {
+        $file = Join-Path $TestDrive 'pr.md'
+        $text = "## Summary`n`ncafé `"quoted`"`n`n- one"
+        [IO.File]::WriteAllText($file, $text, [Text.UTF8Encoding]::new($false))
+        $state = @{}
+
+        Invoke-Helper -Parameters @{ Title = 'T'; DescriptionFile = $file; SourceBranch = '42-x'; GhInvoker = (New-Invoker -State $state) } 6>$null | Out-Null
+
+        $state.Body | Should -BeLike "*click Ready for review.`n`n$text"
+    }
+
+    It 'refuses both -Description and -DescriptionFile before any gh call' {
+        $file = Join-Path $TestDrive 'both.md'
+        Set-Content -LiteralPath $file -Value 'body text'
+        $state = @{}
+        $invoker = New-Invoker -State $state
+
+        { Invoke-Helper -Parameters @{ Title = 'T'; Description = 'x'; DescriptionFile = $file; SourceBranch = '42-x'; GhInvoker = $invoker } } |
+            Should -Throw '*not both*'
+        $state.Calls.Count | Should -Be 0
+    }
+
+    It 'names the path when the -DescriptionFile does not exist' {
+        $missing = Join-Path $TestDrive 'missing.md'
+        $state = @{}
+        $invoker = New-Invoker -State $state
+
+        { Invoke-Helper -Parameters @{ Title = 'T'; DescriptionFile = $missing; SourceBranch = '42-x'; GhInvoker = $invoker } } |
+            Should -Throw "*$([WildcardPattern]::Escape($missing))*"
+        $state.Calls.Count | Should -Be 0
+    }
+
+    It 'refuses a call with neither -Description nor -DescriptionFile' {
+        { Invoke-Helper -Parameters @{ Title = 'T'; SourceBranch = '42-x'; GhInvoker = { '{}' } } } |
+            Should -Throw '*-Description or -DescriptionFile*'
+    }
+
+    It 'applies the empty-description refusal to the file text' {
+        $file = Join-Path $TestDrive 'empty.md'
+        Set-Content -LiteralPath $file -Value "   "
+        $state = @{}
+
+        { Invoke-Helper -Parameters @{ Title = 'T'; DescriptionFile = $file; SourceBranch = '42-x'; GhInvoker = (New-Invoker -State $state) } } |
+            Should -Throw '*empty or whitespace-only*'
+        $state.CreateArgs | Should -BeNullOrEmpty
+    }
+
     It 'reminds the caller to add the Fixes line when the branch names an issue and the description does not' {
         $state = @{}
 

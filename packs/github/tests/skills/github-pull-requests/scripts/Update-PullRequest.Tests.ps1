@@ -188,6 +188,54 @@ Describe 'Update-PullRequest' {
         Test-Path -LiteralPath $state.Path | Should -BeFalse
     }
 
+    It 'reads the description from -DescriptionFile as UTF-8 text and sends it as the body' {
+        $file = Join-Path $TestDrive 'pr.md'
+        $text = "## Summary`n`ncafé `"quoted`"`n`n* one"
+        [IO.File]::WriteAllText($file, $text, [Text.UTF8Encoding]::new($false))
+        $state = @{}
+
+        Invoke-Helper -Parameters @{ Id = 7; DescriptionFile = $file; GhInvoker = (New-Invoker -State $state -IsDraft $false) } | Out-Null
+
+        $state.Body | Should -BeExactly $text
+    }
+
+    It 'refuses both -Description and -DescriptionFile and never edits' {
+        $file = Join-Path $TestDrive 'both.md'
+        Set-Content -LiteralPath $file -Value 'body text'
+        $state = @{}
+
+        { Invoke-Helper -Parameters @{ Id = 7; Description = 'x'; DescriptionFile = $file; GhInvoker = (New-Invoker -State $state) } } |
+            Should -Throw '*not both*'
+        $state.Calls.Count | Should -Be 0
+    }
+
+    It 'names the path when the -DescriptionFile does not exist' {
+        $missing = Join-Path $TestDrive 'missing.md'
+        $state = @{}
+
+        { Invoke-Helper -Parameters @{ Id = 7; DescriptionFile = $missing; GhInvoker = (New-Invoker -State $state) } } |
+            Should -Throw "*$([WildcardPattern]::Escape($missing))*"
+        $state.Calls.Count | Should -Be 0
+    }
+
+    It 'counts -DescriptionFile as a change, so a call with only the file is not "nothing to change"' {
+        $file = Join-Path $TestDrive 'only.md'
+        Set-Content -LiteralPath $file -Value 'new text'
+        $state = @{}
+
+        { Invoke-Helper -Parameters @{ Id = 7; DescriptionFile = $file; GhInvoker = (New-Invoker -State $state) } } | Should -Not -Throw
+        $state.Edits.Count | Should -Be 1
+    }
+
+    It 'applies the empty-description refusal to the file text' {
+        $file = Join-Path $TestDrive 'empty.md'
+        Set-Content -LiteralPath $file -Value '  '
+        $state = @{}
+
+        { Invoke-Helper -Parameters @{ Id = 7; DescriptionFile = $file; GhInvoker = (New-Invoker -State $state) } } | Should -Throw '*empty or whitespace-only*'
+        $state.Edits.Count | Should -Be 0
+    }
+
     It 'makes the corrective call when the read-back lost its blank lines' {
         $state = @{}
         $invoker = New-Invoker -State $state -ViewBody {

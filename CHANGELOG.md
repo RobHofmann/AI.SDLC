@@ -8,6 +8,23 @@ merge is ready to tag, and no second pull request is needed to name the version.
 
 Each entry names its issue, as `#42`.
 
+## v2.0.1 - 2026-11-29
+
+- The github pack no longer allows a direct call of `New-PullRequest.ps1` or `Update-PullRequest.ps1`
+  in PowerShell, such as `./.claude/skills/...`, `& ./...` and `.claude/skills/...`. These scripts have
+  `[scriptblock]` test-seam parameters, and a direct call can pass a script block to them. With
+  `pwsh -NoProfile -File` every argument is a string, so that form stays allowed. The six rules move to
+  `retiredAllow` of the pack, so `Sync-AllowRules.ps1` removes them from `.claude/settings.json`. The
+  `.EXAMPLE` blocks of the pull request scripts show the `pwsh -NoProfile -File` form. A test fails on
+  any shipped allow rule that runs a `.ps1` file directly in PowerShell. Both scripts now take
+  `-DescriptionFile <path>`, because under `-File` a multi-line description cannot be built from a file (#111).
+- The core `ask` list now asks before `git fetch --upload-pack`, and before `--ext-diff` and `--output` on
+  `git log`, `git diff` and `git show`. These options run a program or write a file. The rules match the
+  short prefixes `--upl`, `--ext` and `--out`, because git accepts an unambiguous prefix of a long
+  option. The plain read forms stay allowed. A rule reads the command text, so it catches the plain
+  spellings only; a spelling that a quote or an escape splits up is left to #116. A program that a git
+  config file names, such as a textconv driver, is out of scope (#112).
+
 ## v2.0.0 - 2026-11-27
 
 - The packages no longer ship the Pester tests of their scripts, so an update pull request holds only

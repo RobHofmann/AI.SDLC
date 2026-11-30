@@ -133,6 +133,22 @@ function Assert-PrDescriptionLength {
     }
 }
 
+function Read-PrDescriptionFile {
+    <#
+    .SYNOPSIS
+    Reads a description file as UTF-8 raw text. Throws, naming the path, when the file is missing.
+
+    .PARAMETER Path
+    The path of the description file, absolute or relative to the current location.
+    #>
+    param([string]$Path)
+
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) {
+        throw "The description file '$Path' does not exist."
+    }
+    return [IO.File]::ReadAllText((Resolve-Path -LiteralPath $Path).ProviderPath, [Text.UTF8Encoding]::new($false))
+}
+
 function New-PrDescriptionFile {
     param([string[]]$Lines)
 
@@ -247,6 +263,6 @@ function Get-PullRequestReadBack {
     return Get-PrFromJson -Json (Invoke-GitHubCli -Arguments $viewArgs -Invoker $GhInvoker)
 }
 
-Export-ModuleMember -Function ConvertTo-PrDescriptionLine, Add-PrPublishCheck, Assert-PrDescriptionLength, New-PrDescriptionFile,
+Export-ModuleMember -Function ConvertTo-PrDescriptionLine, Add-PrPublishCheck, Assert-PrDescriptionLength, Read-PrDescriptionFile, New-PrDescriptionFile,
     Get-PrDescriptionLineCount, Get-PrDescriptionContentLength, Test-PrDescriptionTruncated, Invoke-GitHubCli,
     Get-PrFromJson, Get-PrNumberFromUrl, Get-RepositoryArgument, Get-PullRequestReadBack

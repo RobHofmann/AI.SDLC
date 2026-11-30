@@ -17,7 +17,7 @@ an empty description and one over 65536 characters, then reads the pull request 
 `gh pr view --json`. On a lost line or lost text it makes one corrective call; if the title or the
 description is still wrong, it throws.
 
-When -Description is passed, the script reads the pull request first. On a draft (`isDraft` is true)
+When -Description or -DescriptionFile is passed, the script reads the pull request first. On a draft (`isDraft` is true)
 it puts the "Before you publish" block at the top of the description, exactly once (Add-PrPublishCheck).
 A published pull request gets the description as given.
 
@@ -29,6 +29,13 @@ The new title, on one line. Leave it out to keep the title.
 
 .PARAMETER Description
 The new description. May be multi-line; pass it as one string. Leave it out to keep the description.
+Under `pwsh -File` every argument is a string, so pass a multi-line description with -DescriptionFile.
+Pass this or -DescriptionFile, not both.
+
+.PARAMETER DescriptionFile
+Path of a file that holds the new description. The script reads it as UTF-8 raw text and uses it as
+the description, with every rule that applies to -Description. Pass this or -Description, not both.
+Throws when the file does not exist.
 
 .PARAMETER Repository
 Repository as owner/name. Defaults to github.repository in aisdlc.json; when that is empty, gh reads
@@ -39,10 +46,13 @@ Test seam. A scriptblock that receives the gh argument array (string[]) and retu
 omitted, the real `gh` CLI is used.
 
 .EXAMPLE
-./.claude/skills/github-pull-requests/scripts/Update-PullRequest.ps1 -Id 42 -Description (Get-Content temp/evidence.md -Raw)
+pwsh -NoProfile -File .claude/skills/github-pull-requests/scripts/Update-PullRequest.ps1 -Id 42 -DescriptionFile temp/pr.md
 
 .EXAMPLE
-./.claude/skills/github-pull-requests/scripts/Update-PullRequest.ps1 -Id 42 -Title "Show the owner on the order page"
+pwsh -NoProfile -File .claude/skills/github-pull-requests/scripts/Update-PullRequest.ps1 -Id 42 -Description "Show the owner on the order page. Fixes #n"
+
+.EXAMPLE
+pwsh -NoProfile -File .claude/skills/github-pull-requests/scripts/Update-PullRequest.ps1 -Id 42 -Title "Show the owner on the order page"
 
 .OUTPUTS
 The read-back pull request object (number, url, title, body, isDraft). Throws when the change did not land or gh fails.
@@ -61,6 +71,9 @@ param(
     [string]$Description,
 
     [Parameter()]
+    [string]$DescriptionFile,
+
+    [Parameter()]
     [string]$Repository,
 
     [Parameter()]
@@ -73,9 +86,14 @@ $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot 'PullRequestDescription.psm1') -Force
 
 $hasTitle = $PSBoundParameters.ContainsKey('Title')
-$hasDescription = $PSBoundParameters.ContainsKey('Description')
+$hasDescriptionFile = $PSBoundParameters.ContainsKey('DescriptionFile')
+if ($hasDescriptionFile -and $PSBoundParameters.ContainsKey('Description')) {
+    throw 'Pass -Description or -DescriptionFile, not both.'
+}
+if ($hasDescriptionFile) { $Description = Read-PrDescriptionFile -Path $DescriptionFile }
+$hasDescription = $hasDescriptionFile -or $PSBoundParameters.ContainsKey('Description')
 if (-not $hasTitle -and -not $hasDescription) {
-    throw 'Nothing to change: pass -Title, -Description or both.'
+    throw 'Nothing to change: pass -Title, -Description, -DescriptionFile or a mix.'
 }
 
 if (-not $PSBoundParameters.ContainsKey('Repository')) {
