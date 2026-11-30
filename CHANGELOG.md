@@ -8,6 +8,15 @@ merge is ready to tag, and no second pull request is needed to name the version.
 
 Each entry names its issue, as `#42`.
 
+## v2.0.2 - 2026-11-30
+
+- `Check-PrivateTerms.ps1` is fast again. It tested every line of every tracked file against every rule,
+  one at a time. In AI.SDLC that was 158,545 lines and 107 rules, about 250 seconds, and two gate entries
+  ran it. Now it joins the rules into one expression and tests each line once. Only a line that matches
+  gets the check per rule, so the findings name the same file, line and rule as before. A rule with a
+  backreference or free spacing keeps its own check on every line. The gate now takes about 5 seconds
+  there (#124).
+
 ## v2.0.1 - 2026-11-29
 
 - The github pack no longer allows a direct call of `New-PullRequest.ps1` or `Update-PullRequest.ps1`
