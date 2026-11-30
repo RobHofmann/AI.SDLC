@@ -93,11 +93,16 @@ if ($mergeParts.Count -eq 0 -and -not $publishes) { exit 0 }
 
 $actions = @(
     foreach ($part in $mergeParts) {
-        # Quotes are taken out first, so "--auto" and '--auto' read as --auto; gh also takes --auto=true.
+        # The reason must never sound safer than the command, so the most dangerous reading wins. Auto-merge
+        # is read with the quotes taken out, so "--auto" and '--auto' count, and gh also takes --auto=true,
+        # =1 or =t. The harmless --disable-auto counts only as a plain word with no quote anywhere in the
+        # part, so a quoted text such as a merge body cannot make a merge look like turning auto-merge off.
         $plain = $part -replace '[''"]', ''
-        if ($plain -match '(?:^|\s)--disable-auto(?:=true)?(?:\s|$)') { 'turns off auto-merge of a pull request' }
-        elseif ($plain -match '(?:^|\s)--auto(?:=true)?(?:\s|$)|enablePullRequestAutoMerge') {
+        if ($plain -match '(?:^|\s)--auto(?:=(?:true|1|t))?(?:\s|$)|enablePullRequestAutoMerge') {
             'turns on auto-merge of a pull request, so GitHub merges it later when its checks pass, and a push to the branch after this click lands with no new click'
+        }
+        elseif ($part -notmatch '[''"]' -and $part -match '(?:^|\s)--disable-auto(?:=(?:true|1|t))?(?:\s|$)') {
+            'turns off auto-merge of a pull request'
         }
         else { 'merges a pull request, which cannot be undone' }
     }

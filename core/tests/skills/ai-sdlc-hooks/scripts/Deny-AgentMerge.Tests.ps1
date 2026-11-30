@@ -93,6 +93,9 @@ Describe 'Deny-AgentMerge' {
             @{ Command = 'gh pr merge "--auto" 42'; Action = 'merges it later when its checks pass' }
             @{ Command = 'gh pr merge --auto=true 42'; Action = 'merges it later when its checks pass' }
             @{ Command = 'gh pr merge 42 --disable-auto'; Action = 'turns off auto-merge of a pull request' }
+            @{ Command = 'gh pr merge 42 --body "see --disable-auto"'; Action = 'merges a pull request, which cannot be undone' }
+            @{ Command = 'gh pr merge 42 --disable-auto --auto'; Action = 'merges it later when its checks pass' }
+            @{ Command = 'gh pr merge 42 --auto=1'; Action = 'merges it later when its checks pass' }
             @{ Command = 'gh pr merge 42 && gh pr view 42 --auto'; Action = 'merges a pull request, which cannot be undone' }
             @{ Command = 'gh api graphql -f query="mutation { enablePullRequestAutoMerge(input: {}) { clientMutationId } }"'; Action = 'merges it later when its checks pass' }
             @{ Command = 'gh pr ready 42'; Action = 'publishes a draft pull request' }
