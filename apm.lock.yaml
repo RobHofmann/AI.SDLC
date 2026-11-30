@@ -3,7 +3,7 @@ apm_version: 0.31.0
 dependencies:
 - repo_url: _local/core
   name: ai-sdlc-core
-  version: 2.0.1
+  version: 2.0.2
   package_type: apm_package
   deployed_files:
   - .claude/agents/architect.md
@@ -238,7 +238,7 @@ dependencies:
     .claude/skills/ai-sdlc-gates/scripts/Check-NativeExitCode.ps1: sha256:8432f4454ec54f439a61aee731fb6a2d28b20e6fd5b3733267a9dd3897cb43da
     .claude/skills/ai-sdlc-gates/scripts/Check-PrHygiene.ps1: sha256:ed79adb7fdef3600fe0305b6720c6d6c60466afca4abb2e4faf6c85b8547e89c
     .claude/skills/ai-sdlc-gates/scripts/Check-PrSize.ps1: sha256:13f4ce7fc6489ad16cf7b9bbd06073ea14a8fb7c30aca0a36ae01e02e19aef96
-    .claude/skills/ai-sdlc-gates/scripts/Check-PrivateTerms.ps1: sha256:d877054fdf482c43ad1fa6f47ddefd483460694f34a0fbb0b530070928822643
+    .claude/skills/ai-sdlc-gates/scripts/Check-PrivateTerms.ps1: sha256:54a1ccf4836467bc98209fe9c8e5a585a2bdb296a1f045f0b18e8f38f3216b20
     .claude/skills/ai-sdlc-gates/scripts/Check-ScriptAnalyzer.ps1: sha256:1757b3d87907658f20171131e638b48f560b0d1d237ee1e86c40b16bfe56346b
     .claude/skills/ai-sdlc-gates/scripts/Check-SkillHygiene.ps1: sha256:4cc2ad39583e4d5e8134ab0b416a0866d3e35f8ba28907247cc0f8b5a2452e0b
     .claude/skills/ai-sdlc-gates/scripts/Check-SyncManifest.ps1: sha256:2c8530443c3db60aafa09a657f902a8c84c9324d56a7924db10ff6f6cfe248dc
@@ -268,7 +268,7 @@ dependencies:
     .claude/skills/ai-sdlc-gates/scripts/gitleaks-rules.json: sha256:6a8a75c5dbcf2378a1c52d046e34ce275aac7ce08a0ae61408d25c18e1e27014
     .claude/skills/ai-sdlc-gates/scripts/gitleaks-version.json: sha256:c54acb854f87a1bbdf0e90c670b72b5de3cd37f7e460d82eca599c3c7af23a84
     .claude/skills/ai-sdlc-gates/skill-catalog.json: sha256:6d550cc9d045d2f3fb2a65562b654c3c1312c65325147d172c76e309af5309e2
-    .claude/skills/ai-sdlc-gates/sync-manifest.json: sha256:fd21ede5646c885e15e4b7fe3ae0ab1192de593e3147e4b4386dbb7ef331666a
+    .claude/skills/ai-sdlc-gates/sync-manifest.json: sha256:a4ae1e2bdf8d39aa5513e81e1dc18fd9112f52d9de09b2d81ec26f0db2391c79
     .claude/skills/ai-sdlc-handbook/SKILL.md: sha256:6c837a132a83b06a42533324ce699e407ebcb8caea1dac41afde172534d1dae2
     .claude/skills/ai-sdlc-handbook/references/README.md: sha256:b6796dbc4eff0ddcabe3b909cbac330acdc622473e75892ed586f0f8ca52b05a
     .claude/skills/ai-sdlc-handbook/references/artifact-graph.md: sha256:3f1c1e809aaa0dc040bb9aa8bfd962d1c99322263b6189cca06b545d897289b3
@@ -358,7 +358,7 @@ dependencies:
   local_path: ./core
 - repo_url: _local/discovery
   name: ai-sdlc-discovery
-  version: 2.0.1
+  version: 2.0.2
   package_type: apm_package
   deployed_files:
   - .claude/skills/draw-customer-journey
@@ -375,7 +375,7 @@ dependencies:
   local_path: ./packs/discovery
 - repo_url: _local/github
   name: ai-sdlc-github
-  version: 2.0.1
+  version: 2.0.2
   package_type: apm_package
   deployed_files:
   - .claude/skills/fix-pr-feedback
@@ -449,7 +449,7 @@ dependencies:
   local_path: ./packs/github
 - repo_url: _local/github-issues
   name: ai-sdlc-github-issues
-  version: 2.0.1
+  version: 2.0.2
   package_type: apm_package
   deployed_files:
   - .claude/agents/draft-reviewer.md
@@ -933,7 +933,7 @@ deployments:
   owners:
   - ./core
   active_owner: ./core
-  content_hash: sha256:d877054fdf482c43ad1fa6f47ddefd483460694f34a0fbb0b530070928822643
+  content_hash: sha256:54a1ccf4836467bc98209fe9c8e5a585a2bdb296a1f045f0b18e8f38f3216b20
 - kind: project-relative
   target: claude
   value: .claude/skills/ai-sdlc-gates/scripts/Check-ScriptAnalyzer.ps1
@@ -1203,7 +1203,7 @@ deployments:
   owners:
   - ./core
   active_owner: ./core
-  content_hash: sha256:fd21ede5646c885e15e4b7fe3ae0ab1192de593e3147e4b4386dbb7ef331666a
+  content_hash: sha256:a4ae1e2bdf8d39aa5513e81e1dc18fd9112f52d9de09b2d81ec26f0db2391c79
 - kind: project-relative
   target: claude
   value: .claude/skills/ai-sdlc-handbook

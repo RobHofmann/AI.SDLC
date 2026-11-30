@@ -365,4 +365,56 @@ Describe 'Check-PrivateTerms' {
         $r.Code | Should -Be 0
         $r.Output | Should -Match 'Private terms OK'
     }
+
+    Context 'the joined rules give the same findings as one rule at a time (#124)' {
+        It 'names every rule a line matches, with its file and line, in list order' -Tag '#124' {
+            $root = New-TermsRepo -Files @{
+                'docs/page.md'  = "# Page`nBuilt for Fabrikam at contoso.example.`nNothing here."
+                'docs/other.md' = "Nothing.`nNothing.`nAsk the WoodGrove team."
+            }
+            $terms = New-TermsFile -Lines '# comment line', 'Fabrikam', 'contoso\.example', '(?i)woodgrove'
+
+            $r = Invoke-Check -Root $root -Options @{ TermsFile = $terms }
+
+            $r.Code | Should -Be 1
+            $r.Output | Should -Match ([regex]::Escape('docs/page.md:2  rule 2'))
+            $r.Output | Should -Match ([regex]::Escape('docs/page.md:2  rule 3'))
+            $r.Output | Should -Match ([regex]::Escape('docs/other.md:3  rule 4'))
+            $r.Output | Should -Not -Match 'docs/page.md:1 '
+            $r.Output | Should -Not -Match 'docs/page.md:3 '
+        }
+
+        It 'still finds a rule with a backreference, which cannot be joined' -Tag '#124' {
+            $root = New-TermsRepo -Files @{ 'docs/page.md' = "One line.`nThe code is abab here." }
+            $terms = New-TermsFile -Lines 'Fabrikam', '(ab)\1'
+
+            $r = Invoke-Check -Root $root -Options @{ TermsFile = $terms }
+
+            $r.Code | Should -Be 1
+            $r.Output | Should -Match ([regex]::Escape('docs/page.md:2  rule 2'))
+            $r.Output | Should -Not -Match 'rule 1'
+        }
+
+        It 'still finds a rule with free spacing and a comment, which would swallow the joined text' -Tag '#124' {
+            $root = New-TermsRepo -Files @{ 'docs/page.md' = "Built for Fabrikam.`nSee the WoodGrove page." }
+            $terms = New-TermsFile -Lines '(?x) Wood Grove  # a team name', 'Fabrikam'
+
+            $r = Invoke-Check -Root $root -Options @{ TermsFile = $terms }
+
+            $r.Code | Should -Be 1
+            $r.Output | Should -Match ([regex]::Escape('docs/page.md:1  rule 2'))
+            $r.Output | Should -Match ([regex]::Escape('docs/page.md:2  rule 1'))
+        }
+
+        It 'checks the text of the pull request with the joined rules too' -Tag '#124' {
+            $root = New-TermsRepo
+            $env:PR_DESCRIPTION = "First line.`nMade for Fabrikam."
+
+            $r = Invoke-Check -Root $root -Options @{ TermsFile = (New-TermsFile -Lines 'Contoso', 'Fabrikam') }
+
+            $r.Code | Should -Be 1
+            $r.Output | Should -Match ([regex]::Escape('the pull request description:2  rule 2'))
+            $r.Output | Should -Not -Match 'rule 1'
+        }
+    }
 }

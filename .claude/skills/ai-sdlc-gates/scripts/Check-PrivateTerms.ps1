@@ -185,13 +185,33 @@ if ($rules.Count -eq 0 -and $invalid.Count -eq 0) {
 
 $findings = [System.Collections.Generic.List[string]]::new()
 
+# Testing every line against every rule one by one took minutes on a large repository (#124). So the
+# rules are joined into one expression, and only a line it matches gets the per-rule check, which
+# names each rule as before. A rule with a backreference cannot be joined, because the join changes
+# the group numbers, so it keeps its own check on every line.
+# A rule with free spacing, (?x), is kept apart too, because its # comment would swallow the rest of the
+# joined text. When the join cannot be built at all, every rule is checked on its own, as before.
+$apart = '\\(?:[1-9]|k[<''{])|\(\?[a-wyz-]*x'
+$joinable = @($rules | Where-Object { $_.Regex.ToString() -notmatch $apart })
+$alone = @($rules | Where-Object { $_.Regex.ToString() -match $apart })
+$anyRule = $null
+if ($joinable.Count -gt 0) {
+    try { $anyRule = [regex]::new((@($joinable | ForEach-Object { '(?:' + $_.Regex.ToString() + ')' }) -join '|'), 'Compiled') }
+    catch { $alone = @($rules) }
+}
+
+function Test-Line([string]$Line) {
+    # The numbers of the rules a line matches, in list order.
+    if (($anyRule -and $anyRule.IsMatch($Line)) -or $alone.Count -gt 0) {
+        foreach ($rule in $rules) { if ($rule.Regex.IsMatch($Line)) { $rule.Number } }
+    }
+}
+
 function Test-Text([string]$Text, [string]$Where) {
     $lineNumber = 0
     foreach ($line in ($Text -split '\r?\n')) {
         $lineNumber++
-        foreach ($rule in $rules) {
-            if ($rule.Regex.IsMatch($line)) { $findings.Add(("  {0}:{1}  rule {2}" -f $Where, $lineNumber, $rule.Number)) }
-        }
+        foreach ($number in (Test-Line $line)) { $findings.Add(("  {0}:{1}  rule {2}" -f $Where, $lineNumber, $number)) }
     }
 }
 
@@ -236,6 +256,8 @@ foreach ($rel in $tracked) {
     $lineNumber = 0
     foreach ($line in [IO.File]::ReadLines($full)) {
         $lineNumber++
+        # The joined test runs inline, not through Test-Line, because a function call per line is slow too.
+        if ($alone.Count -eq 0 -and -not ($anyRule -and $anyRule.IsMatch($line))) { continue }
         foreach ($rule in $rules) {
             if ($rule.Regex.IsMatch($line)) { $findings.Add(("  {0}:{1}  rule {2}" -f $where, $lineNumber, $rule.Number)) }
         }

@@ -44,7 +44,7 @@
         ".claude/skills/ai-sdlc-gates/scripts/Check-LocalPackages.ps1": "3a75dbab71c7fd240072419a83bcc1c0b9a7058b",
         ".claude/skills/ai-sdlc-gates/scripts/Check-NativeExitCode.ps1": "de7bc9ba369c6f7a9c27a9cd1ffb468bc2b23aa2",
         ".claude/skills/ai-sdlc-gates/scripts/Check-PrHygiene.ps1": "db963a0aa1a09d11561e9d38906fb291eb1e85a0",
-        ".claude/skills/ai-sdlc-gates/scripts/Check-PrivateTerms.ps1": "85a391b01abf3603515589eb74f2aa2f67985bf3",
+        ".claude/skills/ai-sdlc-gates/scripts/Check-PrivateTerms.ps1": "b51214bb2fbfd87209c09c479ce38007eb56d32d",
         ".claude/skills/ai-sdlc-gates/scripts/Check-PrSize.ps1": "f047816f5e8a846455c59da81a50a48c8b857221",
         ".claude/skills/ai-sdlc-gates/scripts/Check-ScriptAnalyzer.ps1": "248b190c32665850b1a9a80c29d58b700f6f6449",
         ".claude/skills/ai-sdlc-gates/scripts/Check-SkillHygiene.ps1": "730d2dbf83abd33e73d24916c892498d50eec039",
