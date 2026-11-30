@@ -27,7 +27,7 @@ because:
 **Status:** Accepted
 **Date:** 2026-10-24
 **Supersedes:** none
-**Superseded by:** none
+**Superseded by:** point 5 only, by [ADR 0030](0030-a-hook-signals-asks-or-refuses.md)
 
 ## Context
 
@@ -159,4 +159,5 @@ settings keep an allow list for the loop's commands and no ask or deny rule.
 
 - [ADR 0005](0005-the-gate-contract.md) - the gates that make the loop safe to run on its own.
 - [ADR 0006](0006-hooks-enforce-what-must-happen-every-time.md) - the hooks both tools run.
+- [ADR 0030](0030-a-hook-signals-asks-or-refuses.md) - a merge by the agent becomes an ask.
 - [ADR index](README.md) - the list of decisions in this repository.

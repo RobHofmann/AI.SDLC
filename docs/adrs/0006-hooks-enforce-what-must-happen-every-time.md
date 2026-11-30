@@ -30,7 +30,7 @@ because:
 **Status:** Accepted
 **Date:** 2026-10-24
 **Supersedes:** none
-**Superseded by:** none
+**Superseded by:** point 1 only, by [ADR 0030](0030-a-hook-signals-asks-or-refuses.md)
 
 ## Context
 
@@ -155,5 +155,6 @@ standing rule, because it depends on the session and not on the step.
 ## Related
 
 - [ADR 0005](0005-the-gate-contract.md) - the gates the hooks run.
+- [ADR 0030](0030-a-hook-signals-asks-or-refuses.md) - when a hook signals, asks or refuses.
 - [ADR 0007](0007-agents-md-has-a-size-limit.md) - the other half: short instructions, enforcement in hooks.
 - [ADR index](README.md) - the list of decisions in this repository.
