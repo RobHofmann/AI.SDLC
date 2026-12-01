@@ -75,7 +75,10 @@ the plan may be a few lines in this thread. Only the story file depends on size 
    go in, and the reuse the walk found. A seam adds no product code (stop list). The agent returns the plan as text. Save it where the
    plan lives: the `## Tasks` section of `docs/stories/<KEY>.md` when the story has that file,
    otherwise this thread. If you cannot run agents, load `adr-conventions`, write the plan yourself
-   and check it against the ADRs. A conflict with an ADR or clause is a stop.
+   and check it against the ADRs. A conflict with an ADR or clause that only a design change solves is
+   a `[HIGH][DESIGN]` finding, so it is a stop. The build fixes any other break in step 5. When the `Size:` line of the plan is above the
+   size limit (`pullRequest.sizeLimit` in aisdlc.json), stop before step 3. Propose a split into smaller
+   stories, each with its own criteria, for `write-story`. With no limit set, go on.
 3. **Branch.** Create the branch named for the story key (`42-short-name`) from an up-to-date base, unless you are
    already on it. Use `git switch --no-track -c <branch> <base>` so the new branch does not track the base.
    On its first push, use `git push --set-upstream origin <branch>`.
@@ -124,10 +127,11 @@ the plan may be a few lines in this thread. Only the story file depends on size 
    as `blazor-authorization`, and review the diff as another. Say in the evidence record that the
    review ran inline. Fix each
    finding or decline it with a reason, then check again. Run `update-constitution` in check mode.
-8. **Wrap up and record.** Check that each acceptance criterion maps to a test or a check. When none
-   does, stop and say so: nothing shows the change does what the story asks, so no pull request opens.
+8. **Wrap up and record.** Check that the `Proof:` line of the plan names a test or a check for each
+   acceptance criterion. When a criterion has neither, stop and say
+   so: nothing shows the change does what the story asks, so no pull request opens.
    Write the pull request description in `temp/` in the evidence record shape
-   from orchestration.md. It names the model of the session and of each agent step, and keeps the
+   from orchestration.md. Put the steps to try the change under How to try it. It names the model of the session and of each agent step, and keeps the
    spec review and the code review as two reports. Then run `wrap-up`, the single owner of the rest of the change. It searches
    the repository for what the change renamed or removed. It runs `write-docs` for both doc layers,
    with the `docs-reviewer` agent, and the ADR check through `write-adr`. It brings the story and the
@@ -147,7 +151,8 @@ the plan may be a few lines in this thread. Only the story file depends on size 
     updates (`write-story` in update mode, github-issues pack), which the person confirms once.
 10. **Work the PR feedback.** Hand the PR to `fix-pr-feedback` (github pack) in loop mode.
     It waits for the PR checks and the review bots. It fixes and pushes until no bot finding
-    is open. Then Checkpoint Bravo: a person checks the draft on GitHub, publishes it with Ready for review,
+    is open. Then Checkpoint Bravo. The hand-over asks the person to read the changed code and to try
+    the change with the steps under How to try it. A person checks the draft on GitHub, publishes it with Ready for review,
     and merges it. The merge is the approval; the agent never publishes or merges on its own judgement. When the person says
     the draft is published, run `move-story` (github-issues pack), which adds the in-review label to the open stories.
 
@@ -156,13 +161,15 @@ the plan may be a few lines in this thread. Only the story file depends on size 
 
 Stop, say why, and wait on any condition on the stop list in orchestration.md:
 
-- an unclear story, or a clause or ADR conflict;
+- an unclear story, or a clause or ADR conflict that only a design change solves (the loop fixes any
+  other break);
 - no convergence: 3 fix attempts on one check, 2 review rounds without progress, or a fourth round;
 - the story needs more than the plan names (a finding outside the story becomes a story draft instead);
 - a secret, permission, production, deploy or destructive git need;
 - a finding tagged `[HIGH][DESIGN]`;
 - a plan that adds product code only to make a test seam;
-- no acceptance criterion that maps to a test or a check.
+- a `Proof:` line that names no test and no check for an acceptance criterion;
+- a plan whose size is above the size limit of the repository (propose a split).
 
 A new ADR that follows an existing pattern is not a stop.
 

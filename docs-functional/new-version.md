@@ -50,7 +50,8 @@ person reviews and merges it.
   anything new. The first part goes up only for a complete overhaul
   ([ADR 0031](../docs/adrs/0031-a-major-version-only-for-a-complete-overhaul.md)). A release that moves
   only the middle or last part can still ask a step of you. So read the steps in the update pull
-  request, not the number.
+  request, not the number. From version 2.3.0, each release entry in the AI.SDLC changelog says in
+  one line which part went up, and why.
 - A tag with a suffix, such as `v1.1.0-rc.1`, is a pre-release. A consumer can pin it to test a
   change, and the update workflow skips it.
 - A tag whose message names no issue gives an update pull request without an issue key. The script says so, and the story check then fails it.

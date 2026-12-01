@@ -92,9 +92,11 @@ for this. That script can change only the title and the description, never a sta
    joins the one list of issue updates for the run.
 9. The loop works the pull request feedback through `fix-pr-feedback`. It waits for the PR checks and
     for the review bots the repository runs. It fixes each failed check and each open thread,
-    and pushes. It repeats until the checks pass and no bot thread is open. The bot review of the
+    and pushes. It repeats until the checks pass and no bot thread is open. A bot thread that the
+    agent answered and left open for the person on purpose does not count. The bot review of the
     latest commit must also raise nothing new.
-10. Checkpoint Bravo: a person reviews the pull request.
+10. Checkpoint Bravo: a person reviews the pull request. The hand-over asks the person to read the
+    changed code and to try the change, with the steps in the evidence record.
 
 ### The start condition
 
@@ -106,7 +108,9 @@ A build starts on its own only from a story a person has refined: the `refined` 
 These are exceptions, not gates. The loop stops, says why, and waits when:
 
 1. the story is unclear in a way that changes behaviour, and the substrate does not settle it;
-2. the change would break a constitution clause, or depart from an ADR or a convention;
+2. a reviewer or the plan marks a break of a constitution clause, an ADR or a convention
+   `[HIGH][DESIGN]` (item 6). Then only a design change can fix it. Any other break is not a stop. The
+   loop fixes it and goes on, as the severity scale in [code-conventions](/.claude/skills/code-conventions/SKILL.md) says;
 3. the loop does not converge. The same check fails after 3 fix attempts, or there is no progress across
    2 review rounds. Or it would need a fourth review round;
 4. the story itself needs more than the plan names. A finding that has nothing to do with the story is
@@ -116,14 +120,18 @@ These are exceptions, not gates. The loop stops, says why, and waits when:
    A dangerous command is a force push, skipping the hooks, `gh workflow run` or a `gh ... delete`.
    So is a role assignment, a secret in a secret store, a destructive git command, or a script that
    migrates stored data. See [where the gates are enforced](#where-the-gates-are-enforced);
-6. a reviewer finds a HIGH problem that needs a design change;
+6. a reviewer or the plan marks a finding `[HIGH][DESIGN]`: it is HIGH, and it needs a design change;
 7. the pull request loop would need a fourth bot review round, or its wait passes 45 minutes;
 8. in `implement`, the plan adds product code only so a test can reach it. Examples are a new
    interface or wrapper with one real user, a public or virtual member, or a constructor parameter
    that only a test passes. A seam should exist already; ask the person before the code changes shape
    for a test;
-9. in `implement`, no acceptance criterion maps to a test or a check. Then nothing shows that the
-   change does what the story asks, so the loop opens no pull request and says so.
+9. in `implement`, the `Proof:` line of the plan names no test and no check for an acceptance
+   criterion. Then nothing shows that the change does what the story asks, so the loop opens no pull
+   request and says so;
+10. in `implement`, the plan points to a pull request above the size limit of the repository
+    (`pullRequest.sizeLimit` in `aisdlc.json`, clause C14). The loop proposes a split into smaller
+    stories, each with its own criteria, before it writes code. With no limit set, this is not a stop.
 
 A new ADR that follows an existing pattern does not stop the loop.
 
@@ -153,7 +161,10 @@ and holds:
 - the spec review and the code review as two separate reports, never merged into one list, each
   finding marked fixed or declined with the reason;
 - the ADRs written;
-- each waiver, a `No-Test`, `No-Docs` or `No-ADR` trailer, with its reason and the agent that agreed;
+- each waiver, a `No-Test`, `No-Docs` or `No-ADR` trailer, with its reason and the agent that agreed:
+  `test-analyzer` for `No-Test`, `docs-reviewer` for `No-Docs` and `architect` for `No-ADR`;
+- **How to try it**: the steps a person follows to read the changed code and see the change work. A
+  step is, for example, a command to run or a page to open, with the result to expect;
 - the model of the session, and the model of each agent step: the walk, the plan, the build and each
   review;
 - what was not checked, for example "not deployed to dev";
@@ -259,7 +270,7 @@ workflow run. All three use the `gh` login (`gh auth status`):
 | Script | What it does |
 |---|---|
 | `Get-PullRequestFeedback.ps1 -Wait` | Waits for the PR checks and the review bots, then lists the open review threads and comments by source: a bot (a login that ends in `[bot]`, such as `sonarqubecloud[bot]`), gitleaks or a person. With `-ReturnOnReview` it returns `review` as soon as the bot threads of the round are there, so the loop fixes them while the checks run |
-| `Reply-PullRequestThread.ps1` | Answers a review thread and resolves a thread tagged `sonarcloud` or `gitleaks`; it never resolves a thread a person started, or a thread of any other bot (C09) |
+| `Reply-PullRequestThread.ps1` | Answers a review thread and resolves a thread a bot started; it never resolves a thread a person started (C09) |
 | `Wait-WorkflowRun.ps1 -Wait` | Waits for any other workflow run, such as a release, and stops when a run waits for a person's approval |
 
 A bot finding is fixed, or declined with the reason in the reply and in the evidence record. A person's

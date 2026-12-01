@@ -6,7 +6,30 @@ one entry covers every package in it. The release steps are in the README.
 A pull request writes its entry under the version it releases, never under `Unreleased`. So the
 merge is ready to tag, and no second pull request is needed to name the version.
 
-Each entry names its issue, as `#42`.
+Each entry names its issue, as `#42`, and says in one line which part of the version went up and why.
+
+## v2.3.0 - 2026-12-01
+
+This release raises Y, because it changes how the build loop stops and how it treats bot threads.
+
+- The build loop stops on a broken clause, ADR or convention only when the fix needs a design change,
+  a finding marked `[HIGH][DESIGN]`. It fixes any other break and goes on. It also stops when the
+  `Proof:` line of the plan names no test and no check for a criterion. The handbook names the reviewer
+  that agrees to each waiver (#133).
+- The agent resolves the review thread of any bot, Copilot too, after its reply. A thread a person
+  started is never resolved by the agent. `Get-PullRequestFeedback.ps1` marks a thread `Answered`, so a
+  bot thread left for the person on purpose does not keep the loop going (#134).
+- The C# conventions add three catch rules: no empty catch, no `null` or `default` return in place of
+  the failure, and `throw;` instead of `throw ex;` (#136).
+- The plan of the `architect` agent has a `Size:` line. The build loop stops before the code when the
+  plan points to a pull request above `pullRequest.sizeLimit`, and proposes a split. The evidence
+  record has a How to try it part, and the hand-over asks the person to read and try the change (#138).
+- The builder and `refactor` record the analyzer warnings before the first edit, by file, rule and
+  message, and compare the count per rule and message after. A warning that moved with its code is not new, and a new warning on a
+  line the change did not touch is reported, not fixed (#139).
+- Each release entry says in one line which part of the version went up and why, and
+  `tools/Check-PackageVersion.ps1` fails when the line is missing. The release
+  steps in the README run the skill evals before the tag (#142).
 
 ## v2.2.0 - 2026-12-01
 

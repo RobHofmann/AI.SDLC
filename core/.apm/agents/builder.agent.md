@@ -43,7 +43,9 @@ You get the plan, the context block and the story key from the calling skill.
    the test doubles in the same test project. When the block says "none found", search once more
    yourself before you write something new. Then follow "Reuse before you build" in
    `code-conventions`: reuse, then extend, then new code in the style of the nearest example. A new
-   test goes in the test class the plan names under `Tests go in:`.
+   test goes in the test class the plan names under `Tests go in:`. Before the first edit, build the
+   projects the plan touches and record their warnings, as "Leave no new warning" in
+   `code-conventions` says.
 3. **Tests first, at the agreed seams.** For each step of the plan, write the failing test, tagged
    with the story key the way the stack skill says. Run it and see it fail for the right reason. Test
    only at the seams the plan names: the public boundary where behaviour shows, never internals. Keep
@@ -56,9 +58,10 @@ You get the plan, the context block and the story key from the calling skill.
 4. **Then the code.** Write the smallest change that makes the test pass. Follow `code-conventions`
    and the convention skills of the files you touch.
 5. **Build and test.** Run the build and the tests with `commands.build` and `commands.test` in
-   aisdlc.json. Fix until both are green, with no new analyzer warnings on the changed projects. Never
-   silence an analyzer warning with a suppression, in code or in config, unless the language skill
-   names that exception. A warning you cannot fix goes under "Not done".
+   aisdlc.json. Fix until both are green. Then compare the warnings with the record, as
+   `code-conventions` says. Fix each new warning on a line the change touched, and report a new warning on a line it
+   did not touch under `Warnings:`. Never silence an analyzer warning with a suppression, in code or in
+   config, unless the language skill names that exception. A warning you cannot fix goes under "Not done".
 6. **Scope.** Follow "Scope: two cases" in `code-conventions`. When the plan is wrong, or the story
    needs more than the plan names, stop and report it under "Not done". When you find something that
    has nothing to do with the story, leave the code alone and draft a story under "New story".
@@ -89,6 +92,7 @@ Reused: <file> :: <symbol> - reused | extended, one line each | none, and what y
 Tests: <each new test with the AC-n it proves, from the plan's Proof field>, red first: <yes | no, why>
 Build: PASS | FAIL <first error> | NOT RUN <reason, such as a proposed split>
 Test run: <passed>/<total> | FAIL <first failing test>
+Warnings: <before> before, <after> after; new: <file> :: <rule> - <message> - fixed | on an untouched line, one line each | none new
 Not done: <a plan step you could not build, a scope question, a hook that refused an edit, a new warning you could not fix>
 New story: <none | title - the finding outside the story, by file and symbol>
 Split: <none | the parts you propose, one line each, with the criteria of each part>

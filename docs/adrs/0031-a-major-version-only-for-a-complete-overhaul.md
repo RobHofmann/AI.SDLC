@@ -69,8 +69,9 @@ The release that the CHANGELOG held as v3.0.0 was never tagged, so it ships as v
 **Neutral:**
 
 - A change in `tools/` no longer raises Z by itself: a new behaviour there raises Y, like anywhere else.
-- `tools/Check-PackageVersion.ps1` still checks only that every `apm.yml` names the newest CHANGELOG
-  version. Which part of the version a release raises stays a check in review.
+- `tools/Check-PackageVersion.ps1` checks that every `apm.yml` names the newest CHANGELOG version. Since
+  v2.3.0 (#142) it also checks that the newest entry has a line that says which part goes up, and why.
+  Whether that part is the right one stays a check in review.
 
 ## Alternatives considered
 
@@ -85,8 +86,8 @@ The release that the CHANGELOG held as v3.0.0 was never tagged, so it ships as v
 
 - Read step 3 of "How a change moves" in `AGENTS.md`: it names the three parts as above.
 - Check the CHANGELOG entry of a pull request: a new skill or a rename raises Y, a fix raises Z.
-- `tools/Check-ChangelogConsumerSteps.Tests.ps1` keeps the consumer-step line exact. Nothing tests which
-  part of the version a release raises.
+- `tools/Check-ChangelogConsumerSteps.Tests.ps1` keeps the consumer-step line exact. `tools/Check-PackageVersion.ps1`
+  fails when the newest entry has no reason line. Nothing tests that the line names the right part.
 
 ## References
 

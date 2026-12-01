@@ -41,8 +41,8 @@ page wins.
 One story makes one pull request. Before the build starts, the builder checks the size of the story.
 A story with more than 5 acceptance criteria is too big (ADR 0023 of AI.SDLC). So is a plan whose parts
 can each ship and be reviewed on their own. In an older story that keeps the old form, the limit is 8.
-Then the builder proposes a split and builds nothing until a person decides. `Check-PrSize.ps1` warns
-above `pullRequest.sizeLimit` in `aisdlc.json`; no line count stops a build.
+Then the builder proposes a split and builds nothing until a person decides. So does a plan whose
+`Size:` is above `pullRequest.sizeLimit` (stop 10 of [orchestration.md](/.claude/skills/ai-sdlc-handbook/references/orchestration.md)).
 
 ## While you write
 
@@ -59,10 +59,14 @@ above `pullRequest.sizeLimit` in `aisdlc.json`; no line count stops a build.
 ## Language skills and warnings
 
 - **Load the skills of the files you touch,** from [skills-by-file-type.md](references/skills-by-file-type.md).
-- **Leave no new warning.** Build before and after the change, and compare the warnings. Fix each
-  warning in a line the change added or changed. A warning in a line you did not touch stays as it is.
-  A new warning you cannot fix goes under "Not done" in the report. Never silence a warning in code or
-  config, unless the language skill names that exception.
+- **Leave no new warning.** Before the first edit, build the projects the change will touch and record
+  their analyzer warnings by file, rule and message. Build again after the change, and compare.
+  Count the warnings for each rule and message, without the file and the line. A rule and message
+  whose count went up has a new warning; find it in the files the change touched. So a warning that
+  moved with its code, to another line or file, is not new, and a second copy of an old warning is.
+  Fix each new warning in a line the change added or changed, and report one in a line you did not
+  touch. A new warning you cannot fix goes under "Not done" in the report. Never silence a warning in
+  code or config, unless the language skill names that exception.
 
 ## One severity scale for every reviewer
 

@@ -15,9 +15,14 @@
     text names SonarCloud or SonarQube Cloud, gitleaks when the text names gitleaks, and bot otherwise.
     Every other author is a person, whatever the text says.
 
-    Test-ThreadResolvable says which tags Reply-PullRequestThread.ps1 may resolve: only sonarcloud and
-    gitleaks, the known tools that the skill names. A thread tagged bot comes from another bot or an
-    unknown app, so it is treated like a person's thread and never resolved (C09).
+    Test-ThreadResolvable says which tags Reply-PullRequestThread.ps1 may resolve: sonarcloud, gitleaks
+    and bot, so every thread an automated reviewer started. A thread a person started is never resolved
+    by the agent (C09).
+
+    Get-OpenThread marks a thread Answered when the signed-in gh login (viewer) wrote its last comment
+    and did not start it. The agent replies as that login, so the loop uses it for a bot thread that the
+    agent answered and left open for the person on purpose: that thread does not keep the loop going. A
+    reply from anyone else, such as a person who asks for more, leaves the thread not answered.
 
     Read-ReviewThread reads every review thread of the pull request. GitHub returns at most 100 threads
     per call, so it follows pageInfo to the next page until there is none. When a page cannot be read,
@@ -38,6 +43,7 @@ $script:DefaultRepository = if ($script:GitHub) { [string]$script:GitHub.reposit
 
 $script:ThreadsQuery = @'
 query($owner: String!, $name: String!, $number: Int!, $cursor: String) {
+  viewer { login }
   repository(owner: $owner, name: $name) {
     pullRequest(number: $number) {
       reviewThreads(first: 100, after: $cursor) {
@@ -50,6 +56,9 @@ query($owner: String!, $name: String!, $number: Int!, $cursor: String) {
           line
           comments(first: 1) {
             nodes { author { __typename login } body createdAt originalCommit { oid } }
+          }
+          lastComment: comments(last: 1) {
+            nodes { author { __typename login } }
           }
         }
       }
@@ -103,7 +112,7 @@ function Get-CommentKind {
     return 'bot'
 }
 
-$script:ResolvableKinds = @('sonarcloud', 'gitleaks')
+$script:ResolvableKinds = @('sonarcloud', 'gitleaks', 'bot')
 
 function Test-ThreadResolvable {
     param([Parameter(Mandatory)][AllowEmptyString()][string]$Kind)
@@ -118,6 +127,25 @@ function Get-FirstComment {
     if ($null -eq $comments) { return $null }
     if ($comments.PSObject.Properties['nodes']) { $comments = $comments.nodes }
     return @($comments)[0]
+}
+
+function Get-ViewerLogin {
+    param([object]$Response)
+
+    if ($null -eq $Response) { return '' }
+    if ($Response.PSObject.Properties['data']) { $Response = $Response.data }
+    if (-not $Response.PSObject.Properties['viewer'] -or -not $Response.viewer) { return '' }
+    return [string]$Response.viewer.login
+}
+
+function Test-ThreadAnswered {
+    param([object]$Thread, [object]$First, [string]$Viewer)
+
+    if (-not $Viewer) { return $false }
+    if (-not $Thread.PSObject.Properties['lastComment'] -or -not $Thread.lastComment) { return $false }
+    $last = @($Thread.lastComment.nodes)[0]
+    if (-not $last -or -not $last.author -or -not $First.author) { return $false }
+    return [string]$last.author.login -eq $Viewer -and [string]$First.author.login -ne $Viewer
 }
 
 function Get-ThreadKind {
@@ -174,6 +202,7 @@ function Get-OpenThread {
 
     $pr = Get-PullRequestNode -Response $ThreadsResponse
     if (-not $pr -or -not $pr.PSObject.Properties['reviewThreads']) { return }
+    $viewer = Get-ViewerLogin -Response $ThreadsResponse
     foreach ($thread in @($pr.reviewThreads.nodes)) {
         if (-not $thread -or $thread.isResolved) { continue }
         $first = Get-FirstComment -Thread $thread
@@ -189,6 +218,7 @@ function Get-OpenThread {
             CommitId   = if ($first.PSObject.Properties['originalCommit'] -and $first.originalCommit) { [string]$first.originalCommit.oid } else { '' }
             Published  = [string]$first.createdAt
             Content    = [string]$first.body
+            Answered   = Test-ThreadAnswered -Thread $thread -First $first -Viewer $viewer
         }
     }
 }
