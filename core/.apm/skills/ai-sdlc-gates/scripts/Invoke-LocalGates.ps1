@@ -14,7 +14,9 @@
     N/A (exit 3), SKIP (not run) and CRASHED (the script stopped with an error). A gate that exits 3 is
     counted apart, writes no annotation and never blocks.
 
-    The gates run side by side, one thread per processor core, because no gate depends on another.
+    The gates run side by side, as many as there are processor cores, because no gate depends on another.
+    Each gate runs in its own pwsh process and gets its arguments through a CLIXML file, so a list and a
+    switch keep their type.
     The output of each gate is printed after the run, in the order of the list, so two gates never mix
     their lines.
 
@@ -408,23 +410,53 @@ if (-not $All -and -not $inPipeline -and $scoped.Count -gt 0) {
     }
 }
 
-$runs = @($gates | Where-Object { -not $_.Invalid } | ForEach-Object -ThrottleLimit ([Math]::Max(1, [Environment]::ProcessorCount)) -Parallel {
-        $ErrorActionPreference = 'Stop'
-        $g = $_
-        $run = [pscustomobject]@{ Name = $g.Name; Lines = [System.Collections.Generic.List[object]]::new(); Code = 0; Error = $null; Seconds = $null }
-        $clock = [Diagnostics.Stopwatch]::StartNew()
-        if (Test-Path -LiteralPath $g.Script -PathType Leaf) {
-            $gateArgs = $g.Args
-            $global:LASTEXITCODE = 0
-            try {
-                & $g.Script @gateArgs *>&1 | ForEach-Object { $run.Lines.Add($_) }
+# Each gate runs in its own pwsh process. Gates that share one process as runspaces barely run side by
+# side: a run of 40 gates took about 20 s with 2 threads and with 16 (#128). The arguments go through a
+# CLIXML file, so a list and a switch keep their type. A marker line tells a crash from a finding.
+$crashMarker = 'AISDLC-GATE-CRASHED: '
+$argFolder = Join-Path ([IO.Path]::GetTempPath()) ('aisdlc-gates-' + [guid]::NewGuid().ToString('n'))
+New-Item -ItemType Directory -Path $argFolder -Force | Out-Null
+$pwshPath = (Get-Process -Id $PID).Path
+$savedEncoding = [Console]::OutputEncoding
+[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+try {
+    $runs = @($gates | Where-Object { -not $_.Invalid } | ForEach-Object -ThrottleLimit ([Math]::Max(1, [Environment]::ProcessorCount)) -Parallel {
+            $ErrorActionPreference = 'Stop'
+            $g = $_
+            $marker = $using:crashMarker
+            $run = [pscustomobject]@{ Name = $g.Name; Lines = [System.Collections.Generic.List[object]]::new(); Code = 0; Error = $null; Seconds = $null }
+            $clock = [Diagnostics.Stopwatch]::StartNew()
+            if (Test-Path -LiteralPath $g.Script -PathType Leaf) {
+                $argFile = Join-Path $using:argFolder ([guid]::NewGuid().ToString('n') + '.xml')
+                $g.Args | Export-Clixml -LiteralPath $argFile
+                $quote = { param([string]$Text) "'" + $Text.Replace("'", "''") + "'" }
+                $command = @(
+                    '[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)'
+                    "`$ErrorActionPreference = 'Stop'"
+                    ('Set-Location -LiteralPath {0}' -f (& $quote $PWD.ProviderPath))
+                    ('$gateArgs = Import-Clixml -LiteralPath {0}' -f (& $quote $argFile))
+                    '$global:LASTEXITCODE = 0'
+                    ('try {{ & {0} @gateArgs *>&1 | ForEach-Object {{ [string]$_ }}; exit $LASTEXITCODE }}' -f (& $quote $g.Script))
+                    ('catch {{ {0} + $_.Exception.Message; exit 1 }}' -f (& $quote $marker))
+                ) -join "`n"
+                $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($command))
+                $output = @(& $using:pwshPath -NoProfile -NonInteractive -EncodedCommand $encoded 2>&1 | ForEach-Object { [string]$_ })
                 $run.Code = $LASTEXITCODE
+                $crash = @($output | Where-Object { $_.StartsWith($marker, [StringComparison]::Ordinal) })
+                foreach ($line in $output) { if (-not $line.StartsWith($marker, [StringComparison]::Ordinal)) { $run.Lines.Add($line) } }
+                if ($crash.Count -gt 0) {
+                    $reason = $crash[-1].Substring($marker.Length)
+                    $run.Error = [System.Management.Automation.ErrorRecord]::new([Exception]::new($reason), 'GateCrashed', 'NotSpecified', $g.Script)
+                }
+                $run.Seconds = $clock.Elapsed.TotalSeconds
             }
-            catch { $run.Error = $_ }
-            $run.Seconds = $clock.Elapsed.TotalSeconds
-        }
-        $run
-    })
+            $run
+        })
+}
+finally {
+    [Console]::OutputEncoding = $savedEncoding
+    Remove-Item -LiteralPath $argFolder -Recurse -Force -ErrorAction SilentlyContinue
+}
 
 foreach ($g in $gates) {
     Write-Host ""

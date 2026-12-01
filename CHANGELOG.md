@@ -15,6 +15,14 @@ Each entry names its issue, as `#42`.
   gets a warning that names the gate, its time and the limit. In GitHub Actions the warning is an
   annotation, and the job summary has the Time column too. A slow gate never fails the run. So a slow
   gate, like the private-term gate of #124, shows up on the first run (#126).
+- A full gate run is about four times faster. In AI.SDLC, `-SkipTests -All` went from about 45 s to
+  about 11 s (#128).
+  - `Check-DocReadingLevel.ps1` keeps its verdict per word, and skips the check per deny phrase on a
+    line that no deny phrase matches. A line of known easy words is counted in one step. It reports the
+    same findings as before, and took 4.6 s instead of 25 s on AI.SDLC.
+  - `Invoke-LocalGates.ps1` runs each gate in its own pwsh process. As runspaces in one process, the
+    gates barely ran side by side. A gate gets its arguments through a CLIXML file, so a list and a
+    switch keep their type.
 
 ## v2.0.2 - 2026-11-30
 

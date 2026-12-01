@@ -172,6 +172,8 @@ The runner times each gate inside the parallel block, so the Time column shows t
 that gate alone. It prints the total time of the run, and warns about each gate slower than
 `gates.slowSeconds` (30 by default). In GitHub Actions the warning is an annotation, and the job summary
 has the Time column too. A slow gate never fails the run (#126).
+Each gate runs in its own pwsh process. As runspaces in one process, 40 gates took about 20 s, with 2
+threads or with 16, so they barely ran side by side. In separate processes the run takes about 11 s (#128).
 The gates, the pre-flight and `tools/Invoke-PesterParallel.ps1` compare a change with `origin/<github.trunk>`
 through `Get-AiSdlcMainBranch` in `AiSdlcConfig.psm1`. It falls back to `origin/main`, `origin/master` or
 `origin/HEAD` when that ref is not in the clone. `ChangedFiles.psm1` lists the files a change touched, for

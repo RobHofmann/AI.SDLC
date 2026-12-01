@@ -177,6 +177,28 @@ Describe 'Check-DocReadingLevel' {
         $r.Output | Should -Match 'in order to'
     }
 
+    It 'reports a hard word each time it appears, also on a line whose other words were seen before' -Tag '#128' {
+        $body = "# Page`nThe gate fails the build.`nThe gate fails the comprehensive build.`nA simple page.`nThe comprehensive gate fails.`nThe gate fails the build.`n"
+        Set-Content -LiteralPath (Join-Path $script:Root 'docs/page.md') -Value $body -NoNewline
+
+        $r = Invoke-Gate -RepoRoot $script:Root -Extra @{ Detail = $true }
+
+        $r.ExitCode | Should -Be 1
+        $r.Output | Should -Match 'docs/page\.md:3\s+\[hard-word\]\s+comprehensive'
+        $r.Output | Should -Match 'docs/page\.md:5\s+\[hard-word\]\s+comprehensive'
+        $r.Output | Should -Match '2 hard word\(s\)'
+    }
+
+    It 'finds a deny phrase on a line whose words were all seen before' -Tag '#128' {
+        Set-Content -LiteralPath (Join-Path $script:Root 'docs/page.md') -Value "# Page`nWe build in order to run.`nWe build in order to run.`n" -NoNewline
+
+        $r = Invoke-Gate -RepoRoot $script:Root -Extra @{ Detail = $true }
+
+        $r.ExitCode | Should -Be 1
+        $r.Output | Should -Match 'docs/page\.md:2\s+\[hard-word\]\s+in order to'
+        $r.Output | Should -Match 'docs/page\.md:3\s+\[hard-word\]\s+in order to'
+    }
+
     It 'accepts a word from the allow list' {
         Set-Content -LiteralPath (Join-Path $script:Root 'allow.txt') -Value "comprehensive # the team accepts it`n" -NoNewline
         Set-Content -LiteralPath (Join-Path $script:Root 'docs/page.md') -Value "# Page`nA comprehensive page.`n" -NoNewline
