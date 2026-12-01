@@ -120,8 +120,9 @@ step. That step runs every core, pack and repo gate once. `Test-Consumers.ps1` n
    also in `tools/`, and also when a consumer must act on it. Raise X only for a complete overhaul that
    its own ADR names (ADR 0031). List a step for a consumer under the exact
    line `What a consumer does when it takes this release:`, then a blank line and a list; the update
-   pull request reads only that line. Set `version` in every `apm.yml` to the
-   same version; `tools/Check-PackageVersion.ps1` fails the build when one differs. Then open a pull
+   pull request reads only that line. Set `version` in every `apm.yml` to the same version, then run
+   `apm install` twice: APM 0.31.0 writes the old version into `apm.lock.yaml` on the first run.
+   `tools/Check-PackageVersion.ps1` fails the build when one differs. Then open a pull
    request with `Fixes #n`, so the merge closes the issue. `main` only changes
    through a pull request with green checks; the owner's merge is the approval.
 4. A release is an annotated tag on `main` whose message names the issue, and a GitHub release on that

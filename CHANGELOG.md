@@ -16,6 +16,9 @@ Each entry names its issue, as `#42`.
   release was written as v3.0.0 and never tagged, so it ships as v2.2.0. `AGENTS.md` (step 3 of How a
   change moves) states the rule, and `docs-functional/new-version.md` tells a consumer what each part
   of the number means (#130).
+- Step 3 of How a change moves in `AGENTS.md` says to run `apm install` twice after a version change.
+  With APM 0.31.0 the first run writes the old version into `apm.lock.yaml`, so
+  `tools/Check-PackageVersion.ps1` fails until the second run (#132).
 - Clause C09 changes, and the agent asks instead of being refused before an action that is hard to undo.
   An agent still never signs off on its own judgement. A merge of a pull request or a publish of a draft
   now needs the developer's explicit approval of that one action, given in the permission prompt; a go
