@@ -46,6 +46,11 @@ person reviews and merges it.
   reached through a link. Every gate then fails with the reason, so move the folder inside.
 - A workflow step of your own that calls `Invoke-Gate.ps1` without `-Mode` now blocks the build on a
   finding. Pass `-Mode Advisory` where a warning is enough.
+- The version number says what a release does. The last part goes up for a fix, and the middle part for
+  anything new. The first part goes up only for a complete overhaul
+  ([ADR 0031](../docs/adrs/0031-a-major-version-only-for-a-complete-overhaul.md)). A release that moves
+  only the middle or last part can still ask a step of you. So read the steps in the update pull
+  request, not the number.
 - A tag with a suffix, such as `v1.1.0-rc.1`, is a pre-release. A consumer can pin it to test a
   change, and the update workflow skips it.
 - A tag whose message names no issue gives an update pull request without an issue key. The script says so, and the story check then fails it.
