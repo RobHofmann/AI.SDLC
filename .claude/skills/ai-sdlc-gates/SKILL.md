@@ -20,7 +20,7 @@ There a Blocking gate that exits 2 fails; a local run and the push hook warn. Th
 ## Run them
 
 ```bash
-pwsh .claude/skills/ai-sdlc-gates/scripts/Invoke-LocalGates.ps1             # every gate, side by side, one summary
+pwsh .claude/skills/ai-sdlc-gates/scripts/Invoke-LocalGates.ps1             # every gate, side by side, one summary, a warning on a slow gate
 pwsh .claude/skills/ai-sdlc-gates/scripts/Invoke-LocalGates.ps1 -BlockingOnly # or -SkipTests: no Pester test gates
 pwsh .claude/skills/ai-sdlc-gates/scripts/Invoke-LocalGates.ps1 -List       # what would run, its clause and mode, and where it runs
 pwsh .claude/skills/ai-sdlc-gates/scripts/Invoke-LocalGates.ps1 -SkipScript Check-LocalPackages.ps1 # leave one gate out, shown as SKIP

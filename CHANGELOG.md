@@ -8,6 +8,14 @@ merge is ready to tag, and no second pull request is needed to name the version.
 
 Each entry names its issue, as `#42`.
 
+## v2.1.0 - 2026-12-01
+
+- `Invoke-LocalGates.ps1` shows the time of each gate in a Time column of the summary, and the total time
+  of the run. A gate that takes longer than `gates.slowSeconds` in `aisdlc.json` (30 seconds by default)
+  gets a warning that names the gate, its time and the limit. In GitHub Actions the warning is an
+  annotation, and the job summary has the Time column too. A slow gate never fails the run. So a slow
+  gate, like the private-term gate of #124, shows up on the first run (#126).
+
 ## v2.0.2 - 2026-11-30
 
 - `Check-PrivateTerms.ps1` is fast again. It tested every line of every tracked file against every rule,

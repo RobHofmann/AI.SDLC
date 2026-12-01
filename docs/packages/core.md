@@ -168,6 +168,10 @@ touches one of them, and shows it as `NOT TOUCHED` otherwise; GitHub Actions and
 [ADR 0020](../adrs/0020-a-local-run-checks-what-the-change-touches.md) records the choice.
 
 `Invoke-LocalGates.ps1 -SkipScript <file name>` leaves out the gates of that script and lists them as `SKIP`.
+The runner times each gate inside the parallel block, so the Time column shows the time of
+that gate alone. It prints the total time of the run, and warns about each gate slower than
+`gates.slowSeconds` (30 by default). In GitHub Actions the warning is an annotation, and the job summary
+has the Time column too. A slow gate never fails the run (#126).
 The gates, the pre-flight and `tools/Invoke-PesterParallel.ps1` compare a change with `origin/<github.trunk>`
 through `Get-AiSdlcMainBranch` in `AiSdlcConfig.psm1`. It falls back to `origin/main`, `origin/master` or
 `origin/HEAD` when that ref is not in the clone. `ChangedFiles.psm1` lists the files a change touched, for
