@@ -31,7 +31,7 @@ because:
 **Status:** Accepted
 **Date:** 2026-11-26
 **Supersedes:** none
-**Superseded by:** none
+**Superseded by:** point 2 only, by [ADR 0030](0030-a-hook-signals-asks-or-refuses.md)
 
 ## Context
 
@@ -109,5 +109,6 @@ until it is ready. The pull request workflow of this repository runs on the `ope
 
 - [ADR index](README.md) - the list of decisions in this repository.
 - [ADR 0004](0004-two-human-checkpoints-and-one-skill-model.md) - the two human checkpoints this ADR sharpens.
+- [ADR 0030](0030-a-hook-signals-asks-or-refuses.md) - a publish becomes an ask.
 - [github](../packages/github.md) - the package that holds the pull request scripts.
 - [core](../packages/core.md) - the package that holds the hook and clause C09.

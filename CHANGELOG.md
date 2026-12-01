@@ -10,6 +10,11 @@ Each entry names its issue, as `#42`.
 
 ## v2.1.0 - 2026-12-01
 
+- ADR 0030 records when a hook signals, asks or refuses. A signal lets the command run and gives the
+  agent one line to check. An ask shows the permission prompt, and the developer's click is the
+  approval. A refusal stays only where the hook found a fault the agent can fix, or cannot judge the
+  command. The ADR places every current guard and supersedes the refusing parts of ADR 0004, ADR 0006
+  and ADR 0024. No hook changes here; #116 and #120 build the moves (#119).
 - `Invoke-LocalGates.ps1` shows the time of each gate in a Time column of the summary, and the total time
   of the run. A gate that takes longer than `gates.slowSeconds` in `aisdlc.json` (30 seconds by default)
   gets a warning that names the gate, its time and the limit. In GitHub Actions the warning is an

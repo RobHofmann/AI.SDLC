@@ -243,6 +243,8 @@ Setup and hook scripts include:
 - `WindowsLongPaths.ps1`
 - `AiSdlcSetup.ps1`
 
+A hook that catches a command gives one of three results: a signal, an ask or a refusal. [ADR 0030](../adrs/0030-a-hook-signals-asks-or-refuses.md) holds the test that picks one, and the target result for each hook below, which #116 and #120 build.
+
 `Deny-SharedFileEdit.ps1` stops edits to files installed by APM from AI.SDLC. It also stops an edit through `apply_patch`, the edit tool of a GPT model in GitHub Copilot, when it names an installed file. In AI.SDLC itself it names the source file in the same repository, and says to run `apm install` again.
 
 `Deny-IncompletePush.ps1` refuses a push that leaves tests or documentation behind, a push to `main`,
