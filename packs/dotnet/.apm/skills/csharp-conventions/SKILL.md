@@ -43,8 +43,7 @@ The full rules, with an example and two public sources each, are on
 - An options class ends in `Options` and comes in through `IOptions<T>`, never `IConfiguration`.
 - A method that returns a task ends in `Async`, except a controller action.
 - A null check is `is null` or `is not null`; no null check on a value that cannot be null.
-- A catch block never hides a failure: never empty, never a `null` or `default` return in place of the
-  failure, and `throw;` to throw again, never `throw ex;`.
+- A catch block never hides a failure: never empty, no `null` or `default` in its place, `throw;` not `throw ex;`.
 - `nameof` when a string must equal a C# name; a literal when the name is a contract.
 - A controller action has a `[ProducesResponseType]`, a route `Name` and a kebab-case route.
 - No `#region`. Target-typed `new()`, `[]`, `var`, expression bodies, a file-scoped namespace and the

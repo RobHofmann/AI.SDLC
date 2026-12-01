@@ -302,7 +302,7 @@
         ".claude/skills/csharp-conventions/references/house-style.md": "217918194a2a6b0cc242ebc4d7a25bebed34d6b0",
         ".claude/skills/csharp-conventions/references/not-decided.md": "bddecca729c22b4ab44a5ba999e358d20d338c81",
         ".claude/skills/csharp-conventions/references/security.md": "fdafeec335342de508c3a4cb9c4821c2ec124993",
-        ".claude/skills/csharp-conventions/SKILL.md": "5295361cfdaa931eb7fa98dd8f745f15d3daf36c",
+        ".claude/skills/csharp-conventions/SKILL.md": "715af9ee4e7f5ecaf77a01ea5985fe9d63b1d6a7",
         ".claude/skills/dotnet-code-graph/gates.json": "4299c25b5db0d90be30c2ba9a4343e30a40614a3",
         ".claude/skills/dotnet-code-graph/references/code-graph.md": "9ccaafe0e5ecd6ad81a1fd50993d124e7652877e",
         ".claude/skills/dotnet-code-graph/scripts/Check-DocGraphClaims.ps1": "7d0d3c3fdac337e80ebf7a9b3f9c236257438834",
