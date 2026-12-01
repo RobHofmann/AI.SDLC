@@ -281,9 +281,29 @@ exit 0
             # A file system that ignores case finds HEAD as head, so the push asks as one to main. Where case
             # counts, head names no commit, so the refusal for a commit it cannot tell wins (ADR 0030).
             $r = Invoke-Hook -Payload (New-Payload -Command 'git push origin head') -CheckScript $script:CleanCheck -Branch 'main'
-            $r.Output | Should -Not -Match '"allow"'
-            if ($r.Output -match '"permissionDecision":"ask"') { $r.Output | Should -Match 'This push updates main or master' }
-            else { $r.Output | Should -Match '"permissionDecision":"deny"'; $r.Output | Should -Match 'cannot tell which commit' }
+            $r.Output | Should -Match '"permissionDecision":"ask"'
+            $r.Output | Should -Match 'This push updates main or master'
+            $r.Output | Should -Not -Match 'cannot tell which commit'
+        }
+
+        It 'asks, and does not refuse, before git push origin head on main where the git folder keeps case' -Tag '#120' {
+            # Linux keeps case, so git rev-parse finds no ref named head there. On Windows the folder is
+            # made case-sensitive the same way; where that is not possible, the test has nothing to show.
+            $repo = Join-Path -Path $TestDrive -ChildPath 'case-sensitive-repo'
+            New-Item -ItemType Directory -Path $repo -Force | Out-Null
+            if ($IsWindows) { fsutil.exe file setCaseSensitiveInfo $repo enable 2>&1 | Out-Null }
+            git init --quiet -b main $repo
+            if ($IsWindows) { fsutil.exe file setCaseSensitiveInfo (Join-Path $repo '.git') enable 2>&1 | Out-Null }
+            git -C $repo -c user.email=probe@example.invalid -c user.name=probe commit --quiet --allow-empty -m one --no-verify
+            Set-Content -LiteralPath (Join-Path $repo 'aisdlc.json') -Value '{ }'
+            git -C $repo rev-parse --verify --quiet 'head^{commit}' 2>&1 | Out-Null
+            if ($LASTEXITCODE -eq 0) { Set-ItResult -Skipped -Because 'this file system finds HEAD as head, so the case does not show here' ; return }
+
+            $out = & $script:ScriptUnderTest -Payload (New-Payload -Command 'git push origin head') -CheckScript $script:CleanCheck -CurrentBranch 'main' -ReceiptRoot $script:Receipts -HeadTree $script:GreenTree -RepoRoot $repo *>&1 | Out-String
+
+            $out | Should -Match '"permissionDecision":"ask"'
+            $out | Should -Match 'This push updates main or master'
+            $out | Should -Not -Match 'cannot tell which commit'
         }
 
         It 'asks before a bare push while the current branch is main' {

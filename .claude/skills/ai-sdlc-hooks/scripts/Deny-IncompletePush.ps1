@@ -516,7 +516,13 @@ function Get-RevisionCommit {
     param([string]$Root, [string]$Revision)
 
     $sha = [string](git -C $Root rev-parse --verify --quiet "$Revision^{commit}" 2>$null)
-    if ($LASTEXITCODE -ne 0 -or -not $sha.Trim()) { return $null }
+    if ($LASTEXITCODE -ne 0 -or -not $sha.Trim()) {
+        # Test-RefspecReachesProtected reads head as HEAD, as git does where the file system ignores case.
+        # Where it keeps case, as on Linux, git finds no ref named head. Reading HEAD then keeps a push of
+        # head on main an ask, not a refusal as a push the hook cannot tell (#120).
+        if ($Revision -ieq 'HEAD' -and $Revision -cne 'HEAD') { return (Get-RevisionCommit -Root $Root -Revision 'HEAD') }
+        return $null
+    }
     return $sha.Trim()
 }
 
