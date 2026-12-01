@@ -2,8 +2,18 @@
 <#
 .SYNOPSIS
     PreToolUse hook: refuse a push that leaves tests or documentation behind, and tell the agent to
-    finish the change instead of just reporting the problem.
+    finish the change instead of just reporting the problem. Ask the developer before a push to main
+    or a push with no green pre-flight receipt.
 .DESCRIPTION
+    Each result follows ADR 0030. A fault the agent can fix, or a push the hook cannot judge, is a
+    refusal. A push to main or master and a push of a commit with no green receipt are an ask: the
+    permission prompt shows the reason, and the developer's click is the approval. Every refusal check
+    still runs after an ask is found, and a refusal wins. One ask names every reason found. Where no
+    prompt can show, such as a run with -p, the dontAsk mode or a non-interactive Copilot CLI run, the
+    tool refuses the ask itself (evidence on #119), so the hook does not read the permission mode. A
+    note is a signal: the developer sees it as a systemMessage and the agent gets the same text as
+    additionalContext (New-HookContextOutput in HookPayload.psm1).
+
     Runs the deterministic completeness check. When it reports nothing the hook stays silent and the
     push proceeds. When it reports a gap the hook returns a deny decision whose reason instructs the
     agent to run the wrap-up skill, which then runs on whatever model the developer is already
@@ -14,8 +24,9 @@
     script, or a start that throws. The first line of the note then says what failed. Only a gap denies.
     On 2 or 3 the hook goes on to the
     pre-flight receipt check exactly as on 0. When that allows the push after exit 2, the hook writes
-    one JSON object with only a systemMessage, which Claude Code shows to the user. It says the check
-    could not check, and gives the first line of its output as the reason. After exit 3 it stays
+    a signal: a systemMessage, which Claude Code shows to the user, and the same text as
+    additionalContext for the agent. It says the check could not check, and gives the first line of its
+    output as the reason. When the push asks after exit 2, the note joins the reason. After exit 3 it stays
     silent, like exit 0, because nothing was left to check, and a note on every push would hide the
     real ones. The note is never a permissionDecision of allow, because that would skip the permission
     prompt of the user. When the completeness gate is Off (its mode, or gateModes in aisdlc.json), the
@@ -40,22 +51,25 @@
     valid JSON, a missing paths.preflightReceipts, a module that cannot load, or a module that lacks a
     function this script calls. The reason names the fix (fix aisdlc.json, or run apm install). The
     reason is that a push the hook cannot check must not go out unchecked. An unexpected error, such as
-    git failing in a way this script did not expect, allows the push with a systemMessage warning
-    instead. That is a decision: a bug in this script must not block every push, and the pre-push git
+    git failing in a way this script did not expect, allows the push with a warning signal instead.
+    When an ask was already found, the checks after it did not run, so the push is refused. That is a decision: a bug in this script must not block every push, and the pre-push git
     hook stays the backstop that no configuration can miss. Each call of git rev-parse is checked by
     its exit code, so a failed call never leaves a path or a commit that looks like a value.
-    Before the completeness check it refuses any push to main or master: a named target, a quoted one,
+    Before the completeness check it finds any push to main or master: a named target, a quoted one,
     heads/main as git expands it, HEAD while on main, a bare push while on main, a matching refspec
     (: or +:), a wildcard refspec that is not under refs/tags/, and --all, --mirror or --branches. A push
     with no refspec is judged on what git is set to send: push.default (matching reaches main),
     remote.<name>.push and remote.<name>.mirror (true reaches main), for the remote the push names, else
     the push remote of the branch, else origin. A bare push whose settings send only a story branch passes.
     A bare push under push.default upstream, tracking or simple counts as a push to main when
-    branch.<name>.merge of the current branch names main or master. After that check it refuses any
+    branch.<name>.merge of the current branch names main or master. Such a push is an ask, unless it may
+    rewrite main: a force or delete option, a +refspec or :main, --all, --mirror, --branches,
+    --no-verify, an option outside the short list below, a git option before push other than -C, or a
+    push chained with another command. That push is refused, whatever the setting. After that check it refuses any
     git -c or --config-env option on a push, also quoted. A list of bad keys cannot be complete
     (include.*, branch.<name>.merge, remote.pushDefault), and no agent push needs one. A
     command that holds pushes to two different repositories is refused too. A repository that
-    sets git.allowTrunkPush to true in aisdlc.json may update main or master directly, but only in a plain
+    sets git.allowTrunkPush to true in aisdlc.json may update main or master directly with no prompt, but only in a plain
     push that is the whole command: a +refspec, a delete refspec (:main), any push option outside a short
     allow list (-u, -q, -v, --set-upstream, --quiet, --verbose, --progress, --no-progress, --porcelain,
     --atomic, --follow-tags, each written in full), a git option before push other than -C, and a push
@@ -81,9 +95,9 @@
     variable in a ref, a command before the push, or a git option the hook does not read. The reason
     tells an agent to stop and ask the person, and to give the push command in a code block the person
     can run. Only a person pushes with --no-verify, so no refusal names it as a way past. A gitleaks finding outside the baseline is a FAIL row, so it stops the
-    receipt; a REVIEW row, such as a build warning on a changed file, still needs a person. No receipt for this tree, no push; the reason says to
-    run the wrap-up skill, which ends with the pre-flight. So every commit an agent pushes had a pre-flight with no FAIL row, as it
-    is. The receipt lists the checks that passed. A SKIP or NOT-AVAIL row is shown, but it proves
+    receipt; a REVIEW row, such as a build warning on a changed file, still needs a person. No receipt for this tree is an ask; the reason says
+    the pre-flight did not run, and that the fix is the wrap-up skill, which ends with the pre-flight. So every commit an agent pushes
+    had a pre-flight with no FAIL row, as it is, or the developer approved the push without one. The receipt lists the checks that passed. A SKIP or NOT-AVAIL row is shown, but it proves
     nothing, because that check did not run. A push from a terminal skips this hook.
     A push that sends nothing new needs neither the completeness check nor a receipt, such as a tag on
     a commit that passed its pull request build, or a branch delete. The rule is the one the git
@@ -153,15 +167,50 @@ param(
 $ErrorActionPreference = 'Stop'
 
 $isPush = $false
+# The reasons to ask the developer before this push (ADR 0030). A refusal found later wins, so they are
+# written only at the end, when nothing refused.
+$askReasons = [System.Collections.Generic.List[string]]::new()
 # An unexpected error allows the push with a warning, so a bug in this script cannot block every push. A
 # failure the hook can name (a setting or a module it cannot read) refuses instead, where it is caught.
+# When an ask was found before the error, the checks after it did not run, so the hook cannot judge the push
+# and refuses it (ADR 0030), as it refused a push to main before. A click must not skip a refusal it never saw.
 trap {
     if ($isPush) {
-        $why = @("$($_.Exception.Message)" -split '\r?\n' | Where-Object { $_.Trim() })[0]
-        @{ systemMessage = ('The agent push hook stopped on an unexpected error, so it did not check this push for a ' +
-                "green pre-flight or a push to main: $why. Report it, so the hook gets fixed.") } | ConvertTo-Json -Compress | Write-Output
+        $why = 'no reason was given'
+        try {
+            $first = [string](@("$($_.Exception.Message)" -split '\r?\n' | Where-Object { $_.Trim() })[0])
+            if ($first.Trim()) { $why = Get-TextWithoutLocalRoot -Text $first }
+        }
+        catch { $why = 'the reason could not be read' }
+        if ($askReasons.Count -gt 0) {
+            Write-Deny (($askReasons -join ' ') + ' The agent push hook then stopped on an unexpected error, so the ' +
+                "completeness and receipt checks did not run: $why. Report it, so the hook gets fixed. An agent stops " +
+                'and asks the person, and gives the push command in a code block the person can run.')
+        }
+        else {
+            Write-Note ('The agent push hook stopped on an unexpected error, so it did not check this push for a ' +
+                "green pre-flight or a push to main: $why. Report it, so the hook gets fixed.")
+        }
     }
     exit 0
+}
+
+function Get-TextWithoutLocalRoot {
+    # Takes the local repository and hook folders out of a text, so an error that reaches the agent never
+    # shows a local path it could copy into a public pull request. It never throws.
+    param([string]$Text)
+
+    try {
+        foreach ($root in @($targetRoot, $hookRepoRoot) | Where-Object { $_ }) {
+            foreach ($rootForm in @("$root", ("$root" -replace '\\', '/')) | Select-Object -Unique) {
+                $trimmed = $rootForm.TrimEnd('\', '/')
+                if (-not $trimmed) { continue }
+                $Text = $Text.Replace($trimmed + '\', '').Replace($trimmed + '/', '').Replace($trimmed, '.')
+            }
+        }
+    }
+    catch { return 'the reason could not be read' }
+    return $Text
 }
 
 $gitName = '[''"]?git(?:\.exe)?[''"]?'
@@ -409,6 +458,27 @@ function Test-RewritesBranch {
     return $false
 }
 
+function Test-ConfiguredRewrite {
+    # True when the git settings of the remote a push goes to make it a force push: remote.<name>.mirror,
+    # or a configured refspec that starts with +. Test-RewritesBranch reads only the command text, and a
+    # plain git push to such a remote still rewrites main.
+    param([string]$CommandLine, [string]$Branch, [string]$Root)
+
+    if (-not $Root) { return $false }
+    foreach ($push in [regex]::Matches($CommandLine, "$gitPrefix\s+push(?<rest>[^;&|]*)")) {
+        $all = @($push.Groups['rest'].Value.Trim() -split '\s+' | Where-Object { $_ } | ForEach-Object { $_ -replace '[''"]', '' })
+        $remote = $null
+        for ($i = 0; $i -lt $all.Count; $i++) {
+            if ($all[$i] -eq '--repo' -and $i + 1 -lt $all.Count) { $remote = $all[++$i]; break }
+            if ($all[$i] -match '^--repo=(?<r>.*)$') { $remote = $Matches['r']; break }
+            if ($all[$i] -ne '2>&1' -and -not $all[$i].StartsWith('-')) { $remote = $all[$i]; break }
+        }
+        $configured = Get-ConfiguredPush -Root $Root -Remote $remote -Branch $Branch
+        if ($configured.Mirror -or @($configured.Refspecs | Where-Object { $_.StartsWith('+') }).Count -gt 0) { return $true }
+    }
+    return $false
+}
+
 function Get-PushedCommits {
     param([string]$CommandLine, [string]$Root)
 
@@ -446,7 +516,13 @@ function Get-RevisionCommit {
     param([string]$Root, [string]$Revision)
 
     $sha = [string](git -C $Root rev-parse --verify --quiet "$Revision^{commit}" 2>$null)
-    if ($LASTEXITCODE -ne 0 -or -not $sha.Trim()) { return $null }
+    if ($LASTEXITCODE -ne 0 -or -not $sha.Trim()) {
+        # Test-RefspecReachesProtected reads head as HEAD, as git does where the file system ignores case.
+        # Where it keeps case, as on Linux, git finds no ref named head. Reading HEAD then keeps a push of
+        # head on main an ask, not a refusal as a push the hook cannot tell (#120).
+        if ($Revision -ieq 'HEAD' -and $Revision -cne 'HEAD') { return (Get-RevisionCommit -Root $Root -Revision 'HEAD') }
+        return $null
+    }
     return $sha.Trim()
 }
 
@@ -549,23 +625,53 @@ function Get-PushRoot {
     return , @($roots)
 }
 
+function Write-Decision {
+    # The decision in both shapes in one object: the top level Copilot CLI reads and the nested
+    # hookSpecificOutput Claude Code reads. It never writes allow, because that would skip the prompt.
+    param([ValidateSet('deny', 'ask')][string]$Decision, [string]$Reason, [string]$Note)
+
+    $output = [ordered]@{
+        permissionDecision       = $Decision
+        permissionDecisionReason = $Reason
+        hookSpecificOutput       = [ordered]@{
+            hookEventName            = 'PreToolUse'
+            permissionDecision       = $Decision
+            permissionDecisionReason = $Reason
+        }
+    }
+    if ($Note) { $output.systemMessage = $Note }
+    $output | ConvertTo-Json -Depth 5 -Compress | Write-Output
+}
+
 function Write-Deny {
     param([string]$Reason)
 
-    @{
-        permissionDecision = 'deny'
-        permissionDecisionReason = $Reason
-        hookSpecificOutput = @{
-            hookEventName = 'PreToolUse'
-            permissionDecision = 'deny'
-            permissionDecisionReason = $Reason
-        }
-    } | ConvertTo-Json -Depth 5 -Compress | Write-Output
+    Write-Decision -Decision deny -Reason $Reason
+}
+
+function Write-Ask {
+    # One ask for every reason found, so the developer sees all of them in one prompt. A note, such as an
+    # unexpected error, goes into the reason and to the developer as a systemMessage.
+    param([string]$Note)
+
+    $reason = (@($askReasons) + @($Note | Where-Object { $_ }) + @(
+            'Approve this push only if you, the developer, want it to go out as it is (ADR 0030). A go in the chat ' +
+            'does not count. When no prompt can show, the push is refused: an agent then runs the wrap-up skill for ' +
+            'a missing pre-flight, or stops and asks the person, and gives the push command in a code block the ' +
+            'person can run.')) -join ' '
+    Write-Decision -Decision ask -Reason $reason -Note $Note
 }
 
 function Write-Note {
+    # A signal (ADR 0030): the developer sees the note as a systemMessage, and the agent gets the same text
+    # as additionalContext. It has no permission decision, so the push runs as if the hook said nothing.
+    # Without HookPayload.psm1, such as in the trap before it loaded, only the developer note is written.
     param([string]$Message)
 
+    if (Get-Command -Name New-HookContextOutput -CommandType Function -ErrorAction SilentlyContinue) {
+        New-HookContextOutput -EventName 'PreToolUse' -Text $Message -SystemMessage $Message | Write-Output
+        return
+    }
     @{ systemMessage = $Message } | ConvertTo-Json -Depth 3 -Compress | Write-Output
 }
 
@@ -661,11 +767,7 @@ if (-not $ReceiptRoot -and $targetInstalls) {
         $why = 'the settings could not be read'
         try {
             $first = [string](@("$($_.Exception.Message)" -split '\r?\n' | Where-Object { $_.Trim() })[0])
-            foreach ($rootForm in @("$targetRoot", ("$targetRoot" -replace '\\', '/')) | Select-Object -Unique) {
-                $trimmed = $rootForm.TrimEnd('\', '/')
-                if (-not $trimmed) { continue }
-                $first = $first.Replace($trimmed + '\', '').Replace($trimmed + '/', '').Replace($trimmed, '.')
-            }
+            $first = Get-TextWithoutLocalRoot -Text $first
             if ($first.Trim()) { $why = $first }
         }
         catch { $why = 'the settings could not be read' }
@@ -684,25 +786,35 @@ if (-not $PSBoundParameters.ContainsKey('CurrentBranch')) {
     catch { '' }
 }
 if (Test-TargetsProtectedBranch -CommandLine $command -Branch ([string]$CurrentBranch).Trim() -Root $targetRoot) {
+    # A push that may rewrite or delete main is refused whatever the setting says; no click makes a force
+    # push of main right. A plain push to main asks, unless the repository recorded git.allowTrunkPush.
+    if ((Test-RewritesBranch -CommandLine $command) -or
+        (Test-ConfiguredRewrite -CommandLine $command -Branch ([string]$CurrentBranch).Trim() -Root $targetRoot)) {
+        Write-Deny ('This push updates main or master, and such a push may only be a plain push, also under ' +
+            'git.allowTrunkPush: not a force push, a delete, a push of every branch, --no-verify, an option outside ' +
+            'the short list, a git option before push, a push chained with other commands, or a push to a remote ' +
+            'that git sets up as a mirror or with a + refspec. Run the push of main ' +
+            'on its own, as git push [remote] [branch], or push the story branch and open or update its pull ' +
+            'request instead.')
+        exit 0
+    }
     $trunkPushAllowed = $targetInstalls -and (Test-AiSdlcTrunkPushAllowed -RepoRoot $targetRoot)
     if (-not $trunkPushAllowed) {
-        Write-Deny ('A push to main or master is refused. A change reaches main only through a pull request that a ' +
-            'person reviews and merges (.claude/skills/ai-sdlc-handbook/references/orchestration.md). Push the story ' +
-            'branch and open or update its pull request instead.')
-        exit 0
+        $askReasons.Add('This push updates main or master. A change normally reaches main only through a pull ' +
+            'request that a person reviews and merges (.claude/skills/ai-sdlc-handbook/references/orchestration.md). ' +
+            'Where the AI-SDLC git hooks are on in this clone (core.hooksPath), the git pre-push hook still refuses it ' +
+            'unless git.allowTrunkPush is on in aisdlc.json. The branch rules on the server may refuse it too.')
     }
-    if (Test-RewritesBranch -CommandLine $command) {
-        Write-Deny ('git.allowTrunkPush in aisdlc.json allows a plain push to main or master, not a force push, a ' +
-            'delete, a push of every branch, --no-verify, a git option before push, or a push chained with other ' +
-            'commands. Run the push of main on its own, as git push [remote] [branch].')
-        exit 0
-    }
-    $trunkRef = Get-TrunkTrackingRef -CommandLine $command -Branch ([string]$CurrentBranch).Trim() -Root $targetRoot
-    if (-not (Test-AiSdlcTrunkPushAllowed -RepoRoot $targetRoot -Ref $trunkRef)) {
-        Write-Deny ("git.allowTrunkPush counts only when it is on the remote main branch ($trunkRef), not in the " +
-            'working tree alone. Get the setting onto main through a pull request first, or fetch when it is ' +
-            'already there.')
-        exit 0
+    else {
+        # A setting that is only in the working tree counts as no setting, so the push asks like one without it.
+        $trunkRef = Get-TrunkTrackingRef -CommandLine $command -Branch ([string]$CurrentBranch).Trim() -Root $targetRoot
+        if (-not (Test-AiSdlcTrunkPushAllowed -RepoRoot $targetRoot -Ref $trunkRef)) {
+            $askReasons.Add('This push updates main or master. A change normally reaches main only through a pull ' +
+                'request that a person reviews and merges (.claude/skills/ai-sdlc-handbook/references/orchestration.md). ' +
+                "git.allowTrunkPush counts only when it is on the remote main branch ($trunkRef), not in the working " +
+                'tree alone, so the git pre-push hook still refuses it. Get the setting onto main through a pull ' +
+                'request first, or fetch when it is already there.')
+        }
     }
 }
 
@@ -721,10 +833,18 @@ if (-not $oneRepository) {
     exit 0
 }
 
-if (-not $targetInstalls) { exit 0 }
+if (-not $targetInstalls) {
+    if ($askReasons.Count -gt 0) { Write-Ask }
+    exit 0
+}
 
+# A push that sends nothing new skips the completeness check and the receipt, but a push of an old commit
+# to main still moves main, so its ask stays.
 $pushed = Get-PushedCommits -CommandLine $command -Root $targetRoot
-if ($pushed -and (Test-PushSendsNothingNew -RepoRoot $targetRoot -Remote $pushed.Remote -Commit $pushed.Commits)) { exit 0 }
+if ($pushed -and (Test-PushSendsNothingNew -RepoRoot $targetRoot -Remote $pushed.Remote -Commit $pushed.Commits)) {
+    if ($askReasons.Count -gt 0) { Write-Ask }
+    exit 0
+}
 
 # The commits of every push in the command, or null when the hook cannot tell which commit goes out.
 $commits = if (-not $unknownRoot) {
@@ -778,19 +898,23 @@ if (-not $failed) {
             if ($LASTEXITCODE -ne 0) { ''; continue }
             $tree.Trim()
         })
-    if (@($trees | Where-Object { -not $_ -or -not (Test-PreflightReceipt -ReceiptRoot $ReceiptRoot -Tree $_) }).Count -eq 0) {
-        if ($checkCode -eq 2) {
-            $firstLine = @($report -split '\r?\n' | Where-Object { $_.Trim() } | ForEach-Object { $_.Trim() })[0]
-            if (-not $firstLine) { $firstLine = 'the check printed no reason' }
-            Write-Note ("The completeness check could not check (exit 2), so this push was not judged on tests and documentation moving with the code: {0}" -f $firstLine)
-        }
-        exit 0
+    if (@($trees | Where-Object { -not $_ -or -not (Test-PreflightReceipt -ReceiptRoot $ReceiptRoot -Tree $_) }).Count -gt 0) {
+        # No receipt is a check that did not run, not a fault the hook found, so it asks (ADR 0030).
+        $askReasons.Add('This push sends a commit that has no green pre-flight, so the tests, the coverage ratchet ' +
+            'and gitleaks of the pre-flight did not run on it; only the pull request build will. The fix is the ' +
+            'wrap-up skill, which ends with the pre-flight (pwsh .claude/skills/ai-sdlc-gates/scripts/Invoke-Preflight.ps1) ' +
+            'on the committed tree: when no check fails it writes a receipt for the tree in the receipt folder ' +
+            '(paths.preflightReceipts in aisdlc.json, temp/preflight by default). A run with -SkipTests or on ' +
+            'uncommitted changes writes no receipt (.claude/skills/ai-sdlc-handbook/references/orchestration.md).')
     }
-    Write-Deny ('This commit has no green pre-flight. Run the wrap-up skill, which ends with the pre-flight ' +
-        '(pwsh .claude/skills/ai-sdlc-gates/scripts/Invoke-Preflight.ps1) on the committed tree: when no check fails it writes ' +
-        'a receipt for the tree in the receipt folder (paths.preflightReceipts in aisdlc.json, temp/preflight by default), and this hook accepts the push. A run with -SkipTests or on ' +
-        'uncommitted changes writes no receipt. Fix what fails, commit, run it again, then push ' +
-        '(.claude/skills/ai-sdlc-handbook/references/orchestration.md).')
+    $note = $null
+    if ($checkCode -eq 2) {
+        $firstLine = @($report -split '\r?\n' | Where-Object { $_.Trim() } | ForEach-Object { $_.Trim() })[0]
+        if (-not $firstLine) { $firstLine = 'the check printed no reason' }
+        $note = "The completeness check could not check (exit 2), so this push was not judged on tests and documentation moving with the code: {0}" -f (Get-TextWithoutLocalRoot -Text $firstLine)
+    }
+    if ($askReasons.Count -gt 0) { Write-Ask -Note $note }
+    elseif ($note) { Write-Note $note }
     exit 0
 }
 

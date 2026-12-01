@@ -152,6 +152,22 @@ Describe 'HookPayload' {
         It 'writes one line, as the Copilot CLI hook guide asks of hook output' {
             New-HookContextOutput -EventName 'UserPromptSubmit' -Text "line one`nline two" | Should -Not -Match "`n"
         }
+
+        It 'adds a systemMessage for the developer when one is given, and never a permission decision' -Tag '#120' {
+            $json = New-HookContextOutput -EventName 'PreToolUse' -Text 'The check could not check.' -SystemMessage 'The check could not check.'
+            $out = $json | ConvertFrom-Json
+
+            $out.systemMessage | Should -Be 'The check could not check.'
+            $out.additionalContext | Should -Be 'The check could not check.'
+            $out.hookSpecificOutput.additionalContext | Should -Be 'The check could not check.'
+            $json | Should -Not -Match 'permissionDecision'
+        }
+
+        It 'leaves the systemMessage out when none is given' -Tag '#120' {
+            $out = New-HookContextOutput -EventName 'PreToolUse' -Text 'Check the option.' | ConvertFrom-Json
+
+            @($out.PSObject.Properties.Name) | Should -Not -Contain 'systemMessage'
+        }
     }
 
     Context 'Get-HookShellName' {

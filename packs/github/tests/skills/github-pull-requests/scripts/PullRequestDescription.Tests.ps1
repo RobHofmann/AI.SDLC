@@ -230,7 +230,7 @@ Describe 'PullRequestDescription' {
                 '* This pull request is a draft. Check the pull request and its contents before you publish it.'
                 '* Read the code yourself and test the code yourself: run it and try the change. A green build is not enough.'
                 '* Read the evidence record below and the open threads. Publish the draft only when you agree with it.'
-                '* The agent never publishes a draft. Publishing is your step: click Ready for review.'
+                '* The agent never publishes a draft on its own. Publishing is your step: click Ready for review.'
                 ''
             )
         }

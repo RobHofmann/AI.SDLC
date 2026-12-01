@@ -32,7 +32,7 @@ Two rules hold in every run of every skill, and each is defined in one place:
 A story moves to the in-review label only on two facts together:
 
 1. **The person's signal.** The person says in this session that they published the draft. The
-   agent never publishes a draft, and a hook refuses `gh pr ready` (ADR 0024).
+   agent never publishes a draft on its own judgement, and a hook asks the developer before `gh pr ready` (ADR 0030).
 2. **GitHub's state.** `gh pr view` shows the pull request open and `isDraft` false.
 
 A closed issue is never moved. An issue that already carries the label is left as it is. The label is

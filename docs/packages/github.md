@@ -56,7 +56,7 @@ Each test is `<Name>.Tests.ps1` under `packs/github/tests/skills/github-pull-req
 
 ## Dependencies
 
-The pull request workflow uses the GitHub CLI (`gh`), signed in with the owner's own account. GitHub then sees the owner as the author, so the owner cannot approve; the owner's merge is the approval, and the agent never merges. The agent opens a draft, and only the person publishes it with Ready for review.
+The pull request workflow uses the GitHub CLI (`gh`), signed in with the owner's own account. GitHub then sees the owner as the author, so the owner cannot approve; the owner's merge is the approval. The agent never merges on its own judgement. The agent opens a draft, and the person publishes it with Ready for review. An agent merge or publish runs only after the developer approves it in the permission prompt.
 
 `github-pull-requests` reads the repository from `github.repository` in `aisdlc.json`, or from the git remote when it is empty.
 
