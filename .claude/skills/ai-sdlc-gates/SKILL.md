@@ -56,7 +56,7 @@ pwsh .claude/skills/ai-sdlc-gates/scripts/Invoke-Preflight.ps1              # th
 ```
 
 - `gates` may be empty. Each entry needs a unique `name` that says what passes, a `clause` (a core
-  clause, a pack clause or `AI-SDLC`), a `checks` text and a `fix` text. The runner fails an entry
+  clause or a pack clause; `AI-SDLC` only in `repoGates`), a `checks` text and a `fix` text. The runner fails an entry
   without a `checks` or a `fix` text, or with a name used twice, and does not run it. It prints `checks`
   before the output of a gate that failed, and with `-List`; the [gate list](references/gate-catalog.md) has both.
 - `requires: CoverageFile` runs the gate only with `-CoverageFile`, which the shared action passes from the `coverage-file` input.

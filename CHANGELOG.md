@@ -10,8 +10,8 @@ Each entry names its issue, as `#42`, and says in one line which part of the ver
 
 ## v2.3.0 - 2026-12-01
 
-This release raises Y, because it changes how the build loop stops and how it treats bot threads, and
-three gates check more.
+This release raises Y, because it changes how the build loop stops and treats bot threads, adds checks
+to three gates, and adds four core clauses.
 
 - The build loop stops on a broken clause, ADR or convention only when the fix needs a design change,
   a finding marked `[HIGH][DESIGN]`. It fixes any other break and goes on. It also stops when the
@@ -39,6 +39,12 @@ three gates check more.
   unreadable is exit 2, could not check, with a FIX line, not exit 1 (#137).
 - `Check-ApiPascalCase.ps1` (dotnet pack) gives advice, which never fails the gate, on a Newtonsoft.Json
   `JsonProperty` name that is not PascalCase and on serializer setup that renames properties (#141).
+- Every gate a package ships names a real clause, never the marker `AI-SDLC` (ADR 0032). The core gets
+  four clauses: C15 a change traces to a story, C16 installed shared files stay as shipped, C17 a shared
+  skill or agent keeps the shape of its kind, and C18 a public repository holds no private information.
+  The blazor pack gets RAZOR-01. A gate in `repoGates` may still name `AI-SDLC`. `GateNames.Tests.ps1`
+  fails a shared gate with the marker. `update-constitution` now says a broken clause stops the loop only
+  on a `[HIGH][DESIGN]` finding, in line with #133 (#140).
 
 What a consumer does when it takes this release:
 

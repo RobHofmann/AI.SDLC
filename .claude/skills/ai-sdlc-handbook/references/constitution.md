@@ -13,7 +13,7 @@ code. A detailed convention belongs on a conventions page, and a single decision
 hook, skill, code review. The status is active, or deferred with the planned target. A deferred check
 is tracked debt, not a wish.
 
-**Version:** 1.4
+**Version:** 1.5
 
 ## Clause IDs
 
@@ -26,11 +26,12 @@ A clause ID says where a clause lives:
   `api-contract-conventions` skill. They cover the JSON wire format, thin controllers, project
   references and the shared parts. The bicep
   pack keeps BICEP-01 and BICEP-02 in the `references/clauses.md` page of its `bicep-conventions` skill.
+  The blazor pack keeps RAZOR-01 in the `references/clauses.md` page of its `razor-conventions` skill.
 - A **repository clause** carries the prefix of the repository, for example `APP-01`, and holds in that
   repository only. It lives in the repository's own constitution page (`paths.constitution` in
   `aisdlc.json`).
 
-The core clauses are numbered in order, C01 to C14. A new core clause takes the next free number. When a
+The core clauses are numbered in order, C01 to C18. A new core clause takes the next free number. When a
 clause leaves the core, its number is never given to another clause. The next new clause then takes the
 number after the highest one. Old ADRs, merged pull requests and issues keep the IDs they used.
 
@@ -359,6 +360,57 @@ clause in each session.
   (advisory) - active. It reads both settings at the merge base, so a change cannot raise its own
   limit. Code review - active for the one-story part.
 - **Short form:** A pull request carries one story and stays below the size limit of the repository.
+
+## C15: A change traces to a story
+
+- **Statement:** Every pull request names the story it carries, by its key in the branch, the title or
+  a closing line. An artifact that a doc page links in its front matter, such as a story, an ADR or a
+  spec, exists.
+- **Rationale:** A change without a story cannot be checked against what was asked. A broken link in the
+  artifact graph cuts the chain from the story to the decision and the docs, and nobody notices.
+- **Enforcement:** `.claude/skills/ai-sdlc-gates/scripts/Check-PrHygiene.ps1` (blocking, in the pull
+  request workflow) fails a pull request that names no story, or whose description is empty or cut off -
+  active. `Check-ArtifactGraph.ps1` (blocking) fails a front matter link to a file that does not exist -
+  active. Where the github-issues pack is installed, `Check-PrStoryContract.ps1` also needs a refined
+  story (C01) - active.
+- **Short form:** A change traces to a story, and the artifact links it rests on exist.
+
+## C16: Installed shared files stay as shipped
+
+- **Statement:** A repository installs the shared files of the AI-SDLC with APM, and nobody edits the
+  installed copy. A change to a shared file is made in AI.SDLC and arrives with a release. A local
+  package is a folder that git tracks.
+- **Rationale:** An edited copy drifts from its source without anyone noticing. The next update then
+  overwrites the edit, or the edit hides a fix that the release brings.
+- **Enforcement:** `Check-SyncManifest.ps1` (blocking) fails a `.claude/` file that differs from the sync
+  manifest, or one left over - active. `Check-LocalPackages.ps1` (blocking) fails a local package that is
+  not a folder git tracks - active. Hook - active: `Deny-SharedFileEdit.ps1` refuses an agent edit of an
+  installed file.
+- **Short form:** Installed shared files stay as shipped; change them at the source.
+
+## C17: A shared skill or agent keeps the shape of its kind
+
+- **Statement:** A skill that a package ships has the parts its kind needs. Its name matches its folder,
+  its description has at most 450 characters, and it holds the standing rules and its failure-mode
+  sections. An agent lists its tools and a known persona. The agents file stays within its line and word
+  limit.
+- **Rationale:** An agent finds and loads a skill by its name and description. So a skill with the wrong
+  shape is not used, or used at the wrong moment. A long agents file is read in part, so a rule in it is
+  missed.
+- **Enforcement:** `Check-SkillHygiene.ps1`, `Check-AgentHygiene.ps1` and `Check-AgentsFileSize.ps1`
+  (blocking) in `Invoke-LocalGates.ps1` and in the pull request workflow - active.
+- **Short form:** A shared skill or agent keeps the shape of its kind, and the agents file stays small.
+
+## C18: A public repository holds no private information
+
+- **Statement:** In a public repository, no tracked file, commit message, branch name or pull request text
+  holds a term of the private term list. Such a term names a client, a server, a domain, an address or a
+  person.
+- **Rationale:** A public repository is read by anyone, and its history keeps a term after a later commit
+  removes it. A private name that gets out there is hard to take back.
+- **Enforcement:** `Check-PrivateTerms.ps1` (blocking) checks the change against the private term list,
+  which lives outside the repository, and never prints a term - active.
+- **Short form:** A public repository holds no private information.
 
 ## Related
 

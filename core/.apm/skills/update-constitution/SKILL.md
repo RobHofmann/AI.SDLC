@@ -151,9 +151,10 @@ code" style non-clauses.
    agents, read the diff against the clauses and do the check yourself. A finding tagged `[HIGH][DESIGN]` is a stop-and-ask.
 3. Report the findings; do not fix them here and do not write anything. Leave out what a gate already
    checks, and name the gate instead. Each gate names its clause, for example C02, C05, C06, C08, C11 or
-   DOTNET-01. That holds for the gates of the installed packages and for `repoGates` in aisdlc.json. A gate that no clause covers names its rule family, such as `AI-SDLC` or `house-style`. Or it leaves `clause` out, and the runner then shows its package name. A rule family is not a clause to check against.
-4. Inside the build loop, a broken clause is a stop. The loop either fixes the change, or it stops and
-   asks whether the clause should change ([orchestration.md](/.claude/skills/ai-sdlc-handbook/references/orchestration.md)).
+   DOTNET-01. Every gate of an installed package names a real clause (ADR 0032 of AI.SDLC). A gate in `repoGates` in aisdlc.json that no clause covers may name the rule family `AI-SDLC`. It may also leave `clause` out, and the runner then shows its package name. A rule family is not a clause to check against.
+4. Inside the build loop, a broken clause is a stop only when the fix needs a design change, a
+   `[HIGH][DESIGN]` finding. The loop fixes any other break, or stops and asks whether the clause should
+   change ([orchestration.md](/.claude/skills/ai-sdlc-handbook/references/orchestration.md)).
 
 An amendment is never part of the loop. Changing a clause is a stop-and-ask: the person confirms the
 diff to `AGENTS.md` and the constitution page (`paths.constitution`) before it is written.

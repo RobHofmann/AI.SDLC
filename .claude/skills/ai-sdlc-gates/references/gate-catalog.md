@@ -27,7 +27,7 @@ A gate that fails or cannot check prints its checks text before its own output. 
 
 ### Artifact links in doc front matter point at files that exist
 
-- Clause: AI-SDLC
+- Clause: C15
 - Mode: Blocking
 - Runs in: pre-push hook, pull request action, local run
 - Script: `.claude/skills/ai-sdlc-gates/scripts/Check-ArtifactGraph.ps1`
@@ -66,7 +66,7 @@ A gate that fails or cannot check prints its checks text before its own output. 
 
 ### The agents file stays within its line and word limit
 
-- Clause: AI-SDLC
+- Clause: C17
 - Mode: Blocking
 - Runs in: pre-push hook, pull request action, local run
 - Runs locally when the change touches: `**/*.md`, or the skill or tool folder of its script
@@ -76,7 +76,7 @@ A gate that fails or cannot check prints its checks text before its own output. 
 
 ### Installed skills, agents and hooks in `.claude/` match the sync manifest, with nothing left over
 
-- Clause: AI-SDLC
+- Clause: C16
 - Mode: Blocking
 - Runs in: pre-push hook, pull request action, local run
 - Script: `.claude/skills/ai-sdlc-gates/scripts/Check-SyncManifest.ps1`
@@ -85,7 +85,7 @@ A gate that fails or cannot check prints its checks text before its own output. 
 
 ### Every local package in `apm.yml` and `apm.lock.yaml` is a folder that git tracks
 
-- Clause: AI-SDLC
+- Clause: C16
 - Mode: Blocking
 - Runs in: pre-push hook, pull request action, local run
 - Script: `.claude/skills/ai-sdlc-gates/scripts/Check-LocalPackages.ps1`
@@ -94,7 +94,7 @@ A gate that fails or cannot check prints its checks text before its own output. 
 
 ### The shared parts of the agents file match the installed packages
 
-- Clause: AI-SDLC
+- Clause: C12
 - Mode: Blocking
 - Runs in: pre-push hook, pull request action, local run
 - Runs locally when the change touches: `**/*.md`, `.claude/**`, `.gitignore`, or the skill or tool folder of its script
@@ -114,7 +114,7 @@ A gate that fails or cannot check prints its checks text before its own output. 
 
 ### Each skill has valid front matter, the standing rules and the failure-mode sections
 
-- Clause: AI-SDLC
+- Clause: C17
 - Mode: Blocking
 - Runs in: pre-push hook, pull request action, local run
 - Runs locally when the change touches: `.claude/**`, or the skill or tool folder of its script
@@ -124,7 +124,7 @@ A gate that fails or cannot check prints its checks text before its own output. 
 
 ### Each agent lists explicit read-only tools, a known persona and the standing rules
 
-- Clause: AI-SDLC
+- Clause: C17
 - Mode: Blocking
 - Runs in: pre-push hook, pull request action, local run
 - Runs locally when the change touches: `.claude/**`, or the skill or tool folder of its script
@@ -153,7 +153,7 @@ A gate that fails or cannot check prints its checks text before its own output. 
 
 ### A change to source also changes its mirrored tests and its docs
 
-- Clause: AI-SDLC
+- Clause: C04
 - Mode: Advisory
 - Runs in: pull request action (as a warning), local run
 - Script: `.claude/skills/ai-sdlc-gates/scripts/Check-ChangeCompleteness.ps1`
@@ -162,7 +162,7 @@ A gate that fails or cannot check prints its checks text before its own output. 
 
 ### The pull request names a story, and its description is not empty or cut off
 
-- Clause: AI-SDLC
+- Clause: C15
 - Mode: Blocking
 - Runs in: pre-push hook, pull request action, local run
 - Script: `.claude/skills/ai-sdlc-gates/scripts/Check-PrHygiene.ps1`
@@ -171,7 +171,7 @@ A gate that fails or cannot check prints its checks text before its own output. 
 
 ### A public repository holds no term from the private term list
 
-- Clause: AI-SDLC
+- Clause: C18
 - Mode: Blocking
 - Runs in: pre-push hook, pull request action, local run
 - Script: `.claude/skills/ai-sdlc-gates/scripts/Check-PrivateTerms.ps1`
@@ -256,7 +256,7 @@ A gate that fails or cannot check prints its checks text before its own output. 
 
 ### Allow rules of the installed packages are in `.claude/settings.json`
 
-- Clause: AI-SDLC
+- Clause: C12
 - Mode: Advisory
 - Runs in: pull request action (as a warning), local run
 - Script: `.claude/skills/ai-sdlc-gates/scripts/Sync-AllowRules.ps1`
@@ -288,7 +288,7 @@ A gate that fails or cannot check prints its checks text before its own output. 
 
 ### Components have no inline style block, I*State interface or DOCTYPE outside the app component, and attributes sit above members
 
-- Clause: AI-SDLC
+- Clause: RAZOR-01
 - Mode: Blocking
 - Runs in: pre-push hook, pull request action, local run
 - Script: `.claude/skills/razor-conventions/scripts/Check-RazorConventions.ps1`
