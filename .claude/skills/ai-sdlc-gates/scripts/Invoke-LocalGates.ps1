@@ -18,6 +18,11 @@
     The output of each gate is printed after the run, in the order of the list, so two gates never mix
     their lines.
 
+    The runner times each gate. The summary has a Time column in seconds, and the runner prints the total
+    time of the run. A gate that takes longer than gates.slowSeconds in aisdlc.json (30 by default) gets a
+    warning that names the gate, its time and the limit; in GitHub Actions it is a warning annotation. A
+    slow gate never fails the run. A limit that is not a number above 0 is ignored with a warning (#126).
+
     The runner does not hold a list of gates itself. Each installed package declares its gates in a
     gates.json file in one of its skills, for example ai-sdlc-gates/gates.json for the core. The runner
     reads every <SkillsRoot>/*/gates.json and runs the gates of the core and of each pack that
@@ -174,6 +179,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+$runClock = [Diagnostics.Stopwatch]::StartNew()
 Import-Module (Join-Path $PSScriptRoot 'AiSdlcConfig.psm1') -Force
 Import-Module (Join-Path $PSScriptRoot 'GateAnnotation.psm1') -Force
 
@@ -336,6 +342,21 @@ foreach ($g in @($gates | Where-Object { $_.OffNotCounted })) {
     Write-Host ("AI-SDLC: the gate '{0}' is Off in the working tree, but not in every pushed commit, so it runs as {1}." -f $g.Name, $g.Mode) -ForegroundColor Yellow
 }
 
+function Format-GateTime {
+    param($Seconds)
+    if ($null -eq $Seconds) { return '' }
+    return ([double]$Seconds).ToString('0.0', [Globalization.CultureInfo]::InvariantCulture) + ' s'
+}
+
+$slowSeconds = 30
+$slowSetting = if ($config.gates -is [System.Collections.IDictionary]) { $config.gates['slowSeconds'] } else { $config.gates }
+if ($slowSetting -is [ValueType] -and $slowSetting -isnot [bool] -and [double]$slowSetting -gt 0) { $slowSeconds = [double]$slowSetting }
+else {
+    $text = ("gates.slowSeconds in aisdlc.json is '{0}', and it must be a number above 0, so the limit of 30 s holds." -f ($slowSetting | ConvertTo-Json -Compress -Depth 2))
+    if ($inPipeline) { Write-GateCommand -Type warning -Title 'aisdlc.json gates.slowSeconds' -Message ("AI-SDLC: {0}" -f $text) }
+    else { Write-Host ("AI-SDLC: {0}" -f $text) -ForegroundColor Yellow }
+}
+
 $results = [System.Collections.Generic.List[object]]::new()
 $off = @($gates | Where-Object { -not $_.Invalid -and $_.Mode -eq 'Off' })
 $kept = @($gates | Where-Object { $_.Invalid -or $_.Mode -ne 'Off' })
@@ -390,7 +411,8 @@ if (-not $All -and -not $inPipeline -and $scoped.Count -gt 0) {
 $runs = @($gates | Where-Object { -not $_.Invalid } | ForEach-Object -ThrottleLimit ([Math]::Max(1, [Environment]::ProcessorCount)) -Parallel {
         $ErrorActionPreference = 'Stop'
         $g = $_
-        $run = [pscustomobject]@{ Name = $g.Name; Lines = [System.Collections.Generic.List[object]]::new(); Code = 0; Error = $null }
+        $run = [pscustomobject]@{ Name = $g.Name; Lines = [System.Collections.Generic.List[object]]::new(); Code = 0; Error = $null; Seconds = $null }
+        $clock = [Diagnostics.Stopwatch]::StartNew()
         if (Test-Path -LiteralPath $g.Script -PathType Leaf) {
             $gateArgs = $g.Args
             $global:LASTEXITCODE = 0
@@ -399,6 +421,7 @@ $runs = @($gates | Where-Object { -not $_.Invalid } | ForEach-Object -ThrottleLi
                 $run.Code = $LASTEXITCODE
             }
             catch { $run.Error = $_ }
+            $run.Seconds = $clock.Elapsed.TotalSeconds
         }
         $run
     })
@@ -430,13 +453,19 @@ foreach ($g in $gates) {
     if ($run.Error) {
         Write-Host ("The gate script stopped before it could report, so nothing was checked: {0}" -f $run.Error.Exception.Message) -ForegroundColor Red
         if ($inPipeline) { Write-GateCrashAnnotation -Clause $g.Clause -Script $g.Script -ErrorRecord $run.Error -HowToRepeat $howToRepeat -Mode $g.Mode | Out-Null }
-        $results.Add([pscustomobject]@{ Gate = $g.Name; Mode = $g.Mode; Status = 'CRASHED'; Source = $g.Source })
+        $results.Add([pscustomobject]@{ Gate = $g.Name; Mode = $g.Mode; Status = 'CRASHED'; Source = $g.Source; Time = Format-GateTime -Seconds $run.Seconds })
         continue
     }
     $code = $run.Code
     $status = if ($code -eq 0) { 'PASS' } elseif ($code -eq 2) { 'UNVERIFIED' } elseif ($code -eq 3) { 'N/A' } elseif ($g.Mode -eq 'Advisory') { 'ADVISORY' } else { 'FAIL' }
     if ($inPipeline) { Write-GateAnnotation -Lines $lines -ExitCode $code -Clause $g.Clause -What $g.Name -Mode $g.Mode -HowToRepeat $howToRepeat | Out-Null }
-    $results.Add([pscustomobject]@{ Gate = $g.Name; Mode = $g.Mode; Status = $status; Source = $g.Source })
+    $results.Add([pscustomobject]@{ Gate = $g.Name; Mode = $g.Mode; Status = $status; Source = $g.Source; Time = Format-GateTime -Seconds $run.Seconds })
+}
+
+foreach ($run in @($runs | Where-Object { $null -ne $_.Seconds -and $_.Seconds -gt $slowSeconds })) {
+    $text = ("the gate '{0}' took {1}, more than the limit of {2} s (gates.slowSeconds in aisdlc.json). A slow gate makes every pre-flight, push and pull request build wait; find out why, or raise the limit." -f $run.Name, (Format-GateTime -Seconds $run.Seconds), $slowSeconds.ToString([Globalization.CultureInfo]::InvariantCulture))
+    if ($inPipeline) { Write-GateCommand -Type warning -Title $run.Name -Message ("AI-SDLC: {0}" -f $text) }
+    else { Write-Host ("AI-SDLC: {0}" -f $text) -ForegroundColor Yellow }
 }
 
 foreach ($g in $skipped) { $results.Add([pscustomobject]@{ Gate = $g.Name; Mode = $g.Mode; Status = 'SKIP'; Source = $g.Source }) }
@@ -455,10 +484,11 @@ if ($IncludeToolTests -and $testFolders.Count -gt 0) {
 
 Write-Host ""
 Write-Host "===== Summary =====" -ForegroundColor Cyan
-$results | Format-Table -AutoSize | Out-String -Width 4096 | Write-Host
+$results | Format-Table -Property Gate, Mode, Status, Source, Time -AutoSize | Out-String -Width 4096 | Write-Host
+Write-Host ('The gate run took {0}.' -f (Format-GateTime -Seconds $runClock.Elapsed.TotalSeconds))
 if ($inPipeline -and $env:GITHUB_STEP_SUMMARY) {
-    $table = @('### AI-SDLC gates', '', '| Gate | Mode | Status | Source |', '| --- | --- | --- | --- |') +
-        @($results | ForEach-Object { '| {0} | {1} | {2} | {3} |' -f ($_.Gate -replace '\|', '/'), $_.Mode, $_.Status, $_.Source })
+    $table = @('### AI-SDLC gates', '', '| Gate | Mode | Status | Source | Time |', '| --- | --- | --- | --- | --- |') +
+        @($results | ForEach-Object { '| {0} | {1} | {2} | {3} | {4} |' -f ($_.Gate -replace '\|', '/'), $_.Mode, $_.Status, $_.Source, $_.Time })
     Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value (($table + '') -join "`n") -Encoding utf8
 }
 

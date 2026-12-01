@@ -161,6 +161,9 @@ $script:Defaults = [ordered]@{
         unitExclude           = @()
         lastCheckedMaxAgeDays = 0
     }
+    gates          = [ordered]@{
+        slowSeconds = 30
+    }
     repoGates      = @()
 }
 

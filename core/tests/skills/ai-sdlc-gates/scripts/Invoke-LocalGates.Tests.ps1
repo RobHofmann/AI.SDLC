@@ -573,4 +573,81 @@ Describe 'Invoke-LocalGates' {
             $result.Output | Should -Match '::error title=Check-Core\.ps1::.*NOTHING WAS CHECKED'
         }
     }
+
+    Context 'gate timing' -Tag '#126' {
+        BeforeAll {
+            $script:SlowGate = 'param([string]$RepoRoot, [switch]$Strict) Start-Sleep -Milliseconds 300; Write-Host "ran slow gate"; exit 0'
+
+            # Sets gates.slowSeconds in the aisdlc.json of a fixture; the JSON text is written as given.
+            function Set-SlowSeconds {
+                param([string]$Root, [string]$Value)
+                $file = Join-Path $Root 'aisdlc.json'
+                $data = Get-Content -LiteralPath $file -Raw | ConvertFrom-Json -AsHashtable
+                $data['gates'] = ('{ "slowSeconds": ' + $Value + ' }') | ConvertFrom-Json -AsHashtable
+                Set-Content -LiteralPath $file -Value ($data | ConvertTo-Json -Depth 10) -Encoding utf8
+            }
+        }
+
+        It 'shows the time of each gate that ran in the summary, in seconds' {
+            $root = New-StandardRepo
+
+            $result = Invoke-Runner -Root $root
+
+            $result.Code | Should -Be 0
+            $result.Output | Should -Match '(?m)^core gate\s+Blocking\s+PASS\s+package\s+\d+\.\d s'
+        }
+
+        It 'prints the total time of the run' {
+            $root = New-StandardRepo
+
+            $result = Invoke-Runner -Root $root
+
+            $result.Output | Should -Match 'The gate run took \d+\.\d s\.'
+        }
+
+        It 'warns about a gate that takes longer than gates.slowSeconds, with its time and the limit, and still passes' {
+            $root = New-StandardRepo -CoreScript $script:SlowGate
+            Set-SlowSeconds -Root $root -Value '0.1'
+
+            $result = Invoke-Runner -Root $root
+
+            $result.Code | Should -Be 0 -Because $result.Output
+            $result.Output | Should -Match "the gate 'core gate' took \d+\.\d s, more than the limit of 0\.1 s \(gates\.slowSeconds in aisdlc\.json\)"
+        }
+
+        It 'does not warn about a gate that stays within the limit' {
+            $root = New-StandardRepo -CoreScript $script:SlowGate
+
+            $result = Invoke-Runner -Root $root
+
+            $result.Output | Should -Not -Match 'more than the limit'
+        }
+
+        It 'ignores gates.slowSeconds <Value> with a warning, and keeps the limit of 30 s' -ForEach @(
+            @{ Value = '0' }, @{ Value = '-5' }, @{ Value = '"fast"' }, @{ Value = 'true' }
+        ) {
+            $root = New-StandardRepo -CoreScript $script:SlowGate
+            Set-SlowSeconds -Root $root -Value $Value
+
+            $result = Invoke-Runner -Root $root
+
+            $result.Code | Should -Be 0 -Because $result.Output
+            $result.Output | Should -Match 'gates\.slowSeconds in aisdlc\.json is .+, and it must be a number above 0, so the limit of 30 s holds'
+            $result.Output | Should -Not -Match 'more than the limit'
+        }
+
+        It 'raises a warning annotation for a slow gate in GitHub Actions, and adds the time to the job summary' {
+            $root = New-StandardRepo -CoreScript $script:SlowGate
+            Set-SlowSeconds -Root $root -Value '0.1'
+            $saved = $env:GITHUB_ACTIONS; $savedSummary = $env:GITHUB_STEP_SUMMARY
+            $env:GITHUB_ACTIONS = 'true'; $env:GITHUB_STEP_SUMMARY = Join-Path $TestDrive 'timing-summary.md'
+            try { $result = Invoke-Runner -Root $root; $summary = Get-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Raw }
+            finally { $env:GITHUB_ACTIONS = $saved; $env:GITHUB_STEP_SUMMARY = $savedSummary }
+
+            $result.Code | Should -Be 0 -Because $result.Output
+            $result.Output | Should -Match "(?m)^::warning title=core gate::AI-SDLC: the gate 'core gate' took"
+            $summary | Should -Match '\| Gate \| Mode \| Status \| Source \| Time \|'
+            $summary | Should -Match '\| core gate \| Blocking \| PASS \| package \| \d+\.\d s \|'
+        }
+    }
 }
