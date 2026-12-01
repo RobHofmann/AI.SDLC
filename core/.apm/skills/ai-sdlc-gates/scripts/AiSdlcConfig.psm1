@@ -594,6 +594,7 @@ function Get-AiSdlcPackage {
             Allow       = @($data.allow | Where-Object { $_ })
             Ask         = @($data.ask | Where-Object { $_ })
             RetiredAllow = @($data.retiredAllow | Where-Object { $_ })
+            RetiredAsk  = @($data.retiredAsk | Where-Object { $_ })
         }
     }
 }

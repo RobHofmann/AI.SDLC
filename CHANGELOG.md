@@ -10,11 +10,19 @@ Each entry names its issue, as `#42`.
 
 ## v2.1.0 - 2026-12-01
 
+- A new PreToolUse hook, `Invoke-GitReadSignal.ps1`, reads `git fetch`, `git log`, `git diff` and
+  `git show`. On an option that runs a program or writes a file (`--upload-pack`, `--ext-diff`,
+  `--output`, also quoted, joined or shortened), it gives the agent one line of context, and the
+  command runs. It gives one line too when it cannot read such a command as plain words. It never
+  returns a permission decision. The seven ask rules of #112 for these options go: they move to the
+  new `retiredAsk` list, and `Sync-AllowRules.ps1` removes a retired ask rule from `permissions.ask`.
+  `Split-ShellWord` moves from `Deny-IncompletePush.ps1` into `HookPayload.psm1`, with a `-Shell`
+  parameter, and `Get-ShellName` moves there as `Get-HookShellName` (#116).
 - ADR 0030 records when a hook signals, asks or refuses. A signal lets the command run and gives the
   agent one line to check. An ask shows the permission prompt, and the developer's click is the
   approval. A refusal stays only where the hook found a fault the agent can fix, or cannot judge the
   command. The ADR places every current guard and supersedes the refusing parts of ADR 0004, ADR 0006
-  and ADR 0024. No hook changes here; #116 and #120 build the moves (#119).
+  and ADR 0024. The first move is the git read signal above; #120 builds the rest (#119).
 - `Invoke-LocalGates.ps1` shows the time of each gate in a Time column of the summary, and the total time
   of the run. A gate that takes longer than `gates.slowSeconds` in `aisdlc.json` (30 seconds by default)
   gets a warning that names the gate, its time and the limit. In GitHub Actions the warning is an
@@ -28,6 +36,11 @@ Each entry names its issue, as `#42`.
   - `Invoke-LocalGates.ps1` runs each gate in its own pwsh process. As runspaces in one process, the
     gates barely ran side by side. A gate gets its arguments through a CLIXML file, so a list and a
     switch keep their type.
+
+What a consumer does when it takes this release:
+
+- Nothing by hand: the update runs `Sync-AllowRules.ps1`, which removes the seven git read ask rules
+  from `.claude/settings.json`. Commit that file with the update.
 
 ## v2.0.2 - 2026-11-30
 

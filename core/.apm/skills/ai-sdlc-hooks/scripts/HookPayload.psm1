@@ -19,6 +19,12 @@
     New-HookContextOutput writes additionalContext twice in one object: at the top level, which Copilot
     CLI reads for UserPromptSubmit and PostToolUse, and inside hookSpecificOutput, which Claude Code
     reads. Copilot drops the nested form for those two events, and Claude ignores the top-level field.
+    For PreToolUse, Copilot CLI 1.0.112 reads both forms; that fact has one source, a test on #119,
+    because the Copilot docs do not list additionalContext for that event. The output has no permission
+    decision, so the command runs as if the hook said nothing (ADR 0030).
+
+    Split-ShellWord splits the text of a shell command into words the way the shell would, or says that
+    it cannot, so a hook judges the words and not the raw text.
 
     Every function returns nothing rather than throwing on input it cannot read, because a hook script
     must fail open (ai-sdlc-hooks skill).
@@ -178,4 +184,75 @@ function New-HookContextOutput {
         } | ConvertTo-Json -Depth 5 -Compress)
 }
 
-Export-ModuleMember -Function Get-PatchFilePath, Get-HookToolArgument, Get-HookEditedFile, Get-HookCheckoutRoot, New-HookContextOutput
+function Split-ShellWord {
+    <#
+    .SYNOPSIS
+        Splits shell text into words with the quotes taken out, or returns null when the shell would
+        change the text first.
+
+    .DESCRIPTION
+        A word is a run of plain characters and quoted parts, so --"out"put=x is the one word
+        --output=x. The function returns null when the text holds anything the shell would expand or
+        unescape, because then the words the command really gets are not known. In bash that is a
+        backslash, a $, a backtick or an unclosed quote. In PowerShell a backslash is a plain character,
+        as in a Windows path, but a $, a backtick and an unclosed quote still give null.
+
+        It does not see brace expansion in bash, such as --{a,b}, or a splat or a group at the start of
+        a word in PowerShell, such as @a or ('--x'). A caller that must catch those checks for them
+        itself, as Invoke-GitReadSignal.ps1 does.
+
+        It returns the words as one array, also when there is one word or none.
+
+    .PARAMETER Text
+        The shell text, such as the part of a command after the git subcommand.
+
+    .PARAMETER Shell
+        bash (the default) or powershell: the shell that runs the text.
+
+    .EXAMPLE
+        Split-ShellWord -Text 'log "--output=a b"' -Shell powershell
+    #>
+    [CmdletBinding()]
+    param(
+        [string]$Text,
+        [ValidateSet('bash', 'powershell')][string]$Shell = 'bash'
+    )
+
+    $word = if ($Shell -eq 'powershell') {
+        '(?:"[^"$`]*"|''[^'']*''|[^\s"''$`]+)+'
+    }
+    else {
+        '(?:"[^"$`\\]*"|''[^'']*''|[^\s"''\\$`]+)+'
+    }
+    if (($Text -replace $word, '').Trim()) { return $null }
+    return , @([regex]::Matches($Text, $word) | ForEach-Object { $_.Value -replace '["'']', '' })
+}
+
+function Get-HookShellName {
+    <#
+    .SYNOPSIS
+        Returns powershell when the tool of a hook payload is the PowerShell tool, else bash.
+
+    .DESCRIPTION
+        Claude Code names the tool in tool_name and Copilot CLI in toolName. A payload that cannot be
+        read gives bash, the shell whose quoting rules are the stricter of the two.
+
+    .PARAMETER Json
+        The hook payload as JSON.
+
+    .EXAMPLE
+        Get-HookShellName -Json $Payload
+    #>
+    [CmdletBinding()]
+    param([string]$Json)
+
+    $hook = ConvertFrom-HookJson -Json $Json
+    if (-not $hook) { return 'bash' }
+    foreach ($name in 'tool_name', 'toolName') {
+        $property = $hook.PSObject.Properties[$name]
+        if ($property -and [string]$property.Value -match '^powershell$') { return 'powershell' }
+    }
+    return 'bash'
+}
+
+Export-ModuleMember -Function Get-PatchFilePath, Get-HookToolArgument, Get-HookEditedFile, Get-HookCheckoutRoot, New-HookContextOutput, Split-ShellWord, Get-HookShellName

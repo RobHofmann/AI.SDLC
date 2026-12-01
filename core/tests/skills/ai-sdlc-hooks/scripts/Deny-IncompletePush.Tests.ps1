@@ -1071,6 +1071,9 @@ exit 0
                     if ($module -eq $BrokenModule) { Set-Content -LiteralPath (Join-Path $gates $module) -Value "throw 'broken module'" }
                     else { Copy-Item -LiteralPath (Join-Path $script:ScriptFolder '..' '..' 'ai-sdlc-gates' 'scripts' $module) -Destination $gates }
                 }
+                if ($BrokenModule -eq 'HookPayload.psm1') { Set-Content -LiteralPath (Join-Path $hooks 'HookPayload.psm1') -Value "throw 'broken module'" }
+                else { Copy-Item -LiteralPath (Join-Path $script:ScriptFolder 'HookPayload.psm1') -Destination $hooks }
+
                 return (Join-Path $hooks 'Deny-IncompletePush.ps1')
             }
 
@@ -1085,6 +1088,7 @@ exit 0
         It 'refuses <Command> when <Module> cannot load' -Tag '#52' -ForEach @(
             @{ Module = 'PreflightReceipt.psm1'; Command = 'git push origin feature/x' }
             @{ Module = 'AiSdlcConfig.psm1'; Command = 'git push origin feature/x' }
+            @{ Module = 'HookPayload.psm1'; Command = 'git push origin feature/x' }
             @{ Module = 'PreflightReceipt.psm1'; Command = 'git push origin main' }
         ) {
             $hook = New-BrokenInstall -Name ('broken-' + [guid]::NewGuid().ToString('N')) -BrokenModule $Module
@@ -1105,9 +1109,12 @@ exit 0
             @{ Module = 'AiSdlcConfig.psm1'; Function = 'Get-AiSdlcConfig' }
             @{ Module = 'AiSdlcConfig.psm1'; Function = 'Test-AiSdlcGateOff' }
             @{ Module = 'AiSdlcConfig.psm1'; Function = 'Test-AiSdlcTrunkPushAllowed' }
+            @{ Module = 'HookPayload.psm1'; Function = 'Split-ShellWord' }
+            @{ Module = 'HookPayload.psm1'; Function = 'Get-HookShellName' }
         ) {
             $hook = New-BrokenInstall -Name ('without-' + [guid]::NewGuid().ToString('N')) -BrokenModule ''
-            $modulePath = Join-Path -Path (Split-Path $hook -Parent) -ChildPath '..' -AdditionalChildPath '..', 'ai-sdlc-gates', 'scripts', $Module
+            $modulePath = if ($Module -eq 'HookPayload.psm1') { Join-Path -Path (Split-Path $hook -Parent) -ChildPath $Module }
+            else { Join-Path -Path (Split-Path $hook -Parent) -ChildPath '..' -AdditionalChildPath '..', 'ai-sdlc-gates', 'scripts', $Module }
             $lines = Get-Content -LiteralPath $modulePath | ForEach-Object { if ($_ -match '^Export-ModuleMember') { $_ -replace ('\b' + [regex]::Escape($Function) + '\b,\s*|,\s*\b' + [regex]::Escape($Function) + '\b'), '' } else { $_ } }
             Set-Content -LiteralPath $modulePath -Value $lines
 

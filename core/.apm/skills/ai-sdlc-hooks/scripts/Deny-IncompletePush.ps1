@@ -224,16 +224,6 @@ function Get-SessionDirectory {
     return (Resolve-Path -LiteralPath $dir).ProviderPath
 }
 
-function Get-ShellName {
-    param([string]$Json)
-
-    try { $hook = $Json | ConvertFrom-Json -ErrorAction Stop } catch { return 'bash' }
-    foreach ($name in 'tool_name', 'toolName') {
-        $property = $hook.PSObject.Properties[$name]
-        if ($property -and [string]$property.Value -match '^powershell$') { return 'powershell' }
-    }
-    return 'bash'
-}
 
 function Get-CdDirectory {
     param([string]$CommandLine, [string]$StartPath, [string]$Shell = 'bash')
@@ -450,15 +440,6 @@ function Get-PushedCommits {
     return [pscustomobject]@{ Remote = $words[0]; Commits = $commits.ToArray() }
 }
 
-function Split-ShellWord {
-    # Split text into words with quotes taken out. Null when the text holds anything a shell would expand:
-    # a backslash, $, a backtick or an unclosed quote.
-    param([string]$Text)
-
-    $word = '(?:"[^"$`\\]*"|''[^'']*''|[^\s"''\\$`]+)+'
-    if (($Text -replace $word, '').Trim()) { return $null }
-    return , @([regex]::Matches($Text, $word) | ForEach-Object { $_.Value -replace '["'']', '' })
-}
 
 function Get-RevisionCommit {
     # The commit a revision names, or null. A non-zero exit of git (no such revision) gives null, not a value.
@@ -602,13 +583,16 @@ $isPush = $true
 # Only a push gets this far. Copilot CLI starts this hook before every shell command, so the modules
 # load after the cheap filter above. A module that cannot load, or that lacks a function this script
 # calls, refuses the push: with no module the hook cannot check anything, and an allow would hide that.
+$gatesScripts = Join-Path -Path $PSScriptRoot -ChildPath '..' '..' 'ai-sdlc-gates' 'scripts'
 $moduleFunctions = [ordered]@{
     'PreflightReceipt.psm1' = @('Test-PushSendsNothingNew', 'Test-PreflightReceipt')
     'AiSdlcConfig.psm1'     = @('Find-AiSdlcRepoRoot', 'Get-AiSdlcConfig', 'Test-AiSdlcGateOff', 'Test-AiSdlcTrunkPushAllowed')
+    'HookPayload.psm1'      = @('Split-ShellWord', 'Get-HookShellName')
 }
 foreach ($module in $moduleFunctions.Keys) {
     try {
-        Import-Module (Join-Path -Path $PSScriptRoot -ChildPath '..' '..' 'ai-sdlc-gates' 'scripts' $module) -Force
+        $moduleFolder = if ($module -eq 'HookPayload.psm1') { $PSScriptRoot } else { $gatesScripts }
+        Import-Module (Join-Path -Path $moduleFolder -ChildPath $module) -Force
     }
     catch {
         Write-Deny ("This push is refused because the push hook cannot load its module $module, so it cannot check the " +
@@ -638,7 +622,7 @@ $targetRoot = if ($RepoRoot) { (Resolve-Path -LiteralPath $RepoRoot).ProviderPat
 elseif ($sessionRoot) { (Resolve-Path -LiteralPath $sessionRoot.Trim()).ProviderPath }
 else { $hookRepoRoot }
 $startPath = if ($sessionDir -and -not $RepoRoot) { $sessionDir } else { $targetRoot }
-$shellName = Get-ShellName -Json $Payload
+$shellName = Get-HookShellName -Json $Payload
 $cdDir = Get-CdDirectory -CommandLine $command -StartPath $startPath -Shell $shellName
 $cdResolved = $false
 if ($cdDir) {
