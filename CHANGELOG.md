@@ -8,8 +8,14 @@ merge is ready to tag, and no second pull request is needed to name the version.
 
 Each entry names its issue, as `#42`.
 
-## v3.0.0 - 2026-12-01
+## v2.2.0 - 2026-12-01
 
+- The version rule changes. A fix raises Z and anything new raises Y, also in `tools/` and also when a
+  consumer must act on it. X goes up only for a complete overhaul that its own ADR names. ADR 0031
+  records why: a consumer learns what to do from the consumer-step line, not from the number. This
+  release was written as v3.0.0 and never tagged, so it ships as v2.2.0. `AGENTS.md` (step 3 of How a
+  change moves) states the rule, and `docs-functional/new-version.md` tells a consumer what each part
+  of the number means (#130).
 - Clause C09 changes, and the agent asks instead of being refused before an action that is hard to undo.
   An agent still never signs off on its own judgement. A merge of a pull request or a publish of a draft
   now needs the developer's explicit approval of that one action, given in the permission prompt; a go
