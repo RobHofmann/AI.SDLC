@@ -181,8 +181,18 @@ function Get-Candidates([string]$word) {
     return $c
 }
 
+# A doc repeats the same words many times, so the verdict per word is kept. Without it, the
+# candidate forms of each word are built again for every match, which made the gate slow (#128).
+$hardWordVerdict = [System.Collections.Generic.Dictionary[string, bool]]::new([StringComparer]::Ordinal)
 function Test-HardWord([string]$word) {
     $w = $word.ToLowerInvariant()
+    $known = $false
+    if ($hardWordVerdict.TryGetValue($w, [ref]$known)) { return $known }
+    $verdict = Test-HardWordForm $w
+    $hardWordVerdict[$w] = $verdict
+    return $verdict
+}
+function Test-HardWordForm([string]$w) {
     if ($w.Length -lt 3) { return $false }
     if ($allow.Contains($w)) { return $false }
     $candidates = Get-Candidates $w
@@ -227,6 +237,14 @@ if ($targets.Count -eq 0) {
     exit 3
 }
 
+# One expression for the whole deny list. A line that it does not match skips the check per phrase,
+# which holds most lines; a line that it matches gets the same check per phrase as before (#128).
+$anyDeny = if ($deny.Count -gt 0) {
+    [regex]::new('(?<![a-z-])(?:' + (($deny | ForEach-Object { [regex]::Escape($_) }) -join '|') + ')(?![a-z-])', 'Compiled')
+}
+else { $null }
+$wordPattern = [regex]::new("(?<![A-Za-z-])[A-Za-z][a-z'-]*(?![A-Za-z-])", 'Compiled')
+$easyWords = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
 $findings = [System.Collections.Generic.List[object]]::new()
 $wordCounts = @{}
 $perFile = [ordered]@{}
@@ -310,7 +328,8 @@ foreach ($file in $targets) {
         }
 
         $lower = $text.ToLowerInvariant()
-        foreach ($phrase in $deny) {
+        $denyLoop = if ($null -eq $anyDeny -or $anyDeny.IsMatch($lower)) { $deny } else { @() }
+        foreach ($phrase in $denyLoop) {
             $pattern = '(?<![a-z-])' + [regex]::Escape($phrase) + '(?![a-z-])'
             foreach ($m in [regex]::Matches($lower, $pattern)) {
                 $hard++
@@ -319,7 +338,22 @@ foreach ($file in $targets) {
             }
             $text = [regex]::Replace($text, $pattern, ' ', 'IgnoreCase')
         }
-        foreach ($m in [regex]::Matches($text, "(?<![A-Za-z-])[A-Za-z][a-z'-]*(?![A-Za-z-])")) {
+        # A loop per word is slow in PowerShell, so a line whose words are all known to be easy is
+        # counted in one step. Only a line with a new or a hard word gets the loop per word (#128).
+        $wordMatches = $wordPattern.Matches($text)
+        if ($wordMatches.Count -eq 0) { continue }
+        $newWords = [Linq.Enumerable]::ToArray([Linq.Enumerable]::Except([string[]]$wordMatches.Value, $easyWords, [StringComparer]::OrdinalIgnoreCase))
+        if ($newWords.Count -gt 0) {
+            $anyHard = $false
+            foreach ($w in $newWords) {
+                if (Test-HardWord $w) { $anyHard = $true } else { [void]$easyWords.Add($w) }
+            }
+        }
+        if ($newWords.Count -eq 0 -or -not $anyHard) {
+            $wordsChecked += $wordMatches.Count
+            continue
+        }
+        foreach ($m in $wordMatches) {
             $w = $m.Value
             if ($w -cmatch '^[A-Z]{2,}') { continue }
             $wordsChecked++

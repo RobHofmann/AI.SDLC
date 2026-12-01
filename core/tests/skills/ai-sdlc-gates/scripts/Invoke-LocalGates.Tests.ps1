@@ -103,6 +103,21 @@ Describe 'Invoke-LocalGates' {
         $result.Output | Should -Match 'strict=True'
     }
 
+    It 'runs each gate in its own process, with a list argument as a list and its text intact' -Tag '#128' {
+        $gate = 'param([string]$RepoRoot, [string[]]$Path, [switch]$Strict) Write-Host ("paths={0} first={1} strict={2} pid-differs={3}" -f $Path.Count, $Path[0], $Strict, ($PID -ne [int]$env:RUNNER_PID)); Write-Host "text: café ✓ – ok"; exit 0'
+        $root = New-GateRepo -Config '{ "repoGates": [ { "name": "list gate", "script": "tools/Check-List.ps1", "mode": "Blocking", "args": { "Path": [ "docs", "it''s here" ], "Strict": true } } ] }' -Files @{
+            '.claude/skills/ai-sdlc-gates/gates.json' = '{ "package": "core", "gates": [] }'
+            'tools/Check-List.ps1'                   = $gate
+        }
+        $env:RUNNER_PID = $PID
+        try { $result = Invoke-Runner -Root $root }
+        finally { $env:RUNNER_PID = $null }
+
+        $result.Code | Should -Be 0 -Because $result.Output
+        $result.Output | Should -Match 'paths=2 first=docs strict=True pid-differs=True'
+        $result.Output | Should -Match 'text: café ✓ – ok'
+    }
+
     It 'fails on a failing blocking gate' {
         $root = New-StandardRepo -CoreScript $script:FailGate
 
