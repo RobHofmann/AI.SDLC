@@ -81,7 +81,7 @@ clause in each session.
   are in `.claude/skills/ai-sdlc-gates/scripts/`. The pre-flight (`run-preflight`) scans the commits of
   the branch, and a finding outside the baseline is a FAIL row, so it writes no receipt - active.
   Where the sonarcloud pack is installed, `Check-McpToken.ps1` (blocking) fails an MCP file that holds
-  the SonarQube token or organization as a value - active.
+  the SonarQube token or organization as a value. It also fails a written-out bearer token of any other server - active.
 - **Short form:** No hardcoded secrets; use a secret store, configuration or the environment.
 
 ## C04: Test changed code, mirroring the test layout
@@ -132,7 +132,7 @@ clause in each session.
   shared composite action runs it, blocking, when the workflow passes the `coverage-file` input: an
   earlier test step writes the merged coverage file. The starter workflow of a new .NET
   repository does that. When the pre-flight has no coverage file, or no `dotnet-coverage` tool, its row is
-  a FAIL that names the fix, so it writes no receipt. A scoped local pre-flight shows the row as `N/A`;
+  a FAIL that names the fix, so it writes no receipt. With no `paths.coverageBaseline` the ratchet does not apply, and the row is `N/A`. A scoped local pre-flight shows the row as `N/A` too;
   `-Full` runs the ratchet. Always pass the run settings when you collect coverage. The code-quality service reports the
   >= 80% on new code; whether that blocks a merge is a setting of the repository and a team decision.
   Where the dotnet pack is installed, `Check-StoryTraits.ps1 -Strict` (blocking) fails an added test

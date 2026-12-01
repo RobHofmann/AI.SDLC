@@ -19,7 +19,7 @@ token of each person out of the repository.
 | `SonarMcpToken.psm1` | module | Says whether the token is in this process, only in the user store, or missing, and never returns the value | the set script, the setup row and the hook |
 | `Initialize-SonarCloud.ps1` | setup step | The "SonarCloud MCP token" row of `Initialize-AiSdlc.ps1`: OK or WARN, never FAIL | `Initialize-AiSdlc.ps1`, through `setup` in `gates.json` |
 | `Invoke-SonarTokenHook.ps1` | `SessionStart` hook | Gives the agent one line when the token is missing or the session did not read it | Claude Code and GitHub Copilot CLI, through `.claude/settings.json` |
-| `Check-McpToken.ps1` | Blocking gate | Fails when the `sonarqube` server does not send exactly `Bearer ${AISDLC_SONAR_MCP_TOKEN}`, or when the value of `AISDLC_SONAR_MCP_TOKEN` or `SONAR_TOKEN` stands in an MCP file. `-Fix` writes the placeholder back | the local gates and the pull request workflow |
+| `Check-McpToken.ps1` | Blocking gate | Fails when the `sonarqube` server does not send exactly `Bearer ${AISDLC_SONAR_MCP_TOKEN}`, or when the value of `AISDLC_SONAR_MCP_TOKEN` or `SONAR_TOKEN` stands in an MCP file. It also fails when any other server sends a bearer token that is written out, not a `${NAME}` placeholder. `-Fix` writes the placeholder back for the `sonarqube` server; a person fixes another server by hand | the local gates and the pull request workflow |
 
 The skill lives at `packs/sonarcloud/.apm/skills/sonarcloud-mcp/SKILL.md`, with the gate in its
 `scripts/` folder. `apm.yml` lives at `packs/sonarcloud/apm.yml`.

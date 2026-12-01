@@ -10,7 +10,8 @@ Each entry names its issue, as `#42`, and says in one line which part of the ver
 
 ## v2.3.0 - 2026-12-01
 
-This release raises Y, because it changes how the build loop stops and how it treats bot threads.
+This release raises Y, because it changes how the build loop stops and how it treats bot threads, and
+three gates check more.
 
 - The build loop stops on a broken clause, ADR or convention only when the fix needs a design change,
   a finding marked `[HIGH][DESIGN]`. It fixes any other break and goes on. It also stops when the
@@ -30,6 +31,20 @@ This release raises Y, because it changes how the build loop stops and how it tr
 - Each release entry says in one line which part of the version went up and why, and
   `tools/Check-PackageVersion.ps1` fails when the line is missing. The release
   steps in the README run the skill evals before the tag (#142).
+- `Check-McpToken.ps1` (sonarcloud pack) also fails a bearer token that is written out on any other
+  MCP server. It names the file, the server and the header, never the token, and `-Fix` leaves that
+  server to a person (#135).
+- `Check-Coverage.ps1` (dotnet pack) is not applicable (exit 3) when `aisdlc.json` names no
+  `paths.coverageBaseline`, and the pre-flight row is `N/A`. A named baseline file that is missing or
+  unreadable is exit 2, could not check, with a FIX line, not exit 1 (#137).
+- `Check-ApiPascalCase.ps1` (dotnet pack) gives advice, which never fails the gate, on a Newtonsoft.Json
+  `JsonProperty` name that is not PascalCase and on serializer setup that renames properties (#141).
+
+What a consumer does when it takes this release:
+
+- With the sonarcloud pack: when `Check-McpToken.ps1` names a written-out bearer token on another MCP
+  server, replace the value with a placeholder such as `Bearer ${MY_SERVER_TOKEN}`, set that variable on
+  your own machine, and rotate the token if it was committed.
 
 ## v2.2.0 - 2026-12-01
 

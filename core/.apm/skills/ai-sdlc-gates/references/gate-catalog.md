@@ -340,7 +340,7 @@ A gate that fails or cannot check prints its checks text before its own output. 
 - Mode: Blocking
 - Runs in: pre-push hook, pull request action, local run
 - Script: `.claude/skills/dotnet-gates/scripts/Check-ApiPascalCase.ps1`
-- Checks: It scans the `JsonPropertyName` attributes under the source root and the property names in the specs, and fails on a snake_case or camelCase name. It skips external contract paths and system fields. Exit 2 means `paths.sourceRoot` is not set or the specs could not be parsed, and it never exits 3.
+- Checks: It scans the `JsonPropertyName` attributes under the source root and the property names in the specs, and fails on a snake_case or camelCase name. It skips external contract paths and system fields. It also gives advice, which never fails the gate, on a Newtonsoft.Json `JsonProperty` name that is not PascalCase and on serializer setup that renames properties. Exit 2 means `paths.sourceRoot` is not set or the specs could not be parsed, and it never exits 3.
 - Fix: Rename the wire name to PascalCase, or remove the attribute when it only repeats the property name.
 
 ### A project reference that the change adds is used in the code of the project
@@ -397,7 +397,7 @@ A gate that fails or cannot check prints its checks text before its own output. 
 - Mode: Blocking
 - Runs in: only when the run gets a coverage file
 - Script: `.claude/skills/dotnet-gates/scripts/Check-Coverage.ps1`
-- Checks: It reads the coverage file of the test run. It fails when line coverage drops below the baseline, or rises a point or more and the baseline file did not move. It does not check the 80% target on new code. Exit 2 means the coverage file is missing or the change could not be read, and it never exits 3.
+- Checks: It reads the coverage file of the test run, and does not check the 80% target on new code. It fails when line coverage drops below the baseline, or rises a point or more and the baseline file did not move. Exit 2 means the coverage file or the named baseline file is missing or cannot be read, or the change could not be read. Exit 3 means `aisdlc.json` names no `paths.coverageBaseline`, so there is no baseline to hold.
 - Fix: Add tests to bring coverage back up, or set `lineCoveragePercent` in the baseline file to the figure that the gate prints.
 
 ## github-issues
@@ -422,14 +422,14 @@ A gate that fails or cannot check prints its checks text before its own output. 
 
 ## sonarcloud
 
-### MCP files hold the SonarQube token and organization as placeholders, never as values
+### MCP files hold the SonarQube token and organization, and every bearer token, as placeholders, never as values
 
 - Clause: C03
 - Mode: Blocking
 - Runs in: pre-push hook, pull request action, local run
 - Script: `.claude/skills/sonarcloud-mcp/scripts/Check-McpToken.ps1`
-- Checks: It reads `.mcp.json`, `.github/mcp.json` and `.vscode/mcp.json`, and fails when the `sonarqube` server sends a token value, an organization value or another variable name. It skips files that git ignores. Exit 2 means a file cannot be read or parsed, and exit 3 means there is no MCP file.
-- Fix: Replace the value with `${AISDLC_SONAR_MCP_TOKEN}` or `${AISDLC_SONAR_ORG}`, and replace a token that was committed.
+- Checks: It reads `.mcp.json`, `.github/mcp.json` and `.vscode/mcp.json`, and fails when the `sonarqube` server sends a token value, an organization value or another variable name. It also fails when any other server sends a bearer token that is written out, not a `${NAME}` placeholder. It skips files that git ignores. Exit 2 means a file cannot be read or parsed, and exit 3 means there is no MCP file.
+- Fix: Run the gate with `-Fix` for the `sonarqube` server, put a placeholder of your own on another server, and replace a committed token.
 
 ## Related
 

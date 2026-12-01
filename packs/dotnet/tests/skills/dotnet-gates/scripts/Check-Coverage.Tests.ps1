@@ -337,38 +337,60 @@ Describe 'Check-Coverage' {
             $result.Output | Should -Match '(?m)^FIX: '
         }
 
-        It 'fails closed when the baseline file is missing' {
+        It 'cannot check when the named baseline file is missing, and says how to fix it (exit 2)' -Tag '#137' {
             New-DotnetCoverageReport -Path $script:CoverageFile -LinesCovered 95 -LinesPartiallyCovered 0 -LinesNotCovered 5
             $absent = Join-Path $script:Root 'no-baseline-here.json'
             $result = Invoke-Gate -GateArgs @{ CoverageFile = $script:CoverageFile; BaselineFile = $absent }
-            $result.ExitCode | Should -Be 1
+            $result.ExitCode | Should -Be 2
             $result.Output | Should -Match 'baseline file not found'
-            $result.Output | Should -Match 'fails closed'
+            $result.Output | Should -Match '(?m)^FIX: Record a baseline'
         }
 
-        It 'fails closed when the baseline file has no numeric lineCoveragePercent' {
+        It 'cannot check when the baseline file has no numeric lineCoveragePercent (exit 2)' -Tag '#137' {
             New-DotnetCoverageReport -Path $script:CoverageFile -LinesCovered 95 -LinesPartiallyCovered 0 -LinesNotCovered 5
             New-BaselineFile -Path $script:BaselineFile -Body '{ "lineCoveragePercent": "not a number" }'
             $result = Invoke-Gate -GateArgs @{ CoverageFile = $script:CoverageFile; BaselineFile = $script:BaselineFile }
-            $result.ExitCode | Should -Be 1
+            $result.ExitCode | Should -Be 2
             $result.Output | Should -Match 'no numeric lineCoveragePercent property'
         }
 
-        It 'fails closed when the baseline file is not valid JSON' {
+        It 'cannot check when the baseline file is not valid JSON (exit 2)' -Tag '#137' {
             New-DotnetCoverageReport -Path $script:CoverageFile -LinesCovered 95 -LinesPartiallyCovered 0 -LinesNotCovered 5
             New-BaselineFile -Path $script:BaselineFile -Body 'this is not json'
             $result = Invoke-Gate -GateArgs @{ CoverageFile = $script:CoverageFile; BaselineFile = $script:BaselineFile }
-            $result.ExitCode | Should -Be 1
+            $result.ExitCode | Should -Be 2
             $result.Output | Should -Match 'failed to parse'
         }
 
-        It 'falls back to the repository default path and fails closed when nothing is there' {
+        It 'falls back to the repository default path and cannot check when nothing is there (exit 2)' -Tag '#137' {
             New-DotnetCoverageReport -Path $script:CoverageFile -LinesCovered 95 -LinesPartiallyCovered 0 -LinesNotCovered 5
             Set-AiSdlcTestConfig -Root $script:Root
             $result = Invoke-Gate -GateArgs @{ CoverageFile = $script:CoverageFile; RepoRoot = $script:Root }
-            $result.ExitCode | Should -Be 1
+            $result.ExitCode | Should -Be 2
             $result.Output | Should -Match 'coverage-baseline\.json'
             $result.Output | Should -Match 'baseline file not found'
+        }
+
+        It 'is not applicable when aisdlc.json names no baseline, and says how to turn the ratchet on (exit 3)' -Tag '#137' {
+            New-DotnetCoverageReport -Path $script:CoverageFile -LinesCovered 10 -LinesPartiallyCovered 0 -LinesNotCovered 90
+            Set-AiSdlcTestConfig -Root $script:Root -Paths @{ coverageBaseline = '' }
+            $result = Invoke-Gate -GateArgs @{ CoverageFile = $script:CoverageFile; RepoRoot = $script:Root }
+            $result.ExitCode | Should -Be 3 -Because $result.Output
+            $result.Output | Should -Match 'not applicable'
+            $result.Output | Should -Match 'paths\.coverageBaseline'
+        }
+
+        It 'is not applicable without a baseline even when no coverage file was written (exit 3)' -Tag '#137' {
+            Set-AiSdlcTestConfig -Root $script:Root -Paths @{ coverageBaseline = '' }
+            $result = Invoke-Gate -GateArgs @{ CoverageFile = (Join-Path $script:Root 'absent.xml'); RepoRoot = $script:Root }
+            $result.ExitCode | Should -Be 3 -Because $result.Output
+        }
+
+        It 'still checks the coverage when a baseline is given on the command line, without paths.coverageBaseline' -Tag '#137' {
+            New-DotnetCoverageReport -Path $script:CoverageFile -LinesCovered 10 -LinesPartiallyCovered 0 -LinesNotCovered 90
+            Set-AiSdlcTestConfig -Root $script:Root -Paths @{ coverageBaseline = '' }
+            $result = Invoke-Gate -GateArgs @{ CoverageFile = $script:CoverageFile; RepoRoot = $script:Root; Baseline = 50 }
+            $result.ExitCode | Should -Be 1 -Because $result.Output
         }
     }
 

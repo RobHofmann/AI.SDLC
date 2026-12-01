@@ -171,7 +171,8 @@ elseif (-not $SkipTests) {
             }
             else {
                 & (Join-Path $PSScriptRoot 'Check-Coverage.ps1') -CoverageFile $merged -RepoRoot $RepoRoot | Out-Host
-                New-Row 'Tests + coverage (C04)' ($(if ($LASTEXITCODE -eq 0) { 'PASS' } else { 'FAIL' })) 'tests passed; C04 ratchet against the recorded baseline (blocking)'
+                if ($LASTEXITCODE -eq 3) { New-Row 'Tests + coverage (C04)' 'N/A' 'tests passed; aisdlc.json names no paths.coverageBaseline, so there is no ratchet to run' }
+                else { New-Row 'Tests + coverage (C04)' ($(if ($LASTEXITCODE -eq 0) { 'PASS' } else { 'FAIL' })) 'tests passed; C04 ratchet against the recorded baseline (blocking)' }
             }
         }
     }

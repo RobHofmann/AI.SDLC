@@ -48,8 +48,11 @@
     rule per script, run locally and in CI.
 
     Exit codes: 0 at or above the baseline, 1 below it or a gain of a point or more that the change left
-    out of the baseline file, 2 when the coverage file is missing or when a gain of a point or more
-    meets a change that cannot be listed (could not check, with a FIX line).
+    out of the baseline file, 2 when the coverage file is missing, when the named baseline file is
+    missing or holds no numeric lineCoveragePercent, or when a gain of a point or more meets a change
+    that cannot be listed (could not check, with a FIX line). 3 (not applicable) when aisdlc.json names
+    no paths.coverageBaseline and no -Baseline or -BaselineFile is given: clause C04 holds the ratchet
+    only where the repository sets a baseline.
 
 .PARAMETER CoverageFile
     Path to a coverage XML in OpenCover format (<CoverageSession> root) or dotnet-coverage XML format
@@ -163,7 +166,7 @@ function Resolve-Baseline {
     $path = $File
     if ([string]::IsNullOrWhiteSpace($path)) {
         if (-not $script:BaselineRel) {
-            return [pscustomobject]@{ Percent = $null; Source = 'aisdlc.json'; Error = 'baseline file not found: aisdlc.json names no paths.coverageBaseline (the file is usually coverage-baseline.json)' }
+            return [pscustomobject]@{ Percent = $null; Source = 'aisdlc.json'; NotApplicable = $true }
         }
         $path = Join-Path $Root $script:BaselineRel
     }
@@ -187,6 +190,18 @@ function Resolve-Baseline {
     return [pscustomobject]@{ Percent = $percent; Source = $path; RecordedOn = $json.recordedOn }
 }
 
+$aiSdlc = Get-AiSdlcConfig -RepoRoot $RepoRoot
+$script:BaselineRel = [string]$aiSdlc.paths.coverageBaseline
+$runSettingsRel = if ($aiSdlc.paths.runSettings) { $aiSdlc.paths.runSettings } else { 'the run settings file' }
+$baselineName = if ($script:BaselineRel) { $script:BaselineRel } else { 'the baseline file in paths.coverageBaseline' }
+$resolved = Resolve-Baseline -Explicit $Baseline -File $BaselineFile -Root $RepoRoot
+# C04 holds the ratchet only where the repository sets a baseline, so no baseline is not applicable.
+if ($resolved.PSObject.Properties['NotApplicable'] -and $resolved.NotApplicable) {
+    Write-Host 'C04 coverage gate: not applicable, because aisdlc.json names no paths.coverageBaseline, so there is no baseline to hold.'
+    Write-Host "To turn the ratchet on, run the tests with $runSettingsRel, write the figure to coverage-baseline.json as lineCoveragePercent, and set paths.coverageBaseline to that file."
+    exit 3
+}
+
 if (-not (Test-Path -LiteralPath $CoverageFile)) {
     Write-Host "C04 coverage gate: coverage file not found at '$CoverageFile', so nothing was checked." -ForegroundColor Yellow
     Write-Host "A missing coverage report means tests or coverage collection did not run." -ForegroundColor Yellow
@@ -194,16 +209,10 @@ if (-not (Test-Path -LiteralPath $CoverageFile)) {
     exit 2
 }
 
-$aiSdlc = Get-AiSdlcConfig -RepoRoot $RepoRoot
-$script:BaselineRel = [string]$aiSdlc.paths.coverageBaseline
-$runSettingsRel = if ($aiSdlc.paths.runSettings) { $aiSdlc.paths.runSettings } else { 'the run settings file' }
-$baselineName = if ($script:BaselineRel) { $script:BaselineRel } else { 'the baseline file in paths.coverageBaseline' }
-$resolved = Resolve-Baseline -Explicit $Baseline -File $BaselineFile -Root $RepoRoot
 if ($null -eq $resolved.Percent) {
-    Write-Host "C04 coverage gate: $($resolved.Error)." -ForegroundColor Red
-    Write-Host "Without a baseline this gate cannot tell a regression from the status quo, so it fails closed." -ForegroundColor Red
-    Write-Host "Record one by running the suite with $runSettingsRel and writing the measured figure to $baselineName." -ForegroundColor Red
-    exit 1
+    Write-Host "C04 coverage gate: $($resolved.Error), so nothing was checked." -ForegroundColor Yellow
+    Write-Host "FIX: Record a baseline: run the suite with $runSettingsRel and write the measured figure to $baselineName as a numeric lineCoveragePercent." -ForegroundColor Yellow
+    exit 2
 }
 
 $floor = $resolved.Percent

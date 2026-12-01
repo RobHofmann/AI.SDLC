@@ -64,8 +64,8 @@ Gate definitions live in `packs/dotnet/.apm/skills/dotnet-gates/gates.json` and 
 
 The gate scripts live under `packs/dotnet/.apm/skills/dotnet-gates/scripts`.
 
-- `Check-ApiPascalCase.ps1` enforces `DOTNET-01`.
-- `Check-Coverage.ps1` enforces the `C04` coverage baseline, in the pre-flight and in the shared pull request step when the workflow passes `coverage-file`. It also fails when coverage is a point or more above the baseline and the change did not raise the baseline file. So a gain is kept. A gain of less than a point passes and prints the new figure.
+- `Check-ApiPascalCase.ps1` enforces `DOTNET-01`. It also gives advice, which never fails the gate. The advice covers a Newtonsoft.Json `JsonProperty` name that is not PascalCase, and serializer setup that renames properties, such as MVC controllers without `PropertyNamingPolicy = null`.
+- `Check-Coverage.ps1` enforces the `C04` coverage baseline, in the pre-flight and in the shared pull request step when the workflow passes `coverage-file`. It also fails when coverage is a point or more above the baseline and the change did not raise the baseline file. So a gain is kept. A gain of less than a point passes and prints the new figure. Without `paths.coverageBaseline` it is not applicable (exit 3), and the pre-flight row is `N/A`; a named baseline file that is missing or unreadable is exit 2.
 - `Check-DocDrift.ps1` compares documentation claims with cited code. It judges only the lines the change adds, changes or removes. Drift that the change caused fails, and older drift is listed as not blocking.
 - `Check-SpecDrift.ps1` checks whether an existing spec moves with its endpoint. It reads only the routes and DTO types on the lines the change adds or removes.
 - `Check-StoryTraits.ps1` checks test classes for valid AI-SDLC Story traits, in xUnit, NUnit and MSTest. It judges only the lines the change adds or changes. It finds a test class at the top level of a file, inside a block namespace and in a file-scoped namespace. A class or method that the change adds needs a real story key, and `LEGACY-0` stays allowed on older code.

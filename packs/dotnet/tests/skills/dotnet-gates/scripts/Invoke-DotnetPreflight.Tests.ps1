@@ -121,6 +121,15 @@ Describe 'Invoke-DotnetPreflight' {
         (Get-Row $rows 'Tests*').Status | Should -Be 'FAIL'
     }
 
+    It 'shows the C04 row as N/A, not FAIL, when aisdlc.json names no coverage baseline' -Tag '#137' {
+        $global:DotnetTest.Coverage = 10
+
+        $rows = Invoke-Preflight -Root (New-DotnetRepo -Paths @{ solution = 'App.sln'; runSettings = 'App.runsettings' })
+
+        (Get-Row $rows 'Tests + coverage (C04)').Status | Should -Be 'N/A'
+        (Get-Row $rows 'Tests + coverage (C04)').Detail | Should -Match 'paths\.coverageBaseline'
+    }
+
     It 'fails the C04 row and names the fix when the test run wrote no coverage file' {
         $global:DotnetTest.WriteCov = $false
 

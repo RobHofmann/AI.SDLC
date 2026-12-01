@@ -42,6 +42,17 @@
         YAML parser is installed, nothing read them, so the script exits 2 (could not check) rather
         than reporting a violation for a missing module.
 
+    Part C - advice, never a failure:
+        Reports two more ways a wire name can leave PascalCase, without changing the exit code. First,
+        a Newtonsoft.Json [JsonProperty("value")] or [JsonProperty(PropertyName = "value")] whose value
+        is snake_case or camelCase, with the same allow list as Part A. Second, serializer setup that
+        renames properties: a JsonNamingPolicy such as CamelCase, JsonSerializerDefaults.Web, or a
+        Newtonsoft.Json camelCase resolver or naming strategy. It also reports a call to
+        AddControllers, AddControllersWithViews or AddMvc when no code sets PropertyNamingPolicy = null,
+        because MVC writes camelCase names by default (Microsoft Learn, "Format response data in ASP.NET
+        Core Web API": https://learn.microsoft.com/en-us/aspnet/core/web-api/advanced/formatting). The
+        external-integration paths are skipped here too.
+
     OUT OF SCOPE - code-vs-spec drift:
         This script does NOT verify that an OpenAPI document matches the wire format the running
         API actually emits. True drift detection requires generating the OpenAPI from the build
@@ -236,6 +247,43 @@ else {
     Write-Host ("Note: source directory not found at {0}; skipping Part A." -f $srcDir) -ForegroundColor Yellow
 }
 
+# --- Part C: advice on other ways a wire name leaves PascalCase (never fails the gate) ---
+
+$newtonsoftRegex = '\[JsonProperty\(\s*(?:PropertyName\s*=\s*)?"(?<value>[^"]*)"'
+$namingSetupRules = @(
+    @{ Pattern = 'JsonNamingPolicy\.(CamelCase|SnakeCase\w*|KebabCase\w*)'; Reason = 'sets a System.Text.Json naming policy that renames PascalCase properties on the wire' }
+    @{ Pattern = 'JsonSerializerDefaults\.Web'; Reason = 'uses the web defaults of System.Text.Json, which write camelCase names' }
+    @{ Pattern = 'CamelCasePropertyNamesContractResolver|(CamelCase|SnakeCase|KebabCase)NamingStrategy'; Reason = 'sets a Newtonsoft.Json naming rule that renames PascalCase properties on the wire' }
+)
+$advice = [System.Collections.Generic.List[object]]::new()
+$mvcRegistration = $null
+$keepsPascalCase = $false
+
+if (Test-Path $srcDir) {
+    foreach ($file in $csFiles) {
+        $rel = [IO.Path]::GetRelativePath($RepoRoot, $file.FullName).Replace('\', '/')
+        if ($externalIntegrationPaths.Where({ $rel.StartsWith($_) }, 'First')) { continue }
+        $lines = @(Get-Content -LiteralPath $file.FullName)
+        for ($i = 0; $i -lt $lines.Count; $i++) {
+            $line = $lines[$i]
+            foreach ($m in [regex]::Matches($line, $newtonsoftRegex)) {
+                $class = Get-WireNameClassification -Name $m.Groups['value'].Value -File $rel
+                if ($class -in @('snake_case', 'camelCase', 'other')) {
+                    $advice.Add([pscustomobject]@{ File = $rel; Line = $i + 1; Detail = "[$class] a Newtonsoft.Json [JsonProperty] name that is not PascalCase: $($line.Trim())" })
+                }
+            }
+            foreach ($rule in $namingSetupRules) {
+                if ($line -match $rule.Pattern) { $advice.Add([pscustomobject]@{ File = $rel; Line = $i + 1; Detail = "$($rule.Reason): $($line.Trim())" }) }
+            }
+            if (-not $mvcRegistration -and $line -match '\.(AddControllers|AddControllersWithViews|AddMvc)\s*\(') { $mvcRegistration = [pscustomobject]@{ File = $rel; Line = $i + 1 } }
+            if ($line -match 'PropertyNamingPolicy\s*=\s*null') { $keepsPascalCase = $true }
+        }
+    }
+}
+if ($mvcRegistration -and -not $keepsPascalCase) {
+    $advice.Add([pscustomobject]@{ File = $mvcRegistration.File; Line = $mvcRegistration.Line; Detail = 'registers MVC controllers, which write camelCase names by default, and no code sets PropertyNamingPolicy = null' })
+}
+
 # --- Part B: spec well-formedness under specs/ ---
 
 $specsDir = Join-Path $RepoRoot $aiSdlc.paths.specsRoot
@@ -339,6 +387,17 @@ elseif ($specViolations.Count -gt 0) {
 }
 else {
     Write-Host ("Part B OK: {0} spec file(s) parsed and all components.schemas.*.properties names are PascalCase." -f $specFiles.Count)
+}
+
+if ($advice.Count -gt 0) {
+    Write-Host ("Part C ADVICE ({0}): code that may send a wire name that is not PascalCase. This part never fails the gate." -f $advice.Count) -ForegroundColor Yellow
+    foreach ($a in ($advice | Sort-Object File, Line)) {
+        Write-Host ("  {0}:{1}  {2}" -f $a.File, $a.Line, $a.Detail) -ForegroundColor Yellow
+    }
+    Write-Host 'FIX: Keep the wire names PascalCase (DOTNET-01): remove the naming rule, rename the attribute value, or set PropertyNamingPolicy = null in AddJsonOptions. Keep the code when the contract really asks for it.' -ForegroundColor Yellow
+}
+else {
+    Write-Host 'Part C OK: no Newtonsoft.Json name or serializer setup that renames PascalCase properties.'
 }
 
 if ($failed) { exit 1 }
