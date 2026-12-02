@@ -64,6 +64,7 @@ Describe 'The code graph is read through one checked door' {
             'CodeGraph.psm1'           = 'is the door: it reads the graph and checks the freshness'
             'Invoke-GraphifyIndex.ps1' = 'builds the graph and reports on it'
             'Invoke-DocGraphLink.ps1'  = 'writes the documentation edges back into it'
+            'GateOverlapTestHarness.psm1' = 'is a test helper that writes a sample graph for its fixture and reads none'
         }
     }
 
