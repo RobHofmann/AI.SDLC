@@ -187,6 +187,15 @@ Describe 'the pull request workflow of AI.SDLC' -Skip:(-not (Get-Module -ListAva
         $install[0] | Should -BeLessThan $first
     }
 
+    It 'installs gitleaks in the core Pester shares before the tests, because the gate overlap test runs the C03 secret scan' -Tag '#143' {
+        $steps = Get-Step 'pester'
+        $install = @(for ($i = 0; $i -lt $steps.Count; $i++) { if ($steps[$i].run -match 'Install-Gitleaks\.ps1') { $i } })
+        $install | Should -HaveCount 1
+        $steps[$install[0]].if | Should -Be "`${{ matrix.folder == 'core' }}"
+        $run = @(for ($i = 0; $i -lt $steps.Count; $i++) { if ($steps[$i].run -match 'Invoke-PesterParallel\.ps1') { $i } })[0]
+        $install[0] | Should -BeLessThan $run
+    }
+
     It 'runs a fresh job for every test consumer under test-consumers/ and the setup script, and an upgrade job beside it for each test consumer' {
         $rows = Get-MatrixRow -Job 'test-consumer'
         $consumers = @(Get-ChildItem -LiteralPath (Join-Path $script:Root 'test-consumers') -Directory | ForEach-Object Name | Sort-Object)

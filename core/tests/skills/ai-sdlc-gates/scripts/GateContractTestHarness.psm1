@@ -47,6 +47,36 @@ function Find-ContractSourceRoot {
     return $null
 }
 
+function Get-ContractGateKey {
+    <#
+    .SYNOPSIS
+        Names one gate entry by its script and its arguments, such as "Check-CommentHygiene.ps1 -Language YamlPowerShell".
+    .DESCRIPTION
+        One script can be listed twice with other arguments, so the script name alone does not name an
+        entry. The key does not hold the gate text, so a reworded gate keeps its key.
+    .PARAMETER Leaf
+        The file name of the gate script.
+    .PARAMETER Arguments
+        The args of the entry, or null.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$Leaf,
+        [AllowNull()][object]$Arguments
+    )
+
+    $parts = [System.Collections.Generic.List[string]]::new()
+    $parts.Add($Leaf)
+    if ($Arguments) {
+        foreach ($key in @($Arguments.Keys | Sort-Object)) {
+            $value = $Arguments[$key]
+            if ($value -is [bool]) { if ($value) { $parts.Add("-$key") } }
+            else { $parts.Add("-$key $(@($value) -join ',')") }
+        }
+    }
+    return $parts -join ' '
+}
+
 function Get-ContractGate {
     <#
     .SYNOPSIS
@@ -66,6 +96,7 @@ function Get-ContractGate {
             $scriptPath = Join-Path $manifest.DirectoryName $entry.script
             $gates.Add([pscustomobject]@{
                     Id       = "$(Split-Path $scriptPath -Leaf) | $($entry.name)"
+                    Key      = Get-ContractGateKey -Leaf (Split-Path $scriptPath -Leaf) -Arguments $entry.args
                     Leaf     = Split-Path $scriptPath -Leaf
                     Script   = $scriptPath
                     Args     = if ($entry.args) { $entry.args } else { @{} }
@@ -80,6 +111,7 @@ function Get-ContractGate {
         $scriptPath = Join-Path $SourceRoot $entry.script
         $gates.Add([pscustomobject]@{
                 Id       = "$(Split-Path $scriptPath -Leaf) | $($entry.name)"
+                Key      = Get-ContractGateKey -Leaf (Split-Path $scriptPath -Leaf) -Arguments $entry.args
                 Leaf     = Split-Path $scriptPath -Leaf
                 Script   = $scriptPath
                 Args     = if ($entry.args) { $entry.args } else { @{} }
@@ -148,11 +180,15 @@ function Invoke-ContractGate {
         A gate from Get-ContractGate, or an object with Script, Args and Requires.
     .PARAMETER Fixture
         The repository to run the gate in.
+    .PARAMETER Environment
+        Variables to set in the child process after the pipeline variables are removed, such as a pull
+        request context.
     #>
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)][object]$Gate,
-        [Parameter(Mandatory)][string]$Fixture
+        [Parameter(Mandatory)][string]$Fixture,
+        [hashtable]$Environment = @{}
     )
 
     $psi = [System.Diagnostics.ProcessStartInfo]::new((Join-Path $PSHOME ($IsWindows ? 'pwsh.exe' : 'pwsh')))
@@ -162,6 +198,7 @@ function Invoke-ContractGate {
     $psi.WorkingDirectory = $Fixture
     foreach ($argument in (Get-ContractGateArgument -Gate $Gate -Fixture $Fixture)) { $psi.ArgumentList.Add($argument) }
     foreach ($name in @($psi.Environment.Keys | Where-Object { Test-PipelineEnvironmentName -Name $_ })) { [void]$psi.Environment.Remove($name) }
+    foreach ($name in $Environment.Keys) { $psi.Environment[$name] = [string]$Environment[$name] }
     $process = [System.Diagnostics.Process]::Start($psi)
     $stdout = $process.StandardOutput.ReadToEndAsync()
     $stderr = $process.StandardError.ReadToEndAsync()
@@ -169,4 +206,4 @@ function Invoke-ContractGate {
     return [pscustomobject]@{ Code = $process.ExitCode; Output = $stdout.Result; Error = $stderr.Result }
 }
 
-Export-ModuleMember -Function Find-ContractSourceRoot, Get-ContractGate, New-EmptyContractFixture, Invoke-ContractGate
+Export-ModuleMember -Function Find-ContractSourceRoot, Get-ContractGate, Get-ContractGateKey, New-EmptyContractFixture, Invoke-ContractGate

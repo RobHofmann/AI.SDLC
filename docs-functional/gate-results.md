@@ -14,6 +14,8 @@ page or a decision record is not needed. The technical detail is on the [core pa
 - **A fast check on your machine.** A local run checks only what your change touches. A gate it left
   out shows `NOT TOUCHED`. The pull request build always runs every gate, so nothing is lost before a
   merge.
+- **One message for one problem.** AI.SDLC tests that a known problem fails one gate only, so you do not
+  get two messages that say the same thing.
 - **One list of every gate.** The [gate list](../core/.apm/skills/ai-sdlc-gates/references/gate-catalog.md)
   says what each gate checks and how to fix what it finds. A gate that fails prints the same text
   before its own output.

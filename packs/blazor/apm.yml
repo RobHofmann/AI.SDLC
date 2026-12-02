@@ -1,5 +1,5 @@
 name: ai-sdlc-blazor
-version: "2.3.0"
+version: "2.4.0"
 description: The Blazor pack - Razor conventions, component authorization and the Razor gates. It brings the css and javascript packs.
 dependencies:
   apm:

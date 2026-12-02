@@ -28,8 +28,9 @@ gates themselves.
   `sync-manifest.json`, whose git blob hashes look like keys.
 - `DocCoverage.psm1` finds the units that need a page.
 
-The test harnesses `DocToolTestHarness.psm1` and `GateContractTestHarness.psm1` live in AI.SDLC under
-`core/tests/`, next to the tests that use them; APM does not install them.
+The test harnesses `DocToolTestHarness.psm1`, `GateContractTestHarness.psm1` and
+`GateOverlapTestHarness.psm1` live in AI.SDLC under `core/tests/`, next to the tests that use them; APM
+does not install them.
 
 ## The shared part of AGENTS.md
 

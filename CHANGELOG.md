@@ -8,6 +8,16 @@ merge is ready to tag, and no second pull request is needed to name the version.
 
 Each entry names its issue, as `#42`, and says in one line which part of the version went up and why.
 
+## v2.4.0 - 2026-12-02
+
+This release raises Y, because it adds a test that shows one fault fails one shared gate.
+
+- `GateOverlap.Tests.ps1` seeds one known fault for each shared gate in a clean sample repository, and
+  runs every shared gate on each fault. It fails when a fault does not fail its own gate, or when it
+  fails a second gate too, and it names that gate. A pair of gates that share a fault on purpose is
+  listed with its reason. The `add-gate` skill asks for a fault for each new shared gate. The core
+  Pester shares install gitleaks, so the secret scan takes part in the test (#143).
+
 ## v2.3.0 - 2026-12-01
 
 This release raises Y, because it changes how the build loop stops and treats bot threads, adds checks

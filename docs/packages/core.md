@@ -150,6 +150,15 @@ blocks. A crashed Advisory gate is a warning. `GateContract.Tests.ps1` runs ever
 repository and checks its code. [ADR 0019](../adrs/0019-a-gate-reports-pass-finding-could-not-check-or-not-applicable.md)
 records the contract.
 
+One fault gives one message. `GateOverlap.Tests.ps1` seeds one known fault per shared gate in a clean
+sample repository, and runs every shared gate on each fault. It fails when the fault does not fail its
+own gate, and when a second gate fails on it too; the output names that gate. A second gate fails when
+it exits 1, crashes, or exits 2 only on the fault. A gate that exits 2 on the clean repository too
+lacks a tool, such as gitleaks. So the core Pester shares in CI install gitleaks. A pair of gates that
+share a fault on purpose goes in `Get-OverlapAllowedPair` with its reason. The faults and the sample
+repository are in `GateOverlapTestHarness.psm1`, so a new shared gate also adds its fault there. The
+test runs about 2,000 gate runs, which takes some minutes.
+
 Every gate entry has a name that says what passes, one clause, a `checks` text and a `fix` text. The
 runner fails an entry without a text, or with a name used twice, and prints `checks` before the
 output of a gate that failed. `references/gate-catalog.md` in the `ai-sdlc-gates` skill lists every
