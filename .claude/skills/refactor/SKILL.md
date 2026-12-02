@@ -64,6 +64,8 @@ From the start to the open pull request the work runs on its own, as
    narrower project).
    Check this; do not assume it. Coverage over the code you are about to move may be thin. Then
    **write pinning tests first** that pin the current behaviour, and get those green before refactoring.
+   Record the analyzer warnings of the affected projects too, by file, rule and message, as "Leave no
+   new warning" in [code-conventions](/.claude/skills/code-conventions/SKILL.md) says.
 3. **Change in small steps.** Make one structural move at a time (pull out, rename, inline, split,
    dedupe). Re-run the tests that cover it after each, so a break is localised to the last step. Prefer
    many small checked steps over one large rewrite. A doc comment moves with its member. A comment
@@ -72,6 +74,8 @@ From the start to the open pull request the work runs on its own, as
    assertions changed to accommodate new behaviour. If a behavioural test needed editing, behaviour
    moved and this is no longer a refactor. Total coverage must not drop below the recorded baseline,
    and new lines target >= 80% in SonarCloud (C04). A refactor preserves behaviour, so it should not move either figure much; a drop means a test stopped exercising something.
+   Compare the warnings with the record, and report each new one in the evidence record. A refactor
+   ends with no new warning on a line it touched.
 5. **Confirm contracts held.** The public API is the same, and no clause in `AGENTS.md` is newly
    broken. That covers the core clauses and the repository's own clauses. It also covers the clauses of
    the installed packs, for example the PascalCase wire format, DOTNET-01, and thin controllers, DOTNET-02.

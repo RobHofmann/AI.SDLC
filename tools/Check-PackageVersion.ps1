@@ -17,8 +17,13 @@
     apm install writes the new one. Without an apm.lock.yaml at the repository root the lock check is
     skipped, and the gate prints a line that says so.
 
-    Exit codes follow the gate contract: 0 every version matches, 1 a version differs or is missing,
-    2 could not check (no CHANGELOG.md, no version heading, or no apm.yml).
+    The newest release entry must also say why its version moved, in a line such as "This release
+    raises Y, because it adds a skill." The entry ends at the next release heading, and older entries
+    are not checked. Whether the line names the right part stays a check in review (ADR 0031).
+
+    Exit codes follow the gate contract: 0 every version matches, 1 a version differs or is missing, or
+    the reason line is missing, 2 could not check (no CHANGELOG.md, no version
+    heading, or no apm.yml).
 
 .PARAMETER RepoRoot
     The AI.SDLC repository root. Defaults to the folder above this script.
@@ -45,6 +50,15 @@ if (-not $heading) {
     exit 2
 }
 $release = $heading.Matches[0].Groups[1].Value
+
+$headings = @(Select-String -LiteralPath $changelog -Pattern '^## v\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?\b' | Select-Object -First 2)
+$changelogLines = @(Get-Content -LiteralPath $changelog)
+$entryEnd = if ($headings.Count -gt 1) { $headings[1].LineNumber - 1 } else { $changelogLines.Count }
+$entry = if ($headings[0].LineNumber -le $entryEnd - 1) { @($changelogLines[$headings[0].LineNumber..($entryEnd - 1)]) } else { @() }
+$reasonFinding = $null
+if (-not ($entry | Where-Object { $_ -match '^This release raises [XYZ], because \S' })) {
+    $reasonFinding = "CHANGELOG.md: the entry of v$release has no line such as `"This release raises Y, because ...`"."
+}
 
 $manifests = @(@(Join-Path $RepoRoot 'core' 'apm.yml') + @(Get-ChildItem -LiteralPath (Join-Path $RepoRoot 'packs') -Directory -ErrorAction SilentlyContinue |
         ForEach-Object { Join-Path $_.FullName 'apm.yml' }) | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf })
@@ -103,6 +117,10 @@ if ($lockFindings) {
     foreach ($finding in $lockFindings) { Write-Host "  $finding" }
     Write-Host 'FIX: Run apm install again, so the lock file records the version of each apm.yml, and commit apm.lock.yaml.' -ForegroundColor Red
 }
-if ($findings -or $lockFindings) { exit 1 }
+if ($reasonFinding) {
+    Write-Host $reasonFinding -ForegroundColor Red
+    Write-Host 'FIX: Add one line to the newest entry, such as "This release raises Y, because it adds a skill.": X for a complete overhaul, Y for anything new, Z for a fix (ADR 0031).' -ForegroundColor Red
+}
+if ($findings -or $lockFindings -or $reasonFinding) { exit 1 }
 Write-Host "Package versions OK: $($manifests.Count) package(s) at $release, the newest release in CHANGELOG.md."
 exit 0

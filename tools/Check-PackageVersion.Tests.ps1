@@ -6,7 +6,7 @@ Describe 'Check-PackageVersion' {
         Import-Module (Join-Path $PSScriptRoot '..' 'core' 'tests' 'skills' 'ai-sdlc-gates' 'scripts' 'DocToolTestHarness.psm1') -Force
 
         function New-Repo {
-            param([string]$Changelog = "# Changelog`n`n## v2.0.0 - 2026-10-20`n`nStory: #1.`n`n## v1.5.0 - 2026-10-19`n", [hashtable]$Versions = @{ core = '"2.0.0"'; 'packs/github-issues' = '"2.0.0"' })
+            param([string]$Changelog = "# Changelog`n`n## v2.0.0 - 2026-10-20`n`nThis release raises X, because it is a complete overhaul.`n`nStory: #1.`n`n## v1.5.0 - 2026-10-19`n", [hashtable]$Versions = @{ core = '"2.0.0"'; 'packs/github-issues' = '"2.0.0"' })
             $root = Join-Path ([System.IO.Path]::GetTempPath()) ('package-version-' + [guid]::NewGuid().ToString('n'))
             New-Item -ItemType Directory -Path $root -Force | Out-Null
             if ($null -ne $Changelog) { Set-Content -LiteralPath (Join-Path $root 'CHANGELOG.md') -Value $Changelog }
@@ -77,7 +77,45 @@ Describe 'Check-PackageVersion' {
     }
 
     It 'takes the first heading as the newest, also for a release candidate' {
-        $r = Invoke-Gate (New-Repo -Changelog "# Changelog`n`n## v3.0.0-rc.1 - 2026-11-01`n`n## v2.0.0 - 2026-10-20`n" -Versions @{ core = '"3.0.0-rc.1"' })
+        $r = Invoke-Gate (New-Repo -Changelog "# Changelog`n`n## v3.0.0-rc.1 - 2026-11-01`n`nThis release raises X, because it is a complete overhaul.`n`n## v2.0.0 - 2026-10-20`n" -Versions @{ core = '"3.0.0-rc.1"' })
+        $r.Code | Should -Be 0 -Because $r.Output
+    }
+
+    It 'fails when the newest entry does not say why its version moved, and says how to fix it' -Tag '#142' {
+        $r = Invoke-Gate (New-Repo -Changelog "# Changelog`n`n## v2.0.0 - 2026-10-20`n`nStory: #1.`n`n## v1.5.0 - 2026-10-19`n")
+        $r.Code | Should -Be 1
+        $r.Output | Should -Match 'entry of v2\.0\.0 has no line such as'
+        $r.Output | Should -Match '(?m)^FIX: Add one line'
+    }
+
+    It 'leaves the choice of the part to review, so any part passes' -Tag '#142' {
+        $r = Invoke-Gate (New-Repo -Changelog "# Changelog`n`n## v2.0.0 - 2026-10-20`n`nThis release raises Y, because it adds a skill.`n`n## v1.5.0 - 2026-10-19`n")
+        $r.Code | Should -Be 0 -Because $r.Output
+    }
+
+    It 'fails on a reason line without a reason' -Tag '#142' {
+        $r = Invoke-Gate (New-Repo -Changelog "# Changelog`n`n## v2.0.0 - 2026-10-20`n`nThis release raises X.`n`n## v1.5.0 - 2026-10-19`n")
+        $r.Code | Should -Be 1
+    }
+
+    It 'checks only the newest entry, so an older entry needs no reason line' -Tag '#142' {
+        $r = Invoke-Gate (New-Repo -Changelog "# Changelog`n`n## v2.0.1 - 2026-10-21`n`nThis release raises Z, because it fixes a gate.`n`n## v2.0.0 - 2026-10-20`n`nStory: #1.`n" -Versions @{ core = '"2.0.1"' })
+        $r.Code | Should -Be 0 -Because $r.Output
+    }
+
+    It 'ends the newest entry at the next heading, so a reason line in an older entry does not count' -Tag '#142' {
+        $r = Invoke-Gate (New-Repo -Changelog "# Changelog`n`n## v2.0.0 - 2026-10-20`n`n## v1.5.0 - 2026-10-19`n`nThis release raises Y, because of a test.`n")
+        $r.Code | Should -Be 1
+        $r.Output | Should -Match 'entry of v2\.0\.0 has no line such as'
+    }
+
+    It 'needs the reason line when the entry has no heading after it, also when the heading is the last line' -Tag '#142' {
+        (Invoke-Gate (New-Repo -Changelog "# Changelog`n`n## v2.0.0 - 2026-10-20`n`nThis release raises Z, because it is the first.`n")).Code | Should -Be 0
+        (Invoke-Gate (New-Repo -Changelog "# Changelog`n`n## v2.0.0 - 2026-10-20")).Code | Should -Be 1
+    }
+
+    It 'needs no match between two release candidates of one version' -Tag '#142' {
+        $r = Invoke-Gate (New-Repo -Changelog "# Changelog`n`n## v3.0.0-rc.2 - 2026-11-02`n`nThis release raises X, because it is a complete overhaul.`n`n## v3.0.0-rc.1 - 2026-11-01`n" -Versions @{ core = '"3.0.0-rc.2"' })
         $r.Code | Should -Be 0 -Because $r.Output
     }
 

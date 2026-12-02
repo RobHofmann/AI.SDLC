@@ -90,9 +90,10 @@ The PR feedback loop uses two scripts, both signed in through `gh auth login`:
 - `Get-PullRequestFeedback.ps1 -Wait` waits for the checks of the head commit (`-ReturnOnReview`: also for a
   bot review thread on that commit). Then it lists the unresolved review threads tagged `sonarcloud`, `gitleaks`,
   `bot` or `human`, the failed checks with their run id, and the new bot comments. It reads every page.
+  Each thread has `Answered`: the signed-in `gh` login replied last and did not start it.
   With no check on the head commit yet, it waits 3 minutes (`-NoCheckGraceMinutes`), then says `ready` with a `Note`.
-- `Reply-PullRequestThread.ps1` answers a thread through GraphQL. `-Resolve` resolves only a `sonarcloud` or
-  `gitleaks` thread; a person's thread or another bot's thread is never resolved (C09).
+- `Reply-PullRequestThread.ps1` answers a thread through GraphQL. `-Resolve` resolves a thread a bot
+  started (`sonarcloud`, `gitleaks` or `bot`); a thread a person started is never resolved (C09).
 
 An author is a bot when its login ends in `[bot]`, such as `github-actions[bot]` or `sonarqubecloud[bot]`.
 They and `Wait-WorkflowRun.ps1` share `PullRequestFeedback.psm1`: it makes the `gh` calls and tells which source a

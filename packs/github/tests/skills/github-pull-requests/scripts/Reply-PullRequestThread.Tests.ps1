@@ -109,19 +109,17 @@ Describe 'Reply-PullRequestThread' {
         (Get-Call -Operation 'resolve').Count | Should -Be 1
     }
 
-    It 'exits 1 and writes nothing when asked to resolve the thread of a bot that is not a known tool' {
+    It 'replies to the thread of another automated reviewer and resolves it when asked' {
         $global:ReplyTest.Thread = New-ThreadJson -Login 'review-helper' -Type 'Bot' -Body 'possible null reference'
 
         $r = Invoke-Reply -Extra @{ Resolve = $true }
 
-        $r.Code | Should -Be 1
-        $r.Output | Should -Match 'not a known tool'
-        $r.Output | Should -Match 'C09'
-        (Get-Call -Operation 'reply').Count | Should -Be 0
-        (Get-Call -Operation 'resolve').Count | Should -Be 0
+        $r.Code | Should -Be 0
+        (Get-Call -Operation 'reply').Count | Should -Be 1
+        (Get-Call -Operation 'resolve').Count | Should -Be 1
     }
 
-    It 'posts the reply on the thread of a bot that is not a known tool when not asked to resolve' {
+    It 'leaves the thread of another automated reviewer open for the person when not asked to resolve' {
         $global:ReplyTest.Thread = New-ThreadJson -Login 'github-actions' -Type 'Bot' -Body 'lint warning'
 
         $r = Invoke-Reply

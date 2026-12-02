@@ -96,6 +96,30 @@ and the analyzer rules [IDE0041](https://learn.microsoft.com/en-us/dotnet/fundam
 and [IDE0150](https://learn.microsoft.com/en-us/dotnet/fundamentals/code-analysis/style-rules/ide0150).
 No rule reports `== null`, so the reviewer checks that form.
 
+## A catch block never hides a failure
+
+A catch block does something with the failure: it handles it, wraps it in a typed exception, or throws
+it again. Three forms hide a failure from the caller and from the logs, so they are never written:
+
+- an empty catch block, also one that holds only a comment;
+- a catch block that returns `null` or `default` in place of the failure;
+- `throw ex;` to throw a caught exception again. Write `throw;`, so the stack trace stays.
+
+```csharp
+catch (HttpRequestException exception)
+{
+    throw new OrderServiceException(orderId, exception);
+}
+```
+
+A catch that wraps keeps the caught exception as the inner exception. Old code may break these rules;
+the reviewer reports only the lines a change adds.
+
+Source: [best practices for exceptions](https://learn.microsoft.com/en-us/dotnet/standard/exceptions/best-practices-for-exceptions)
+and the analyzer rule [CA2200](https://learn.microsoft.com/en-us/dotnet/fundamentals/code-analysis/quality-rules/ca2200),
+which reports `throw ex;`.
+No rule reports an empty catch or a catch that returns `null`, so the reviewer checks those forms.
+
 ## nameof when a string must equal a C# name
 
 Use `nameof` when a string must be the same as a name in the C# code. Then a rename changes the string

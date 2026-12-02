@@ -140,11 +140,13 @@ Hosts: <every host a shared-library change ships in>
 Layers: <only with the dotnet pack: per new project reference, `<from> (<layer>) -> <to> (<layer>): points down | not lower`, or the exit 2 cause; `not set` without dotnet.layers; `no new project reference` when there is none>
 Decisions: <a lasting choice that needs an ADR, or none>
 Proof: <for each AC-n, the test that proves it, or "a check by hand" and what the person checks>
+Size: <about how many lines the change adds and removes, against pullRequest.sizeLimit in aisdlc.json, or "no limit set">
 Open questions: <what the context block could not answer>
 ```
 
 The `Proof:` field names every acceptance criterion. When you review a plan, a criterion it leaves
-out is HIGH.
+out is HIGH. When the `Size:` estimate is above the limit, propose the split into smaller stories
+under `Open questions:`, each with its own criteria.
 
 When you reviewed:
 

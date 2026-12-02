@@ -83,6 +83,40 @@ Describe 'The pull request feedback loop' {
             $open[0].AuthorKind | Should -Be 'human'
         }
 
+        It 'marks a thread answered only when the signed-in login replied last and did not start it' {
+            function Add-LastComment {
+                param([object]$Thread, [string]$Login, [string]$Type = 'User')
+                $Thread | Add-Member -NotePropertyName lastComment -NotePropertyValue ([pscustomobject]@{ nodes = @([pscustomobject]@{ author = [pscustomobject]@{ __typename = $Type; login = $Login } }) })
+                $Thread
+            }
+            $answered = Add-LastComment (New-Thread -Id 'T1' -Login 'review-helper' -Type 'Bot' -Content 'possible null reference') 'a-developer'
+            $other = Add-LastComment (New-Thread -Id 'T2' -Login 'review-helper' -Type 'Bot' -Content 'possible null reference') 'a-reviewer'
+            $own = Add-LastComment (New-Thread -Id 'T3' -Login 'review-helper' -Type 'Bot' -Content 'possible null reference') 'review-helper' 'Bot'
+            $none = New-Thread -Id 'T4' -Login 'review-helper' -Type 'Bot' -Content 'possible null reference'
+            $mine = Add-LastComment (New-Thread -Id 'T5' -Login 'a-developer' -Content 'note to self') 'a-developer'
+            $response = New-ThreadsResponse -Threads @($answered, $other, $own, $none, $mine)
+            $response.data | Add-Member -NotePropertyName viewer -NotePropertyValue ([pscustomobject]@{ login = 'a-developer' })
+
+            $open = @(Get-OpenThread -ThreadsResponse $response)
+
+            ($open | Where-Object Id -EQ 'T1').Answered | Should -BeTrue
+            ($open | Where-Object Id -EQ 'T2').Answered | Should -BeFalse -Because 'a person who asks for more has not had an answer'
+            ($open | Where-Object Id -EQ 'T3').Answered | Should -BeFalse
+            ($open | Where-Object Id -EQ 'T4').Answered | Should -BeFalse
+            ($open | Where-Object Id -EQ 'T5').Answered | Should -BeFalse
+        }
+
+        It 'marks no thread answered when the signed-in login is not known' {
+            $thread = New-Thread -Id 'T1' -Login 'review-helper' -Type 'Bot' -Content 'possible null reference'
+            $thread | Add-Member -NotePropertyName lastComment -NotePropertyValue ([pscustomobject]@{ nodes = @([pscustomobject]@{ author = [pscustomobject]@{ __typename = 'User'; login = 'a-developer' } }) })
+            (@(Get-OpenThread -ThreadsResponse (New-ThreadsResponse -Threads @($thread)))[0]).Answered | Should -BeFalse
+        }
+
+        It 'asks GitHub for the signed-in login and the author of the last comment of each thread' {
+            Get-ReviewThreadQuery | Should -Match 'lastComment: comments\(last: 1\)'
+            Get-ReviewThreadQuery | Should -Match 'viewer \{ login \}'
+        }
+
         It 'lists the bot comments since a date, and leaves the comments of people out' {
             $response = New-ThreadsResponse -Comments @(
                 (New-Comment -Id 'C1' -Login 'sonarqubecloud' -Content 'Quality Gate failed, see sonarcloud.io')
@@ -322,10 +356,10 @@ Describe 'The pull request feedback loop' {
             }
         }
 
-        It 'says only the tags of the known tools may be resolved: <Kind> is <Expected>' -ForEach @(
+        It 'says only the threads of bots may be resolved: <Kind> is <Expected>' -ForEach @(
             @{ Kind = 'sonarcloud'; Expected = $true }
             @{ Kind = 'gitleaks'; Expected = $true }
-            @{ Kind = 'bot'; Expected = $false }
+            @{ Kind = 'bot'; Expected = $true }
             @{ Kind = 'human'; Expected = $false }
             @{ Kind = ''; Expected = $false }
         ) {
@@ -352,14 +386,14 @@ Describe 'The pull request feedback loop' {
             $out | Should -Match 'C09'
         }
 
-        It 'never resolves the thread of a bot that is not a known tool (C09)' {
+        It 'replies to the thread of another automated reviewer and resolves it' {
             $calls = [System.Collections.Generic.List[string]]::new()
             $fakeThread = New-ThreadNode -Login 'review-helper' -Type 'Bot'
             $invoker = { param($Operation, $Variables) $calls.Add($Operation); if ($Operation -eq 'thread') { $fakeThread } }.GetNewClosure()
-            $out = & $script:Reply -PullRequestId 1 -ThreadId 'T5' -Message 'Fixed in abc.' -Resolve -Invoker $invoker *>&1 | Out-String
-            $LASTEXITCODE | Should -Be 1
-            $calls | Should -Not -Contain 'resolve'
-            $out | Should -Match 'C09'
+            & $script:Reply -PullRequestId 1 -ThreadId 'T5' -Message 'Fixed in abc.' -Resolve -Invoker $invoker *>&1 | Out-Null
+            $LASTEXITCODE | Should -Be 0
+            $calls | Should -Contain 'reply'
+            $calls | Should -Contain 'resolve'
         }
     }
 

@@ -27,7 +27,9 @@
     loop runs this script again before the push and ends only on 'ready'.
 
     The open threads are the unresolved review threads; each one is tagged sonarcloud, gitleaks, bot
-    or human (PullRequestFeedback.psm1). BotComments lists the conversation comments that a bot wrote
+    or human (PullRequestFeedback.psm1), and Answered says that the signed-in gh login replied
+    last. The summary counts the bot threads that are answered and left for a person apart, because
+    they do not keep the loop going. BotComments lists the conversation comments that a bot wrote
     since the head commit, such as a quality gate summary; they cannot be resolved, only read.
 
     A throttled read (HTTP 429 or a rate limit) waits and tries again within -TimeoutMinutes
@@ -187,9 +189,10 @@ $state = if (-not $snapshot.Pending) { 'ready' } elseif ($review) { 'review' } e
     Checks        = $snapshot.Checks
     OpenThreads   = $threads
     BotComments   = $comments
-    Summary       = ('{0}; {1} failed check(s); {2} open thread(s): {3} sonarcloud, {4} gitleaks, {5} bot, {6} human; {7} new bot comment(s)' -f $state,
+    Summary       = ('{0}; {1} failed check(s); {2} open thread(s): {3} sonarcloud, {4} gitleaks, {5} bot, {6} human; {7} bot thread(s) answered and left for a person; {8} new bot comment(s)' -f $state,
         @($snapshot.Checks | Where-Object Status -EQ 'fail').Count, $threads.Count,
         @($threads | Where-Object Kind -EQ 'sonarcloud').Count, @($threads | Where-Object Kind -EQ 'gitleaks').Count,
-        @($threads | Where-Object Kind -EQ 'bot').Count, @($threads | Where-Object Kind -EQ 'human').Count, $comments.Count)
+        @($threads | Where-Object Kind -EQ 'bot').Count, @($threads | Where-Object Kind -EQ 'human').Count,
+        @($threads | Where-Object { $_.AuthorKind -eq 'bot' -and $_.Answered }).Count, $comments.Count)
 } | ConvertTo-Json -Depth 6
 exit 0

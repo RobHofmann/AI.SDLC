@@ -1,12 +1,12 @@
 #Requires -Version 7
 <#
 .SYNOPSIS
-    Replies to a pull request review thread, and resolves it when the thread came from a known tool.
+    Replies to a pull request review thread, and resolves it when an automated reviewer started it.
 .DESCRIPTION
     The write half of the pull request feedback loop (the orchestration page of the ai-sdlc-handbook skill).
     After a fix is pushed, the loop replies to the thread that asked for it, naming the commit, or says
-    why it declines the finding. A thread from a known tool (tagged sonarcloud or gitleaks) may then be
-    resolved, so a ruleset that asks for resolved conversations can clear.
+    why it declines the finding. A thread that a bot started (tagged sonarcloud, gitleaks or bot) may
+    then be resolved, so a ruleset that asks for resolved conversations can clear.
 
     It uses GitHub GraphQL through `gh api graphql`: it reads the thread, posts the reply with
     addPullRequestReviewThreadReply, and resolves with resolveReviewThread.
@@ -15,9 +15,9 @@
     for that person, because resolving it would sign off for a human (clause C09). Asking to resolve
     such a thread posts the reply, prints why the thread was left open, and exits 0.
 
-    A thread from any other bot (tagged bot) is treated like a person's thread: it is never resolved
-    (C09). Asking to resolve it exits 1 and writes nothing, so the loop runs the script again without
-    -Resolve and a person resolves the thread.
+    A bot thread that the loop leaves for the person on purpose, such as a disagreement or a security
+    point, gets the reply without -Resolve, and the reply says why it stays open. A thread of a kind
+    that is not known exits 1 on -Resolve and writes nothing.
 
     Exit codes: 0 when the reply was posted, 1 when the input is wrong, 2 when GitHub could not be
     reached.
@@ -28,7 +28,7 @@
 .PARAMETER Message
     The reply text. An empty text, or one of only spaces, exits 1 and writes nothing.
 .PARAMETER Resolve
-    Resolve the thread after the reply, when a known tool (sonarcloud or gitleaks) started it.
+    Resolve the thread after the reply, when a bot started it (tagged sonarcloud, gitleaks or bot).
 .PARAMETER Invoker
     Test seam: a scriptblock that takes (Operation, Variables), where Operation is 'thread', 'reply' or
     'resolve', and returns the parsed response. Never set in normal use.
@@ -82,7 +82,7 @@ if ([int]$thread.pullRequest.number -ne $PullRequestId) {
 
 $kind = Get-ThreadKind -Thread $thread
 if ($Resolve -and $kind -ne 'human' -and -not (Test-ThreadResolvable -Kind $kind)) {
-    Write-Host "Reply: thread $ThreadId comes from a bot that is not a known tool (sonarcloud or gitleaks). It is treated like a person's thread and never resolved here (clause C09). Run the script again without -Resolve; nothing was written." -ForegroundColor Red
+    Write-Host "Reply: thread $ThreadId has the kind '$kind', which is not one this script may resolve (sonarcloud, gitleaks or bot). Run the script again without -Resolve; nothing was written." -ForegroundColor Red
     exit 1
 }
 
