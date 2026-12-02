@@ -27,7 +27,7 @@ A gate that fails or cannot check prints its checks text before its own output. 
 
 ### Artifact links in doc front matter point at files that exist
 
-- Clause: AI-SDLC
+- Clause: C15
 - Mode: Blocking
 - Runs in: pre-push hook, pull request action, local run
 - Script: `.claude/skills/ai-sdlc-gates/scripts/Check-ArtifactGraph.ps1`
@@ -66,7 +66,7 @@ A gate that fails or cannot check prints its checks text before its own output. 
 
 ### The agents file stays within its line and word limit
 
-- Clause: AI-SDLC
+- Clause: C17
 - Mode: Blocking
 - Runs in: pre-push hook, pull request action, local run
 - Runs locally when the change touches: `**/*.md`, or the skill or tool folder of its script
@@ -76,7 +76,7 @@ A gate that fails or cannot check prints its checks text before its own output. 
 
 ### Installed skills, agents and hooks in `.claude/` match the sync manifest, with nothing left over
 
-- Clause: AI-SDLC
+- Clause: C16
 - Mode: Blocking
 - Runs in: pre-push hook, pull request action, local run
 - Script: `.claude/skills/ai-sdlc-gates/scripts/Check-SyncManifest.ps1`
@@ -85,7 +85,7 @@ A gate that fails or cannot check prints its checks text before its own output. 
 
 ### Every local package in `apm.yml` and `apm.lock.yaml` is a folder that git tracks
 
-- Clause: AI-SDLC
+- Clause: C16
 - Mode: Blocking
 - Runs in: pre-push hook, pull request action, local run
 - Script: `.claude/skills/ai-sdlc-gates/scripts/Check-LocalPackages.ps1`
@@ -94,7 +94,7 @@ A gate that fails or cannot check prints its checks text before its own output. 
 
 ### The shared parts of the agents file match the installed packages
 
-- Clause: AI-SDLC
+- Clause: C12
 - Mode: Blocking
 - Runs in: pre-push hook, pull request action, local run
 - Runs locally when the change touches: `**/*.md`, `.claude/**`, `.gitignore`, or the skill or tool folder of its script
@@ -114,7 +114,7 @@ A gate that fails or cannot check prints its checks text before its own output. 
 
 ### Each skill has valid front matter, the standing rules and the failure-mode sections
 
-- Clause: AI-SDLC
+- Clause: C17
 - Mode: Blocking
 - Runs in: pre-push hook, pull request action, local run
 - Runs locally when the change touches: `.claude/**`, or the skill or tool folder of its script
@@ -124,7 +124,7 @@ A gate that fails or cannot check prints its checks text before its own output. 
 
 ### Each agent lists explicit read-only tools, a known persona and the standing rules
 
-- Clause: AI-SDLC
+- Clause: C17
 - Mode: Blocking
 - Runs in: pre-push hook, pull request action, local run
 - Runs locally when the change touches: `.claude/**`, or the skill or tool folder of its script
@@ -153,7 +153,7 @@ A gate that fails or cannot check prints its checks text before its own output. 
 
 ### A change to source also changes its mirrored tests and its docs
 
-- Clause: AI-SDLC
+- Clause: C04
 - Mode: Advisory
 - Runs in: pull request action (as a warning), local run
 - Script: `.claude/skills/ai-sdlc-gates/scripts/Check-ChangeCompleteness.ps1`
@@ -162,7 +162,7 @@ A gate that fails or cannot check prints its checks text before its own output. 
 
 ### The pull request names a story, and its description is not empty or cut off
 
-- Clause: AI-SDLC
+- Clause: C15
 - Mode: Blocking
 - Runs in: pre-push hook, pull request action, local run
 - Script: `.claude/skills/ai-sdlc-gates/scripts/Check-PrHygiene.ps1`
@@ -171,7 +171,7 @@ A gate that fails or cannot check prints its checks text before its own output. 
 
 ### A public repository holds no term from the private term list
 
-- Clause: AI-SDLC
+- Clause: C18
 - Mode: Blocking
 - Runs in: pre-push hook, pull request action, local run
 - Script: `.claude/skills/ai-sdlc-gates/scripts/Check-PrivateTerms.ps1`
@@ -256,7 +256,7 @@ A gate that fails or cannot check prints its checks text before its own output. 
 
 ### Allow rules of the installed packages are in `.claude/settings.json`
 
-- Clause: AI-SDLC
+- Clause: C12
 - Mode: Advisory
 - Runs in: pull request action (as a warning), local run
 - Script: `.claude/skills/ai-sdlc-gates/scripts/Sync-AllowRules.ps1`
@@ -288,7 +288,7 @@ A gate that fails or cannot check prints its checks text before its own output. 
 
 ### Components have no inline style block, I*State interface or DOCTYPE outside the app component, and attributes sit above members
 
-- Clause: AI-SDLC
+- Clause: RAZOR-01
 - Mode: Blocking
 - Runs in: pre-push hook, pull request action, local run
 - Script: `.claude/skills/razor-conventions/scripts/Check-RazorConventions.ps1`
@@ -340,7 +340,7 @@ A gate that fails or cannot check prints its checks text before its own output. 
 - Mode: Blocking
 - Runs in: pre-push hook, pull request action, local run
 - Script: `.claude/skills/dotnet-gates/scripts/Check-ApiPascalCase.ps1`
-- Checks: It scans the `JsonPropertyName` attributes under the source root and the property names in the specs, and fails on a snake_case or camelCase name. It skips external contract paths and system fields. Exit 2 means `paths.sourceRoot` is not set or the specs could not be parsed, and it never exits 3.
+- Checks: It scans the `JsonPropertyName` attributes under the source root and the property names in the specs, and fails on a snake_case or camelCase name. It skips external contract paths and system fields. It also gives advice, which never fails the gate, on a Newtonsoft.Json `JsonProperty` name that is not PascalCase and on serializer setup that renames properties. Exit 2 means `paths.sourceRoot` is not set or the specs could not be parsed, and it never exits 3.
 - Fix: Rename the wire name to PascalCase, or remove the attribute when it only repeats the property name.
 
 ### A project reference that the change adds is used in the code of the project
@@ -397,7 +397,7 @@ A gate that fails or cannot check prints its checks text before its own output. 
 - Mode: Blocking
 - Runs in: only when the run gets a coverage file
 - Script: `.claude/skills/dotnet-gates/scripts/Check-Coverage.ps1`
-- Checks: It reads the coverage file of the test run. It fails when line coverage drops below the baseline, or rises a point or more and the baseline file did not move. It does not check the 80% target on new code. Exit 2 means the coverage file is missing or the change could not be read, and it never exits 3.
+- Checks: It reads the coverage file of the test run, and does not check the 80% target on new code. It fails when line coverage drops below the baseline, or rises a point or more and the baseline file did not move. Exit 2 means the coverage file or the named baseline file is missing, or the change could not be read. Exit 3 means `aisdlc.json` names no `paths.coverageBaseline` here or at the base, and removing it fails.
 - Fix: Add tests to bring coverage back up, or set `lineCoveragePercent` in the baseline file to the figure that the gate prints.
 
 ## github-issues
@@ -422,14 +422,14 @@ A gate that fails or cannot check prints its checks text before its own output. 
 
 ## sonarcloud
 
-### MCP files hold the SonarQube token and organization as placeholders, never as values
+### MCP files hold the SonarQube token and organization, and every bearer token, as placeholders, never as values
 
 - Clause: C03
 - Mode: Blocking
 - Runs in: pre-push hook, pull request action, local run
 - Script: `.claude/skills/sonarcloud-mcp/scripts/Check-McpToken.ps1`
-- Checks: It reads `.mcp.json`, `.github/mcp.json` and `.vscode/mcp.json`, and fails when the `sonarqube` server sends a token value, an organization value or another variable name. It skips files that git ignores. Exit 2 means a file cannot be read or parsed, and exit 3 means there is no MCP file.
-- Fix: Replace the value with `${AISDLC_SONAR_MCP_TOKEN}` or `${AISDLC_SONAR_ORG}`, and replace a token that was committed.
+- Checks: It reads `.mcp.json`, `.github/mcp.json` and `.vscode/mcp.json`, and fails when the `sonarqube` server sends a token value, an organization value or another variable name. It also fails when any other server sends a bearer token that is written out, not a placeholder such as `${NAME}` or `${input:id}`. It skips files that git ignores. Exit 2 means a file cannot be read or parsed, and exit 3 means there is no MCP file.
+- Fix: Run the gate with `-Fix` for the `sonarqube` server, put a placeholder of your own on another server, and replace a committed token.
 
 ## Related
 

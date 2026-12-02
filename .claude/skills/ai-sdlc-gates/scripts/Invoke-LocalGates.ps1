@@ -42,8 +42,8 @@
     The name is a short statement of what passes. It holds no clause, no owner prefix and no note in
     brackets, and it is unique among all gates, because the runner matches a result to its gate by name.
     A name used twice fails both entries as a blocking failure. The clause lives only in "clause": a core
-    clause such as C06, a pack clause such as DOTNET-01, or AI-SDLC for a rule of the framework that no
-    clause holds. The run header shows it after the name.
+    clause such as C06 or a pack clause such as DOTNET-01. Only a repository gate may name AI-SDLC, for a
+    rule that no clause holds (ADR 0032 of AI.SDLC). The run header shows it after the name.
 
     "checks" and "fix" are required. A missing or empty value fails that gate as a blocking failure that
     names the field, and the gate is not run. "checks" is 2 to 4 short sentences: what the gate checks,

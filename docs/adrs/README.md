@@ -73,6 +73,8 @@ clear. The `adr-conventions` skill holds the full rules, and the `write-adr` ski
 | [0028](0028-a-repository-sets-its-dotnet-layer-order-and-a-new-reference-points-down.md) | A repository sets its .NET layer order, and a new reference points down | Accepted |
 | [0029](0029-standard-status-codes.md) | An API uses the standard status codes | Accepted |
 | [0030](0030-a-hook-signals-asks-or-refuses.md) | A hook signals, asks or refuses | Accepted |
+| [0031](0031-a-major-version-only-for-a-complete-overhaul.md) | A major version only for a complete overhaul | Accepted |
+| [0032](0032-every-shared-gate-names-a-real-clause.md) | Every shared gate names a real clause | Accepted |
 
 ## Related
 

@@ -71,6 +71,7 @@ The `security-reviewer` agent reads this section when a change touches a Razor f
 ## Sources
 
 - [Razor rules](references/razor.md) - every rule with its example and its reason.
+- [Blazor clauses](references/clauses.md) - clause RAZOR-01, which the gate keeps.
 - [CSS conventions](/.claude/skills/css-conventions/SKILL.md) - the style sheet of a component.
 - [JavaScript conventions](/.claude/skills/javascript-conventions/SKILL.md) - the JavaScript module of a component.
 - [Code conventions](/.claude/skills/code-conventions/SKILL.md) - the rules for every language.

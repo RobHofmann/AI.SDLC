@@ -2,7 +2,8 @@
 <#
 .SYNOPSIS
     Gate: the SonarQube MCP server sends `Bearer ${AISDLC_SONAR_MCP_TOKEN}`, never a token value, and
-    `${AISDLC_SONAR_ORG}`, never a written-out organization.
+    `${AISDLC_SONAR_ORG}`, never a written-out organization. No other MCP server sends a written-out
+    bearer token.
 
 .DESCRIPTION
     The sonarcloud pack ships the `sonarqube` MCP server with the header
@@ -22,6 +23,12 @@
     AISDLC_SONAR_ORG into .mcp.json too, and the organization name does not belong in a shared file.
     When AISDLC_SONAR_MCP_TOKEN or SONAR_TOKEN is set, the gate also fails on its value anywhere in
     those files. The SonarCloud scanner reads SONAR_TOKEN, and a person often holds the same token in both.
+
+    Every other MCP server in those files may not send a bearer token that is written out either. A
+    header whose value is `Bearer` and then anything but one placeholder fails, with the file, the server
+    and the header named. A placeholder is `${NAME}`, or `${env:NAME}` or `${input:id}` as VS Code reads
+    them. A token without the `Bearer` word, such as a Basic header, is not checked. -Fix cannot know the variable of another server, so a person
+    replaces that value by hand, and rotates the token when it was committed.
 
     The output never shows a token value. Exit 0 when every file is clean, 1 on a finding, 2 when a
     file could not be read, or could not be parsed as JSON, so nothing could be checked, and 3 (not
@@ -94,6 +101,23 @@ function Get-HeaderProblem {
     return 'holds a value, not the placeholder'
 }
 
+function Get-OtherServerProblem {
+    # A header value of Bearer and then anything but one placeholder is a written-out token. A placeholder
+    # is ${NAME}, or the ${env:NAME} and ${input:id} forms that VS Code reads in .vscode/mcp.json.
+    param([hashtable]$Servers)
+    # Only the exact name skips this check, so a server named SonarQube or SONARQUBE is still read.
+    foreach ($name in @($Servers.Keys | Where-Object { $_ -cne $serverName })) {
+        $server = $Servers[$name]
+        if ($server -isnot [hashtable] -or $server['headers'] -isnot [hashtable]) { continue }
+        foreach ($header in @($server['headers'].Keys)) {
+            $value = [string]$server['headers'][$header]
+            if ($value -match '^\s*Bearer\s+\S' -and $value -notmatch '^\s*Bearer\s+\$\{(?:env:|input:)?[A-Za-z_][\w.-]*\}\s*$') {
+                "the $name server sends a written-out bearer token in its $header header"
+            }
+        }
+    }
+}
+
 function Get-OrgKey {
     param([hashtable]$Headers)
     return @($Headers.Keys | Where-Object { $_ -ieq $orgHeader })[0]
@@ -114,6 +138,7 @@ foreach ($name in $tokenVariables) {
     if ($value -and $value.Length -ge $minTokenLength) { $tokens[$name] = $value }
 }
 $findings = [System.Collections.Generic.List[string]]::new()
+$otherFindings = [System.Collections.Generic.List[string]]::new()
 $unreadable = [System.Collections.Generic.List[string]]::new()
 $checked = 0
 
@@ -136,6 +161,8 @@ foreach ($relative in $mcpFiles) {
         $orgProblem = Get-OrgProblem $servers[$serverName]
         if ($orgProblem) { $fileFindings.Add("${relative}: the $serverName server $orgProblem.") }
     }
+    # -Fix cannot repair these, so they stay findings in both modes, in a list of their own.
+    if ($servers) { foreach ($problem in @(Get-OtherServerProblem $servers)) { $otherFindings.Add("${relative}: $problem.") } }
     $leakedNames = @($tokens.Keys | Where-Object { $text.Contains($tokens[$_]) })
     foreach ($name in $leakedNames) { $fileFindings.Add("${relative}: holds the value of $name.") }
     if ($fileFindings.Count -eq 0) { continue }
@@ -171,16 +198,20 @@ foreach ($reason in $unreadable) {
     Write-Host $reason -ForegroundColor Yellow
 }
 
-if ($findings.Count -gt 0) {
-    foreach ($finding in $findings) { Write-Host $finding -ForegroundColor Red }
-    $manual = @($findings | Where-Object { $_ -match 'is not a JSON object' }).Count
-    if ($findings.Count -gt $manual) {
+if ($findings.Count -gt 0 -or $otherFindings.Count -gt 0) {
+    foreach ($finding in @($findings) + @($otherFindings)) { Write-Host $finding -ForegroundColor Red }
+    $notObject = @($findings | Where-Object { $_ -match 'is not a JSON object' }).Count
+    $otherBearer = $otherFindings.Count
+    if ($findings.Count -gt $notObject) {
         Write-Host "FIX: Run pwsh .claude/skills/sonarcloud-mcp/scripts/Check-McpToken.ps1 -Fix. It writes $placeholder and $orgPlaceholder back. Your token stays in the variable $variable and your organization in AISDLC_SONAR_ORG, where the tools read them." -ForegroundColor Red
     }
-    if ($manual -gt 0) {
+    if ($notObject -gt 0) {
         Write-Host "FIX: Replace the $serverName server with a JSON object by hand. -Fix cannot change it." -ForegroundColor Red
     }
-    Write-Host 'If a token was committed or pushed, revoke it in SonarCloud (My Account, Security) and make a new one.' -ForegroundColor Red
+    if ($otherBearer -gt 0) {
+        Write-Host 'FIX: Replace each written-out bearer token by hand with a placeholder, such as "Bearer ${MY_SERVER_TOKEN}", and set that variable on your own machine. -Fix cannot know the variable name.' -ForegroundColor Red
+    }
+    Write-Host 'If a token was committed or pushed, revoke it where it was made (for SonarCloud: My Account, Security) and make a new one.' -ForegroundColor Red
     exit 1
 }
 if ($unreadable.Count -gt 0) {

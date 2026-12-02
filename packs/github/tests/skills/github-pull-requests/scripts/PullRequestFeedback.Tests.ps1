@@ -89,11 +89,11 @@ Describe 'The pull request feedback loop' {
                 $Thread | Add-Member -NotePropertyName lastComment -NotePropertyValue ([pscustomobject]@{ nodes = @([pscustomobject]@{ author = [pscustomobject]@{ __typename = $Type; login = $Login } }) })
                 $Thread
             }
-            $answered = Add-LastComment (New-Thread -Id 'T1' -Login 'review-helper' -Type 'Bot' -Content 'possible null reference') 'a-developer'
-            $other = Add-LastComment (New-Thread -Id 'T2' -Login 'review-helper' -Type 'Bot' -Content 'possible null reference') 'a-reviewer'
-            $own = Add-LastComment (New-Thread -Id 'T3' -Login 'review-helper' -Type 'Bot' -Content 'possible null reference') 'review-helper' 'Bot'
+            $answered = Add-LastComment -Thread (New-Thread -Id 'T1' -Login 'review-helper' -Type 'Bot' -Content 'possible null reference') -Login 'a-developer'
+            $other = Add-LastComment -Thread (New-Thread -Id 'T2' -Login 'review-helper' -Type 'Bot' -Content 'possible null reference') -Login 'a-reviewer'
+            $own = Add-LastComment -Thread (New-Thread -Id 'T3' -Login 'review-helper' -Type 'Bot' -Content 'possible null reference') -Login 'review-helper' -Type 'Bot'
             $none = New-Thread -Id 'T4' -Login 'review-helper' -Type 'Bot' -Content 'possible null reference'
-            $mine = Add-LastComment (New-Thread -Id 'T5' -Login 'a-developer' -Content 'note to self') 'a-developer'
+            $mine = Add-LastComment -Thread (New-Thread -Id 'T5' -Login 'a-developer' -Content 'note to self') -Login 'a-developer'
             $response = New-ThreadsResponse -Threads @($answered, $other, $own, $none, $mine)
             $response.data | Add-Member -NotePropertyName viewer -NotePropertyValue ([pscustomobject]@{ login = 'a-developer' })
 

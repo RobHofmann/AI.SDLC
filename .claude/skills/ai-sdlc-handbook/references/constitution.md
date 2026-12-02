@@ -13,7 +13,7 @@ code. A detailed convention belongs on a conventions page, and a single decision
 hook, skill, code review. The status is active, or deferred with the planned target. A deferred check
 is tracked debt, not a wish.
 
-**Version:** 1.4
+**Version:** 1.5
 
 ## Clause IDs
 
@@ -26,11 +26,12 @@ A clause ID says where a clause lives:
   `api-contract-conventions` skill. They cover the JSON wire format, thin controllers, project
   references and the shared parts. The bicep
   pack keeps BICEP-01 and BICEP-02 in the `references/clauses.md` page of its `bicep-conventions` skill.
+  The blazor pack keeps RAZOR-01 in the `references/clauses.md` page of its `razor-conventions` skill.
 - A **repository clause** carries the prefix of the repository, for example `APP-01`, and holds in that
   repository only. It lives in the repository's own constitution page (`paths.constitution` in
   `aisdlc.json`).
 
-The core clauses are numbered in order, C01 to C14. A new core clause takes the next free number. When a
+The core clauses are numbered in order, C01 to C18. A new core clause takes the next free number. When a
 clause leaves the core, its number is never given to another clause. The next new clause then takes the
 number after the highest one. Old ADRs, merged pull requests and issues keep the IDs they used.
 
@@ -81,7 +82,7 @@ clause in each session.
   are in `.claude/skills/ai-sdlc-gates/scripts/`. The pre-flight (`run-preflight`) scans the commits of
   the branch, and a finding outside the baseline is a FAIL row, so it writes no receipt - active.
   Where the sonarcloud pack is installed, `Check-McpToken.ps1` (blocking) fails an MCP file that holds
-  the SonarQube token or organization as a value - active.
+  the SonarQube token or organization as a value. It also fails a written-out bearer token of any other server - active.
 - **Short form:** No hardcoded secrets; use a secret store, configuration or the environment.
 
 ## C04: Test changed code, mirroring the test layout
@@ -132,11 +133,14 @@ clause in each session.
   shared composite action runs it, blocking, when the workflow passes the `coverage-file` input: an
   earlier test step writes the merged coverage file. The starter workflow of a new .NET
   repository does that. When the pre-flight has no coverage file, or no `dotnet-coverage` tool, its row is
-  a FAIL that names the fix, so it writes no receipt. A scoped local pre-flight shows the row as `N/A`;
+  a FAIL that names the fix, so it writes no receipt. With no `paths.coverageBaseline` the ratchet does not apply, and the row is `N/A`. A scoped local pre-flight shows the row as `N/A` too;
   `-Full` runs the ratchet. Always pass the run settings when you collect coverage. The code-quality service reports the
   >= 80% on new code; whether that blocks a merge is a setting of the repository and a team decision.
   Where the dotnet pack is installed, `Check-StoryTraits.ps1 -Strict` (blocking) fails an added test
   class or method with no Story trait or with a malformed story key - active.
+  The core gate `Check-ChangeCompleteness.ps1` (advisory) reports a changed source file with no change
+  in its mirrored test folder. It also reports a source area whose docs did not move, which C05 asks
+  for - active.
   `Check-TestShape.ps1` (advisory) reports an xUnit test method that the change adds or edits without
   its Arrange, Act and Assert markers in order - active. Code review - active for "tests exist". The
   line between own logic and framework behaviour is upheld in code review and by the `test-analyzer`
@@ -359,6 +363,60 @@ clause in each session.
   (advisory) - active. It reads both settings at the merge base, so a change cannot raise its own
   limit. Code review - active for the one-story part.
 - **Short form:** A pull request carries one story and stays below the size limit of the repository.
+
+## C15: A change traces to a story
+
+- **Statement:** Every pull request names the story it carries, by its key in the branch, the title or
+  the description. Its description says what the change does: it is not empty, not a copy of the title
+  and not cut short. A doc that names a story in its front matter is a node of the artifact graph. It
+  names its phase, every path it relates to exists, and each ADR or spec link carries its reason.
+- **Rationale:** A change without a story cannot be checked against what was asked. A broken link in the
+  artifact graph cuts the chain from the story to the decision and the docs, and nobody notices.
+- **Enforcement:** `.claude/skills/ai-sdlc-gates/scripts/Check-PrHygiene.ps1` (blocking, in the pull
+  request workflow) fails a pull request that names no story - active. It also fails a description
+  that is empty, repeats the title or is too short. `Check-ArtifactGraph.ps1` (blocking) fails a graph
+  node with a wrong story key or phase, a `relates` path that does not exist, or a missing reason -
+  active. Where the github-issues pack is installed, `Check-PrStoryContract.ps1` also needs a refined
+  story (C01) - active.
+- **Short form:** A change traces to a story, and the artifact links it rests on exist.
+
+## C16: Installed shared files stay as shipped
+
+- **Statement:** A repository installs the shared files of the AI-SDLC with APM, and nobody edits the
+  installed copy. A change to a shared file is made in AI.SDLC and arrives with a release. A local
+  package is a folder that git tracks.
+- **Rationale:** An edited copy drifts from its source without anyone noticing. The next update then
+  overwrites the edit, or the edit hides a fix that the release brings.
+- **Enforcement:** `Check-SyncManifest.ps1` (blocking) fails a `.claude/` file that differs from the sync
+  manifest, or one left over - active. `Check-LocalPackages.ps1` (blocking) fails a local package that is
+  not a folder git tracks - active. Hook - active: `Deny-SharedFileEdit.ps1` refuses an agent edit of an
+  installed file.
+- **Short form:** Installed shared files stay as shipped; change them at the source.
+
+## C17: A skill or agent keeps the shape of its kind
+
+- **Statement:** A skill under `.claude/skills` has the parts its kind needs. Its name matches its
+  folder, and its description stays within the limit of the skill pattern. Its links resolve, and it
+  holds the standing rules and its failure-mode sections. An agent under `.claude/agents` lists its tools, a
+  known persona and the standing rules, and only the listed writer agent may edit files. The agents
+  file stays within its line and word limit.
+- **Rationale:** An agent finds and loads a skill by its name and description. So a skill with the wrong
+  shape is not used, or used at the wrong moment. A long agents file is read in part, so a rule in it is
+  missed.
+- **Enforcement:** `Check-SkillHygiene.ps1`, `Check-AgentHygiene.ps1` and `Check-AgentsFileSize.ps1`
+  (blocking) in `Invoke-LocalGates.ps1` and in the pull request workflow - active.
+- **Short form:** A skill or agent keeps the shape of its kind, and the agents file stays small.
+
+## C18: A public repository holds no private information
+
+- **Statement:** In a public repository, no tracked file, commit message, branch name or pull request text
+  holds a term of the private term list. Such a term names a client, a server, a domain, an address or a
+  person.
+- **Rationale:** A public repository is read by anyone, and its history keeps a term after a later commit
+  removes it. A private name that gets out there is hard to take back.
+- **Enforcement:** `Check-PrivateTerms.ps1` (blocking) checks the change against the private term list,
+  which lives outside the repository, and never prints a term - active.
+- **Short form:** A public repository holds no private information.
 
 ## Related
 

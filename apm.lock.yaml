@@ -205,18 +205,18 @@ dependencies:
     .claude/agents/spec-reviewer.md: sha256:dc57ee27f58e06287ae1dd029a2e3393cb2e8c84a80eebc887a7937198a10535
     .claude/agents/substrate-walker.md: sha256:1b94bb46ecb6cc7105bde55c4cf000da36b425349033d89e5936bfb793ad88d7
     .claude/agents/test-analyzer.md: sha256:1bbb656c14e6f40f51b1a6e9a986c5944192670300b6dbe785721d111e6c5a5e
-    .claude/skills/add-gate/SKILL.md: sha256:df3c8f0ebdec7d12997d3f38dd5999a982c19bfe23d84a60951053723067e3ec
+    .claude/skills/add-gate/SKILL.md: sha256:b85d23558a1d8fb41f2f20d5f2ffe8c7026d058137f2bab8b9e9e1a21f31aa27
     .claude/skills/adopt-docs/SKILL.md: sha256:fc17bd81e7c3f1225d2ce72bc05c9d0ed437ffe66fe557b0dc8371991151b81f
     .claude/skills/adopt-docs/scripts/Get-FolderFacts.ps1: sha256:284192c11c55902839adadee0dfbb8e4a6c6c700f35fba4d31e84128d9d5fb2b
     .claude/skills/adopt-docs/scripts/New-DocCandidate.ps1: sha256:b4640636c67d330220ed71b2a2c26c1801f37bc8a9d8c9eb987ed93561d9017b
     .claude/skills/adopt-docs/scripts/Repair-DocsWiki.ps1: sha256:e9f995ae1ed3ff2718f3783e14758d549eda1cc1832ac3d003cfdcff15398361
     .claude/skills/adopt-docs/scripts/Test-DocCandidate.ps1: sha256:0c54a3f64241f5a7af12f552dde3dee7b844fad0f88db2980ce87eca42431946
     .claude/skills/adr-conventions/SKILL.md: sha256:aca373e0313ffe0e09341beb5cc306452faf6001bede64c922f89f47a3546ea1
-    .claude/skills/ai-sdlc-gates/SKILL.md: sha256:9a7fed3752ae8cba4e5ad79c7a6e6b6b4e7bd7ca9e6703ae1354ab1a0d3ec998
+    .claude/skills/ai-sdlc-gates/SKILL.md: sha256:e90f7325df16bab1e2351ee46d69974fb71440544d977040c4a62dc360545952
     .claude/skills/ai-sdlc-gates/assets/actions/ai-sdlc-pr/action.yml: sha256:8179e00af0a43269c330bc8c38ae3b5b54802d666a5654f744c9d27147181c1d
     .claude/skills/ai-sdlc-gates/assets/agents-core.md: sha256:49f67b4dff1b9114c2d1459ca85c52392a644eef3fee7447cddccf3deed9bde9
-    .claude/skills/ai-sdlc-gates/gates.json: sha256:92e5c99dccba505840f6912e56f7fa65643e011d25c74de0661b6d7d878588ee
-    .claude/skills/ai-sdlc-gates/references/gate-catalog.md: sha256:93697fb8100bffff7db95f30e028d27be4f36ec9e82eedd5d3f3db03db6c2d6b
+    .claude/skills/ai-sdlc-gates/gates.json: sha256:3e838f9fd4d12fe899b56d29c5171fee3bb8f6e8cda1d7c20d8fdfa7f1bcf1b0
+    .claude/skills/ai-sdlc-gates/references/gate-catalog.md: sha256:02fb3ea9bcb9d6d2540567b77c0cd9f738dc8dfe82f2a007b87af57949de53b1
     .claude/skills/ai-sdlc-gates/references/helper-scripts.md: sha256:a3275e88d32adfb7b031d04fc8c9e8e57ec47b60c9d21b41d7164eee2fcd3194
     .claude/skills/ai-sdlc-gates/scripts/AiSdlcConfig.psm1: sha256:ba6c5a461396c9aee544ccb71b04f96d8351191893ea7e4a3176449d03b539c5
     .claude/skills/ai-sdlc-gates/scripts/Build-DocsIndex.ps1: sha256:49b4b461ff39fd8559899522d46edec367296523f6466be57744e9ddaec2236c
@@ -251,7 +251,7 @@ dependencies:
     .claude/skills/ai-sdlc-gates/scripts/Install-Apm.ps1: sha256:1afa7c30042fb04c12a9ee6b2ffe43292b1c4aa56033ac497cd91d3671896247
     .claude/skills/ai-sdlc-gates/scripts/Install-Gitleaks.ps1: sha256:1cb870d15a2728d5c17d1873543611c51d3786787ecc31b4ff5539bc02a2a60d
     .claude/skills/ai-sdlc-gates/scripts/Invoke-Gate.ps1: sha256:b8434a75439b6275930fb402de430ab28a087e85d17e3837b62a4e58bc82d19f
-    .claude/skills/ai-sdlc-gates/scripts/Invoke-LocalGates.ps1: sha256:240cb30ceea47719bc89700fb848e6cb329280e93748e0ca3780a3d551619d0c
+    .claude/skills/ai-sdlc-gates/scripts/Invoke-LocalGates.ps1: sha256:42d08ce87cb679e65c63d8300831a16b1b31e59df807213a71db81cf42e280b6
     .claude/skills/ai-sdlc-gates/scripts/Invoke-PesterGate.ps1: sha256:9fa43e35a325e9fca4c15aae76a13ebcff68f3ed8e18c46233bf7d5a077355cd
     .claude/skills/ai-sdlc-gates/scripts/Invoke-Preflight.ps1: sha256:e2ceb172632d289699a49c3eccb539c5b0f766ce1b5264c6f0f1bf215f50ebd6
     .claude/skills/ai-sdlc-gates/scripts/PreflightReceipt.psm1: sha256:86cc7ddf7fe0c7e4de52825dac1b719f5ec60be581772c3f6588447fddc7ed0e
@@ -269,13 +269,13 @@ dependencies:
     .claude/skills/ai-sdlc-gates/scripts/gitleaks-rules.json: sha256:6a8a75c5dbcf2378a1c52d046e34ce275aac7ce08a0ae61408d25c18e1e27014
     .claude/skills/ai-sdlc-gates/scripts/gitleaks-version.json: sha256:c54acb854f87a1bbdf0e90c670b72b5de3cd37f7e460d82eca599c3c7af23a84
     .claude/skills/ai-sdlc-gates/skill-catalog.json: sha256:6d550cc9d045d2f3fb2a65562b654c3c1312c65325147d172c76e309af5309e2
-    .claude/skills/ai-sdlc-gates/sync-manifest.json: sha256:066be4a830e3a68f4f928d7e7064c0361220d6ba52adf5c2e230463d7fce1ce9
+    .claude/skills/ai-sdlc-gates/sync-manifest.json: sha256:43282ee28fcfbbf6b592dd1086a0c39682af538d5edfe79e51eb7cb6a94d60b4
     .claude/skills/ai-sdlc-handbook/SKILL.md: sha256:6c837a132a83b06a42533324ce699e407ebcb8caea1dac41afde172534d1dae2
     .claude/skills/ai-sdlc-handbook/references/README.md: sha256:b6796dbc4eff0ddcabe3b909cbac330acdc622473e75892ed586f0f8ca52b05a
     .claude/skills/ai-sdlc-handbook/references/artifact-graph.md: sha256:3f1c1e809aaa0dc040bb9aa8bfd962d1c99322263b6189cca06b545d897289b3
     .claude/skills/ai-sdlc-handbook/references/autolearn.md: sha256:f24e6f4bc651670e6ca4790a1db9ccb26a168d7b0ed178ffffdb80c06303a216
     .claude/skills/ai-sdlc-handbook/references/comments.md: sha256:90cf34c1c4116e566fce2d1f6d00af5c4024c0544303639213812d18678735af
-    .claude/skills/ai-sdlc-handbook/references/constitution.md: sha256:ce6c9b25f57a787137b4a7c6cf98cd07e8b4c14f82a458d2d2ff35278e93fc0b
+    .claude/skills/ai-sdlc-handbook/references/constitution.md: sha256:dad1c3488818bf25832d1bf590a672fecd3dfe6c3285460f4e22de9547e68cfb
     .claude/skills/ai-sdlc-handbook/references/consumer-own.md: sha256:64321f5c9d8e5b43fcac9c48af14b8336e00cdce1c278aaa593249d084a0b6c8
     .claude/skills/ai-sdlc-handbook/references/context-management.md: sha256:258054a51cc67bed8238cd72bd0c094932e196fdc5d56889a20deec7b7bc525b
     .claude/skills/ai-sdlc-handbook/references/docs-wiki.md: sha256:67b956c142724d4a4e8752502922f4854610cbdef4638509c0e5329bd138cb13
@@ -344,7 +344,7 @@ dependencies:
     .claude/skills/test-skills/scripts/Get-SkillUsage.ps1: sha256:ad13fd603f1bef33e739684bf28f81aae7bacf5ea91c00f5f3d73c931d6de66d
     .claude/skills/test-skills/scripts/Invoke-CopilotRouting.ps1: sha256:5712eb35b16310600f07bc96b7b3a84b300028abd5cb8e28766d6c119bb9c475
     .claude/skills/update-ai-sdlc/SKILL.md: sha256:a4ddb692223232b7f0e461967cece7b48bc6458ba8f66a1754cf576e6dabe8f6
-    .claude/skills/update-constitution/SKILL.md: sha256:6e7cdf18aac843e66318b2cd59b2b5d45fc95b1e27421722a049fcb2c93253b6
+    .claude/skills/update-constitution/SKILL.md: sha256:737bb637c2acdfd3fe5e8787d5f146ac914d34bd91749f9e33989e59be4eccb9
     .claude/skills/wait-what/LICENSE-upstream.md: sha256:8697e34fbb9e9284f41a53ceaeb6fd960ae334ddd85a87ad55094136f60c099d
     .claude/skills/wait-what/SKILL.md: sha256:cc1b4bcf7b7ff98e5e89c15bb5e833af09cb2fe0be6578e21260647c642fed0a
     .claude/skills/walk-substrate/SKILL.md: sha256:5780d060f8981b11089b1244c24dac7c817f0e61cf3e8457dcbf6f8afad6078e
@@ -602,7 +602,7 @@ deployments:
   owners:
   - ./core
   active_owner: ./core
-  content_hash: sha256:df3c8f0ebdec7d12997d3f38dd5999a982c19bfe23d84a60951053723067e3ec
+  content_hash: sha256:b85d23558a1d8fb41f2f20d5f2ffe8c7026d058137f2bab8b9e9e1a21f31aa27
 - kind: project-relative
   target: claude
   value: .claude/skills/adopt-docs
@@ -692,7 +692,7 @@ deployments:
   owners:
   - ./core
   active_owner: ./core
-  content_hash: sha256:9a7fed3752ae8cba4e5ad79c7a6e6b6b4e7bd7ca9e6703ae1354ab1a0d3ec998
+  content_hash: sha256:e90f7325df16bab1e2351ee46d69974fb71440544d977040c4a62dc360545952
 - kind: project-relative
   target: claude
   value: .claude/skills/ai-sdlc-gates/assets/actions/ai-sdlc-pr/action.yml
@@ -719,7 +719,7 @@ deployments:
   owners:
   - ./core
   active_owner: ./core
-  content_hash: sha256:92e5c99dccba505840f6912e56f7fa65643e011d25c74de0661b6d7d878588ee
+  content_hash: sha256:3e838f9fd4d12fe899b56d29c5171fee3bb8f6e8cda1d7c20d8fdfa7f1bcf1b0
 - kind: project-relative
   target: claude
   value: .claude/skills/ai-sdlc-gates/references/gate-catalog.md
@@ -728,7 +728,7 @@ deployments:
   owners:
   - ./core
   active_owner: ./core
-  content_hash: sha256:93697fb8100bffff7db95f30e028d27be4f36ec9e82eedd5d3f3db03db6c2d6b
+  content_hash: sha256:02fb3ea9bcb9d6d2540567b77c0cd9f738dc8dfe82f2a007b87af57949de53b1
 - kind: project-relative
   target: claude
   value: .claude/skills/ai-sdlc-gates/references/helper-scripts.md
@@ -1043,7 +1043,7 @@ deployments:
   owners:
   - ./core
   active_owner: ./core
-  content_hash: sha256:240cb30ceea47719bc89700fb848e6cb329280e93748e0ca3780a3d551619d0c
+  content_hash: sha256:42d08ce87cb679e65c63d8300831a16b1b31e59df807213a71db81cf42e280b6
 - kind: project-relative
   target: claude
   value: .claude/skills/ai-sdlc-gates/scripts/Invoke-PesterGate.ps1
@@ -1205,7 +1205,7 @@ deployments:
   owners:
   - ./core
   active_owner: ./core
-  content_hash: sha256:066be4a830e3a68f4f928d7e7064c0361220d6ba52adf5c2e230463d7fce1ce9
+  content_hash: sha256:43282ee28fcfbbf6b592dd1086a0c39682af538d5edfe79e51eb7cb6a94d60b4
 - kind: project-relative
   target: claude
   value: .claude/skills/ai-sdlc-handbook
@@ -1268,7 +1268,7 @@ deployments:
   owners:
   - ./core
   active_owner: ./core
-  content_hash: sha256:ce6c9b25f57a787137b4a7c6cf98cd07e8b4c14f82a458d2d2ff35278e93fc0b
+  content_hash: sha256:dad1c3488818bf25832d1bf590a672fecd3dfe6c3285460f4e22de9547e68cfb
 - kind: project-relative
   target: claude
   value: .claude/skills/ai-sdlc-handbook/references/consumer-own.md
@@ -2393,7 +2393,7 @@ deployments:
   owners:
   - ./core
   active_owner: ./core
-  content_hash: sha256:6e7cdf18aac843e66318b2cd59b2b5d45fc95b1e27421722a049fcb2c93253b6
+  content_hash: sha256:737bb637c2acdfd3fe5e8787d5f146ac914d34bd91749f9e33989e59be4eccb9
 - kind: project-relative
   target: claude
   value: .claude/skills/wait-what

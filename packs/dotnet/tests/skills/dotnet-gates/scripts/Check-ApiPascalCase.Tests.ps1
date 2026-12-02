@@ -279,4 +279,94 @@ public class Dto
         $result.ExitCode | Should -Be 0
         $result.Output | Should -Match 'DOTNET-01 OK'
     }
+
+    Context 'Part C gives advice and never fails the gate' {
+        It 'reports a Newtonsoft.Json name that is not PascalCase: <Case>' -Tag '#141' -TestCases @(
+            @{ Case = 'positional'; Attribute = '[JsonProperty("customer_name")]'; Class = 'snake_case' }
+            @{ Case = 'named'; Attribute = '[JsonProperty(PropertyName = "customerName")]'; Class = 'camelCase' }
+        ) {
+            New-CsFile -RepoRoot $script:Root -RelativePath 'Demo/src/Shared.Demo/Dto.cs' -Content @"
+public class Dto
+{
+    $Attribute
+    public string CustomerName { get; set; }
+}
+"@
+
+            $result = Invoke-Gate -RepoRoot $script:Root
+
+            $result.ExitCode | Should -Be 0 -Because 'advice never fails the gate'
+            $result.Output | Should -Match "Part C ADVICE \(1\)"
+            $result.Output | Should -Match "Dto\.cs:3  \[$Class\] a Newtonsoft\.Json"
+        }
+
+        It 'reports serializer setup that renames PascalCase properties: <Case>' -Tag '#141' -TestCases @(
+            @{ Case = 'a camelCase naming policy'; Code = 'options.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;' }
+            @{ Case = 'the web defaults'; Code = 'var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);' }
+            @{ Case = 'a Newtonsoft camelCase resolver'; Code = 'settings.ContractResolver = new CamelCasePropertyNamesContractResolver();' }
+        ) {
+            New-CsFile -RepoRoot $script:Root -RelativePath 'Demo/src/Api.Demo/Setup.cs' -Content "public static class Setup { public static void Run() { $Code } }"
+
+            $result = Invoke-Gate -RepoRoot $script:Root
+
+            $result.ExitCode | Should -Be 0
+            $result.Output | Should -Match 'Part C ADVICE \(1\)'
+            $result.Output | Should -Match 'Setup\.cs:1'
+        }
+
+        It 'reports MVC controllers without PropertyNamingPolicy = null, and is quiet once the code sets it' -Tag '#141' {
+            New-CsFile -RepoRoot $script:Root -RelativePath 'Demo/src/Api.Demo/Program.cs' -Content "var builder = WebApplication.CreateBuilder(args);`nbuilder.Services.AddControllers();"
+
+            $before = Invoke-Gate -RepoRoot $script:Root
+
+            $before.ExitCode | Should -Be 0
+            $before.Output | Should -Match 'Program\.cs:2  registers MVC controllers'
+
+            New-CsFile -RepoRoot $script:Root -RelativePath 'Demo/src/Api.Demo/Program.cs' -Content "var builder = WebApplication.CreateBuilder(args);`nbuilder.Services.AddControllers().AddJsonOptions(o => o.JsonSerializerOptions.PropertyNamingPolicy = null);"
+
+            $after = Invoke-Gate -RepoRoot $script:Root
+
+            $after.Output | Should -Match 'Part C OK'
+        }
+
+        It 'keeps the gate failing on a Part A finding when Part C also has advice' -Tag '#141' {
+            New-CsFile -RepoRoot $script:Root -RelativePath 'Demo/src/Shared.Demo/Dto.cs' -Content @'
+public class Dto
+{
+    [JsonPropertyName("customer_name")]
+    public string Name { get; set; }
+    [JsonProperty("order_id")]
+    public string OrderId { get; set; }
+}
+'@
+
+            $result = Invoke-Gate -RepoRoot $script:Root
+
+            $result.ExitCode | Should -Be 1
+            $result.Output | Should -Match 'Part A FAILED'
+            $result.Output | Should -Match 'Part C ADVICE'
+        }
+
+        It 'gives no advice on a comment line, or on web defaults that set PropertyNamingPolicy = null on the same line' -Tag '#141' {
+            New-CsFile -RepoRoot $script:Root -RelativePath 'Demo/src/Api.Demo/Setup.cs' -Content @'
+public static class Setup
+{
+    // Never use JsonNamingPolicy.CamelCase here.
+    public static JsonSerializerOptions Options = new JsonSerializerOptions(JsonSerializerDefaults.Web) { PropertyNamingPolicy = null };
+}
+'@
+
+            $result = Invoke-Gate -RepoRoot $script:Root
+
+            $result.Output | Should -Match 'Part C OK'
+        }
+
+        It 'skips the external-contract paths in Part C too' -Tag '#141' {
+            New-CsFile -RepoRoot $script:Root -RelativePath 'Demo/src/Shared.Network/Dto.cs' -Content "public class Dto { [JsonProperty(`"order_id`")] public string OrderId { get; set; } }"
+
+            $result = Invoke-Gate -RepoRoot $script:Root
+
+            $result.Output | Should -Match 'Part C OK'
+        }
+    }
 }

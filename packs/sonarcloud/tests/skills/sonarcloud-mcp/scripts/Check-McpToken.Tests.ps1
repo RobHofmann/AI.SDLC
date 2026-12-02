@@ -172,6 +172,86 @@ Describe 'Check-McpToken' {
         $r.Output | Should -Not -Match 'squ_scannervalue42'
     }
 
+    It 'fails a written-out bearer token on any other MCP server, names the file, server and header, and never shows it' -Tag '#135' {
+        Set-McpFile -Extra @{ tracker = [ordered]@{ type = 'http'; url = 'https://example.org/mcp'; headers = [ordered]@{ Authorization = 'Bearer ghp_abcdef0123456789' } } } | Out-Null
+
+        $r = Invoke-Gate
+
+        $r.ExitCode | Should -Be 1
+        $r.Output | Should -Match '\.mcp\.json: the tracker server sends a written-out bearer token in its Authorization header'
+        $r.Output | Should -Match '(?m)^FIX: Replace each written-out bearer token by hand'
+        $r.Output | Should -Not -Match 'ghp_abcdef0123456789'
+    }
+
+    It 'passes another MCP server whose bearer value is a placeholder: <Value>' -Tag '#135' -ForEach @(
+        @{ Value = 'Bearer ${TRACKER_TOKEN}' }
+        @{ Value = 'Bearer ${env:TRACKER_TOKEN}' }
+        @{ Value = 'Bearer ${input:tracker-token}' }
+    ) {
+        Set-McpFile -Extra @{ tracker = [ordered]@{ type = 'http'; url = 'https://example.org/mcp'; headers = [ordered]@{ Authorization = $Value; 'X-Other' = 'plain value' } } } | Out-Null
+
+        $r = Invoke-Gate
+
+        $r.ExitCode | Should -Be 0 -Because $r.Output
+    }
+
+    It 'fails a written-out bearer token on a server named <Name>, which is not the exact sonarqube name' -Tag '#135' -ForEach @(
+        @{ Name = 'SonarQube' }
+        @{ Name = 'SONARQUBE' }
+    ) {
+        $file = Join-Path $script:Root '.mcp.json'
+        Set-Content -LiteralPath $file -Encoding utf8 -Value (ConvertTo-Json -Depth 10 -InputObject ([ordered]@{ mcpServers = [ordered]@{ $Name = [ordered]@{ type = 'http'; url = 'https://example.org/mcp'; headers = [ordered]@{ Authorization = 'Bearer squ_0123456789abcdef' } } } }))
+
+        $r = Invoke-Gate
+
+        $r.ExitCode | Should -Be 1 -Because $r.Output
+        $r.Output | Should -Not -Match 'squ_0123456789abcdef'
+    }
+
+    It 'fails a written-out bearer token in another form: <Value>' -Tag '#135' -ForEach @(
+        @{ Value = 'bearer ghp_abcdef0123456789' }
+        @{ Value = 'Bearer   ghp_abcdef0123456789' }
+        @{ Value = 'Bearer ${TRACKER_TOKEN} ghp_abcdef0123456789' }
+    ) {
+        Set-McpFile -Extra @{ tracker = [ordered]@{ type = 'http'; url = 'https://example.org/mcp'; headers = [ordered]@{ Authorization = $Value } } } | Out-Null
+
+        $r = Invoke-Gate
+
+        $r.ExitCode | Should -Be 1
+        $r.Output | Should -Not -Match 'ghp_abcdef0123456789'
+    }
+
+    It 'fixes the sonarqube server with -Fix and keeps the other server a finding, when both are wrong' -Tag '#135' {
+        $file = Set-McpFile -Authorization 'Bearer squ_0123456789abcdef' -Extra @{ tracker = [ordered]@{ type = 'http'; url = 'https://example.org/mcp'; headers = [ordered]@{ Authorization = 'Bearer ghp_abcdef0123456789' } } }
+
+        $before = Invoke-Gate
+        $fixed = Invoke-Gate -Extra @{ Fix = $true }
+
+        $before.Output | Should -Match '(?m)^FIX: Run pwsh'
+        $before.Output | Should -Match '(?m)^FIX: Replace each written-out bearer token'
+        $fixed.ExitCode | Should -Be 1
+        $fixed.Output | Should -Not -Match '(?m)^FIX: Run pwsh'
+        $json = Get-Content -LiteralPath $file -Raw | ConvertFrom-Json -AsHashtable
+        $json.mcpServers.sonarqube.headers.Authorization | Should -BeExactly 'Bearer ${AISDLC_SONAR_MCP_TOKEN}'
+    }
+
+    It 'keeps a written-out bearer token on another server a finding after -Fix, because -Fix cannot name its variable' -Tag '#135' {
+        $file = Set-McpFile -Extra @{ tracker = [ordered]@{ type = 'http'; url = 'https://example.org/mcp'; headers = [ordered]@{ Authorization = 'Bearer ghp_abcdef0123456789' } } }
+
+        $r = Invoke-Gate -Extra @{ Fix = $true }
+
+        $r.ExitCode | Should -Be 1
+        $r.Output | Should -Not -Match 'ghp_abcdef0123456789'
+        Get-Content -LiteralPath $file -Raw | Should -Match 'Bearer ghp_abcdef0123456789' -Because '-Fix leaves the other server alone'
+    }
+
+    It 'skips another server in a file that git ignores' -Tag '#135' {
+        Set-McpFile -Path '.vscode/mcp.json' -Key 'servers' -Extra @{ tracker = [ordered]@{ type = 'http'; url = 'https://example.org/mcp'; headers = [ordered]@{ Authorization = 'Bearer ghp_abcdef0123456789' } } } | Out-Null
+        Set-Content -LiteralPath (Join-Path $script:Root '.gitignore') -Value '.vscode/' -Encoding utf8
+
+        (Invoke-Gate).ExitCode | Should -Be 3
+    }
+
     It 'checks .github/mcp.json and the servers key of .vscode/mcp.json too' {
         Set-McpFile -Path '.github/mcp.json' | Out-Null
         Set-McpFile -Path '.vscode/mcp.json' -Key 'servers' -Authorization 'Bearer squ_0123456789abcdef' | Out-Null

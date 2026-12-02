@@ -22,8 +22,8 @@ Describe 'Every gate is named for what passes, carries one clause, and says what
         Import-Module (Join-Path $PSScriptRoot 'GateContractTestHarness.psm1') -Force
         $script:SourceRoot = Find-ContractSourceRoot -From $PSScriptRoot
 
-        # The one value that is not a clause ID: a rule of the framework itself that no clause holds,
-        # such as the sync manifest or a pack convention with no clause page yet.
+        # The one value that is not a clause ID. Only a repository gate may still name the marker, and
+        # every gate that a package ships names a real clause (ADR 0032).
         $script:FrameworkClause = 'AI-SDLC'
 
         function Get-AllowedClause {
@@ -43,7 +43,7 @@ Describe 'Every gate is named for what passes, carries one clause, and says what
         }
 
         function Get-GateNameProblem {
-            param([string]$Name, [string]$Clause, [string[]]$AllowedClause, [string[]]$AllNames)
+            param([string]$Name, [string]$Clause, [string[]]$AllowedClause, [string[]]$AllNames, [switch]$Shared)
             $problems = [System.Collections.Generic.List[string]]::new()
             if ([string]::IsNullOrWhiteSpace($Name)) { $problems.Add('the name is empty'); return @($problems) }
             if ($Name -match '^(?:C\d{2}|[A-Z]+-\d{2})\b') { $problems.Add('the name starts with a clause') }
@@ -53,6 +53,7 @@ Describe 'Every gate is named for what passes, carries one clause, and says what
             if (@($AllNames | Where-Object { $_ -ceq $Name }).Count -gt 1) { $problems.Add('the name is used by more than one gate') }
             if ([string]::IsNullOrWhiteSpace($Clause)) { $problems.Add('the entry has no clause') }
             elseif ($Clause -cnotin $AllowedClause) { $problems.Add("the clause '$Clause' is not a constitution clause, a pack clause or AI-SDLC") }
+            elseif ($Shared -and $Clause -ceq $script:FrameworkClause) { $problems.Add("a gate that a package ships names the marker $script:FrameworkClause; name the clause that states its rule (ADR 0032)") }
             return @($problems)
         }
 
@@ -128,6 +129,22 @@ Describe 'Every gate is named for what passes, carries one clause, and says what
         It 'accepts a short statement of what passes, with an allowed clause' -Tag '#47' {
             @(Get-GateNameProblem -Name 'Docs hold no em-dash characters' -Clause 'C06' -AllowedClause @('C06') -AllNames @('Docs hold no em-dash characters')) | Should -BeNullOrEmpty
         }
+
+        It 'flags the marker on a gate that a package ships, and allows it on a repository gate' -Tag '#140' {
+            $shared = @(Get-GateNameProblem -Name 'Docs read well' -Clause 'AI-SDLC' -AllowedClause @('C06', 'AI-SDLC') -AllNames @('Docs read well') -Shared)
+            $repo = @(Get-GateNameProblem -Name 'Docs read well' -Clause 'AI-SDLC' -AllowedClause @('C06', 'AI-SDLC') -AllNames @('Docs read well'))
+
+            ($shared -join '; ') | Should -Match 'names the marker AI-SDLC'
+            $repo | Should -BeNullOrEmpty
+        }
+
+        It 'reads the new core clauses and the Razor pack clause' -Tag '#140' -Skip:$skip {
+            foreach ($clause in 'C15', 'C16', 'C17', 'C18', 'RAZOR-01') { $script:Allowed | Should -Contain $clause }
+        }
+
+        It 'finds no gate that a package ships with the marker' -Tag '#140' -Skip:$skip {
+            @($script:Entries | Where-Object { $_.File -ne 'aisdlc.json' -and $_.Clause -ceq $script:FrameworkClause } | ForEach-Object Name) | Should -BeNullOrEmpty
+        }
     }
 
     Context 'the checks and fix texts' {
@@ -183,7 +200,7 @@ Describe 'Every gate is named for what passes, carries one clause, and says what
 
         It '<Name> (<File>) holds no clause, owner prefix, bracketed note or duplicate, and has an allowed clause' -Tag '#47' -Skip:$skip -ForEach $gates {
             $entries = @($script:Entries | Where-Object { $_.Name -ceq $Name })
-            $problems = @($entries | ForEach-Object { Get-GateNameProblem -Name $_.Name -Clause $_.Clause -AllowedClause $script:Allowed -AllNames $script:AllNames })
+            $problems = @($entries | ForEach-Object { Get-GateNameProblem -Name $_.Name -Clause $_.Clause -AllowedClause $script:Allowed -AllNames $script:AllNames -Shared:($_.File -ne 'aisdlc.json') })
 
             $problems | Should -BeNullOrEmpty -Because ($problems -join '; ')
         }
