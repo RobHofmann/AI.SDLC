@@ -74,6 +74,13 @@ jobs:
           if ($needPester) { Install-Module Pester -RequiredVersion $pester -Force -Scope CurrentUser -SkipPublisherCheck }
           if ($needYaml) { Install-Module powershell-yaml -RequiredVersion $yaml -Force -Scope CurrentUser }
 
+      # GateOverlap.Tests.ps1 under core runs the C03 secret scan on a known fault and on every other
+      # fault. Without gitleaks that gate cannot check, and its part of the test is skipped.
+      - name: "Install gitleaks (pinned release, SHA-256 checked)"
+        if: ${{ matrix.folder == 'core' }}
+        shell: pwsh
+        run: ./core/.apm/skills/ai-sdlc-gates/scripts/Install-Gitleaks.ps1
+
       - name: "Pester: share ${{ matrix.shard }} of ${{ matrix.shards }} of the test files under ${{ matrix.folder }}, each in its own process"
         shell: pwsh
         run: ./tools/Invoke-PesterParallel.ps1 -RepoRoot "$env:GITHUB_WORKSPACE" -Path "${{ matrix.folder }}" -Shards ${{ matrix.shards }} -Shard ${{ matrix.shard }} -PesterVersion "$env:PESTER_VERSION" -CoverageFile "$env:RUNNER_TEMP/coverage/coverage.xml" -Ci

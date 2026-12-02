@@ -3,7 +3,7 @@ apm_version: 0.31.0
 dependencies:
 - repo_url: _local/core
   name: ai-sdlc-core
-  version: 2.3.0
+  version: 2.4.0
   package_type: apm_package
   deployed_files:
   - .claude/agents/architect.md
@@ -205,7 +205,7 @@ dependencies:
     .claude/agents/spec-reviewer.md: sha256:dc57ee27f58e06287ae1dd029a2e3393cb2e8c84a80eebc887a7937198a10535
     .claude/agents/substrate-walker.md: sha256:1b94bb46ecb6cc7105bde55c4cf000da36b425349033d89e5936bfb793ad88d7
     .claude/agents/test-analyzer.md: sha256:1bbb656c14e6f40f51b1a6e9a986c5944192670300b6dbe785721d111e6c5a5e
-    .claude/skills/add-gate/SKILL.md: sha256:b85d23558a1d8fb41f2f20d5f2ffe8c7026d058137f2bab8b9e9e1a21f31aa27
+    .claude/skills/add-gate/SKILL.md: sha256:01063c44238491264b8c2a9ef39e10b730f02135de9953f26a4118a929feba5b
     .claude/skills/adopt-docs/SKILL.md: sha256:fc17bd81e7c3f1225d2ce72bc05c9d0ed437ffe66fe557b0dc8371991151b81f
     .claude/skills/adopt-docs/scripts/Get-FolderFacts.ps1: sha256:284192c11c55902839adadee0dfbb8e4a6c6c700f35fba4d31e84128d9d5fb2b
     .claude/skills/adopt-docs/scripts/New-DocCandidate.ps1: sha256:b4640636c67d330220ed71b2a2c26c1801f37bc8a9d8c9eb987ed93561d9017b
@@ -217,7 +217,7 @@ dependencies:
     .claude/skills/ai-sdlc-gates/assets/agents-core.md: sha256:49f67b4dff1b9114c2d1459ca85c52392a644eef3fee7447cddccf3deed9bde9
     .claude/skills/ai-sdlc-gates/gates.json: sha256:3e838f9fd4d12fe899b56d29c5171fee3bb8f6e8cda1d7c20d8fdfa7f1bcf1b0
     .claude/skills/ai-sdlc-gates/references/gate-catalog.md: sha256:02fb3ea9bcb9d6d2540567b77c0cd9f738dc8dfe82f2a007b87af57949de53b1
-    .claude/skills/ai-sdlc-gates/references/helper-scripts.md: sha256:a3275e88d32adfb7b031d04fc8c9e8e57ec47b60c9d21b41d7164eee2fcd3194
+    .claude/skills/ai-sdlc-gates/references/helper-scripts.md: sha256:0effd628f5cd0dee75c5d7fd00ddde1d89a62edee1e35091beaa16e5a31e1b5b
     .claude/skills/ai-sdlc-gates/scripts/AiSdlcConfig.psm1: sha256:ba6c5a461396c9aee544ccb71b04f96d8351191893ea7e4a3176449d03b539c5
     .claude/skills/ai-sdlc-gates/scripts/Build-DocsIndex.ps1: sha256:49b4b461ff39fd8559899522d46edec367296523f6466be57744e9ddaec2236c
     .claude/skills/ai-sdlc-gates/scripts/ChangedFiles.psm1: sha256:ebba07c096396b244a57c29acd4b5b623247bb15d5f23e2752b19b648bbfa50d
@@ -269,7 +269,7 @@ dependencies:
     .claude/skills/ai-sdlc-gates/scripts/gitleaks-rules.json: sha256:6a8a75c5dbcf2378a1c52d046e34ce275aac7ce08a0ae61408d25c18e1e27014
     .claude/skills/ai-sdlc-gates/scripts/gitleaks-version.json: sha256:c54acb854f87a1bbdf0e90c670b72b5de3cd37f7e460d82eca599c3c7af23a84
     .claude/skills/ai-sdlc-gates/skill-catalog.json: sha256:6d550cc9d045d2f3fb2a65562b654c3c1312c65325147d172c76e309af5309e2
-    .claude/skills/ai-sdlc-gates/sync-manifest.json: sha256:43282ee28fcfbbf6b592dd1086a0c39682af538d5edfe79e51eb7cb6a94d60b4
+    .claude/skills/ai-sdlc-gates/sync-manifest.json: sha256:e1a90128ae85773b7461e48b3de6e4b75a0f9da7df6c8b270522e2d18e0ddced
     .claude/skills/ai-sdlc-handbook/SKILL.md: sha256:6c837a132a83b06a42533324ce699e407ebcb8caea1dac41afde172534d1dae2
     .claude/skills/ai-sdlc-handbook/references/README.md: sha256:b6796dbc4eff0ddcabe3b909cbac330acdc622473e75892ed586f0f8ca52b05a
     .claude/skills/ai-sdlc-handbook/references/artifact-graph.md: sha256:3f1c1e809aaa0dc040bb9aa8bfd962d1c99322263b6189cca06b545d897289b3
@@ -360,7 +360,7 @@ dependencies:
   local_path: ./core
 - repo_url: _local/discovery
   name: ai-sdlc-discovery
-  version: 2.3.0
+  version: 2.4.0
   package_type: apm_package
   deployed_files:
   - .claude/skills/draw-customer-journey
@@ -377,7 +377,7 @@ dependencies:
   local_path: ./packs/discovery
 - repo_url: _local/github
   name: ai-sdlc-github
-  version: 2.3.0
+  version: 2.4.0
   package_type: apm_package
   deployed_files:
   - .claude/skills/fix-pr-feedback
@@ -451,7 +451,7 @@ dependencies:
   local_path: ./packs/github
 - repo_url: _local/github-issues
   name: ai-sdlc-github-issues
-  version: 2.3.0
+  version: 2.4.0
   package_type: apm_package
   deployed_files:
   - .claude/agents/draft-reviewer.md
@@ -602,7 +602,7 @@ deployments:
   owners:
   - ./core
   active_owner: ./core
-  content_hash: sha256:b85d23558a1d8fb41f2f20d5f2ffe8c7026d058137f2bab8b9e9e1a21f31aa27
+  content_hash: sha256:01063c44238491264b8c2a9ef39e10b730f02135de9953f26a4118a929feba5b
 - kind: project-relative
   target: claude
   value: .claude/skills/adopt-docs
@@ -737,7 +737,7 @@ deployments:
   owners:
   - ./core
   active_owner: ./core
-  content_hash: sha256:a3275e88d32adfb7b031d04fc8c9e8e57ec47b60c9d21b41d7164eee2fcd3194
+  content_hash: sha256:0effd628f5cd0dee75c5d7fd00ddde1d89a62edee1e35091beaa16e5a31e1b5b
 - kind: project-relative
   target: claude
   value: .claude/skills/ai-sdlc-gates/scripts/AiSdlcConfig.psm1
@@ -1205,7 +1205,7 @@ deployments:
   owners:
   - ./core
   active_owner: ./core
-  content_hash: sha256:43282ee28fcfbbf6b592dd1086a0c39682af538d5edfe79e51eb7cb6a94d60b4
+  content_hash: sha256:e1a90128ae85773b7461e48b3de6e4b75a0f9da7df6c8b270522e2d18e0ddced
 - kind: project-relative
   target: claude
   value: .claude/skills/ai-sdlc-handbook

@@ -76,6 +76,8 @@ every script, such as the help block and the exit-code check after a native call
   request build, and a local run shows it as a warning. Exit 3 when there is nothing to check here,
   such as a pull request rule on a push; it shows as `N/A` and never blocks. Never exit 0 when the
   gate checked nothing. Add the gate to the Expected table of `GateContract.Tests.ps1` in AI.SDLC.
+  For a shared gate, also add one known fault to `Get-OverlapFault` in `GateOverlapTestHarness.psm1`,
+  so `GateOverlap.Tests.ps1` shows that the fault fails this gate and no other.
 - Collect violations, and print each with the file and the rule. **Exit non-zero on any violation,
   zero on none** (loud on failure, silent on success). For a substrate gate, an unreachable substrate
   exits 2: never a pass, and a blocking gate that exits 2 fails the pull request build.
