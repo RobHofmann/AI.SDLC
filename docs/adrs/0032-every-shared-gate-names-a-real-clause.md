@@ -44,7 +44,7 @@ core gets four clauses:
 
 - **C15:** a change traces to a story (`Check-PrHygiene.ps1`, `Check-ArtifactGraph.ps1`).
 - **C16:** installed shared files stay as shipped (`Check-SyncManifest.ps1`, `Check-LocalPackages.ps1`).
-- **C17:** a shared skill or agent keeps the shape of its kind (`Check-SkillHygiene.ps1`,
+- **C17:** a skill or agent keeps the shape of its kind (`Check-SkillHygiene.ps1`,
   `Check-AgentHygiene.ps1`, `Check-AgentsFileSize.ps1`).
 - **C18:** a public repository holds no private information (`Check-PrivateTerms.ps1`).
 
@@ -64,8 +64,9 @@ consumer does not have to act on this release.
 
 **Negative:**
 
-- The core has four more clauses, which every session loads. The issue asked for two; the other two
-  exist because three gates had no honest home.
+- The core has four more clauses, which every session loads. The issue asked for two. The other two
+  exist because four gates had no honest home in the core: three skill and agent gates, and the
+  private-term gate.
 
 **Neutral:**
 

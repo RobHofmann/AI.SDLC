@@ -347,6 +347,20 @@ public class Dto
             $result.Output | Should -Match 'Part C ADVICE'
         }
 
+        It 'gives no advice on a comment line, or on web defaults that set PropertyNamingPolicy = null on the same line' -Tag '#141' {
+            New-CsFile -RepoRoot $script:Root -RelativePath 'Demo/src/Api.Demo/Setup.cs' -Content @'
+public static class Setup
+{
+    // Never use JsonNamingPolicy.CamelCase here.
+    public static JsonSerializerOptions Options = new JsonSerializerOptions(JsonSerializerDefaults.Web) { PropertyNamingPolicy = null };
+}
+'@
+
+            $result = Invoke-Gate -RepoRoot $script:Root
+
+            $result.Output | Should -Match 'Part C OK'
+        }
+
         It 'skips the external-contract paths in Part C too' -Tag '#141' {
             New-CsFile -RepoRoot $script:Root -RelativePath 'Demo/src/Shared.Network/Dto.cs' -Content "public class Dto { [JsonProperty(`"order_id`")] public string OrderId { get; set; } }"
 

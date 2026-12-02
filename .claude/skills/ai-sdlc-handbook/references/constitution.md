@@ -138,6 +138,9 @@ clause in each session.
   >= 80% on new code; whether that blocks a merge is a setting of the repository and a team decision.
   Where the dotnet pack is installed, `Check-StoryTraits.ps1 -Strict` (blocking) fails an added test
   class or method with no Story trait or with a malformed story key - active.
+  The core gate `Check-ChangeCompleteness.ps1` (advisory) reports a changed source file with no change
+  in its mirrored test folder. It also reports a source area whose docs did not move, which C05 asks
+  for - active.
   `Check-TestShape.ps1` (advisory) reports an xUnit test method that the change adds or edits without
   its Arrange, Act and Assert markers in order - active. Code review - active for "tests exist". The
   line between own logic and framework behaviour is upheld in code review and by the `test-analyzer`
@@ -364,13 +367,15 @@ clause in each session.
 ## C15: A change traces to a story
 
 - **Statement:** Every pull request names the story it carries, by its key in the branch, the title or
-  a closing line. An artifact that a doc page links in its front matter, such as a story, an ADR or a
-  spec, exists.
+  the description. Its description says what the change does: it is not empty, not a copy of the title
+  and not cut short. A doc that names a story in its front matter is a node of the artifact graph. It
+  names its phase, every path it relates to exists, and each ADR or spec link carries its reason.
 - **Rationale:** A change without a story cannot be checked against what was asked. A broken link in the
   artifact graph cuts the chain from the story to the decision and the docs, and nobody notices.
 - **Enforcement:** `.claude/skills/ai-sdlc-gates/scripts/Check-PrHygiene.ps1` (blocking, in the pull
-  request workflow) fails a pull request that names no story, or whose description is empty or cut off -
-  active. `Check-ArtifactGraph.ps1` (blocking) fails a front matter link to a file that does not exist -
+  request workflow) fails a pull request that names no story - active. It also fails a description
+  that is empty, repeats the title or is too short. `Check-ArtifactGraph.ps1` (blocking) fails a graph
+  node with a wrong story key or phase, a `relates` path that does not exist, or a missing reason -
   active. Where the github-issues pack is installed, `Check-PrStoryContract.ps1` also needs a refined
   story (C01) - active.
 - **Short form:** A change traces to a story, and the artifact links it rests on exist.
@@ -388,18 +393,19 @@ clause in each session.
   installed file.
 - **Short form:** Installed shared files stay as shipped; change them at the source.
 
-## C17: A shared skill or agent keeps the shape of its kind
+## C17: A skill or agent keeps the shape of its kind
 
-- **Statement:** A skill that a package ships has the parts its kind needs. Its name matches its folder,
-  its description has at most 450 characters, and it holds the standing rules and its failure-mode
-  sections. An agent lists its tools and a known persona. The agents file stays within its line and word
-  limit.
+- **Statement:** A skill under `.claude/skills` has the parts its kind needs. Its name matches its
+  folder, and its description stays within the limit of the skill pattern. Its links resolve, and it
+  holds the standing rules and its failure-mode sections. An agent under `.claude/agents` lists its tools, a
+  known persona and the standing rules, and only the listed writer agent may edit files. The agents
+  file stays within its line and word limit.
 - **Rationale:** An agent finds and loads a skill by its name and description. So a skill with the wrong
   shape is not used, or used at the wrong moment. A long agents file is read in part, so a rule in it is
   missed.
 - **Enforcement:** `Check-SkillHygiene.ps1`, `Check-AgentHygiene.ps1` and `Check-AgentsFileSize.ps1`
   (blocking) in `Invoke-LocalGates.ps1` and in the pull request workflow - active.
-- **Short form:** A shared skill or agent keeps the shape of its kind, and the agents file stays small.
+- **Short form:** A skill or agent keeps the shape of its kind, and the agents file stays small.
 
 ## C18: A public repository holds no private information
 

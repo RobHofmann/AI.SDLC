@@ -183,12 +183,43 @@ Describe 'Check-McpToken' {
         $r.Output | Should -Not -Match 'ghp_abcdef0123456789'
     }
 
-    It 'passes another MCP server whose bearer value is a placeholder' -Tag '#135' {
-        Set-McpFile -Extra @{ tracker = [ordered]@{ type = 'http'; url = 'https://example.org/mcp'; headers = [ordered]@{ Authorization = 'Bearer ${TRACKER_TOKEN}'; 'X-Other' = 'plain value' } } } | Out-Null
+    It 'passes another MCP server whose bearer value is a placeholder: <Value>' -Tag '#135' -ForEach @(
+        @{ Value = 'Bearer ${TRACKER_TOKEN}' }
+        @{ Value = 'Bearer ${env:TRACKER_TOKEN}' }
+        @{ Value = 'Bearer ${input:tracker-token}' }
+    ) {
+        Set-McpFile -Extra @{ tracker = [ordered]@{ type = 'http'; url = 'https://example.org/mcp'; headers = [ordered]@{ Authorization = $Value; 'X-Other' = 'plain value' } } } | Out-Null
 
         $r = Invoke-Gate
 
         $r.ExitCode | Should -Be 0 -Because $r.Output
+    }
+
+    It 'fails a written-out bearer token in another form: <Value>' -Tag '#135' -ForEach @(
+        @{ Value = 'bearer ghp_abcdef0123456789' }
+        @{ Value = 'Bearer   ghp_abcdef0123456789' }
+        @{ Value = 'Bearer ${TRACKER_TOKEN} ghp_abcdef0123456789' }
+    ) {
+        Set-McpFile -Extra @{ tracker = [ordered]@{ type = 'http'; url = 'https://example.org/mcp'; headers = [ordered]@{ Authorization = $Value } } } | Out-Null
+
+        $r = Invoke-Gate
+
+        $r.ExitCode | Should -Be 1
+        $r.Output | Should -Not -Match 'ghp_abcdef0123456789'
+    }
+
+    It 'fixes the sonarqube server with -Fix and keeps the other server a finding, when both are wrong' -Tag '#135' {
+        $file = Set-McpFile -Authorization 'Bearer squ_0123456789abcdef' -Extra @{ tracker = [ordered]@{ type = 'http'; url = 'https://example.org/mcp'; headers = [ordered]@{ Authorization = 'Bearer ghp_abcdef0123456789' } } }
+
+        $before = Invoke-Gate
+        $fixed = Invoke-Gate -Extra @{ Fix = $true }
+
+        $before.Output | Should -Match '(?m)^FIX: Run pwsh'
+        $before.Output | Should -Match '(?m)^FIX: Replace each written-out bearer token'
+        $fixed.ExitCode | Should -Be 1
+        $fixed.Output | Should -Not -Match '(?m)^FIX: Run pwsh'
+        $json = Get-Content -LiteralPath $file -Raw | ConvertFrom-Json -AsHashtable
+        $json.mcpServers.sonarqube.headers.Authorization | Should -BeExactly 'Bearer ${AISDLC_SONAR_MCP_TOKEN}'
     }
 
     It 'keeps a written-out bearer token on another server a finding after -Fix, because -Fix cannot name its variable' -Tag '#135' {

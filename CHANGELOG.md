@@ -35,8 +35,8 @@ to three gates, and adds four core clauses.
   MCP server. It names the file, the server and the header, never the token, and `-Fix` leaves that
   server to a person (#135).
 - `Check-Coverage.ps1` (dotnet pack) is not applicable (exit 3) when `aisdlc.json` names no
-  `paths.coverageBaseline`, and the pre-flight row is `N/A`. A named baseline file that is missing or
-  unreadable is exit 2, could not check, with a FIX line, not exit 1 (#137).
+  `paths.coverageBaseline`, and the pre-flight row is `N/A`. A named baseline file that is missing
+  is exit 2, could not check, with a FIX line (#137).
 - `Check-ApiPascalCase.ps1` (dotnet pack) gives advice, which never fails the gate, on a Newtonsoft.Json
   `JsonProperty` name that is not PascalCase and on serializer setup that renames properties (#141).
 - Every gate a package ships names a real clause, never the marker `AI-SDLC` (ADR 0032). The core gets

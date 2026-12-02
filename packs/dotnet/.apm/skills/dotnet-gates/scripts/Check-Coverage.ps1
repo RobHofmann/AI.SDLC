@@ -47,10 +47,10 @@
     Sibling of Check-DocLineCitations.ps1 (C02) and Check-DocEmDashes.ps1 (C06): same house style, one
     rule per script, run locally and in CI.
 
-    Exit codes: 0 at or above the baseline, 1 below it or a gain of a point or more that the change left
-    out of the baseline file, 2 when the coverage file is missing, when the named baseline file is
-    missing or holds no numeric lineCoveragePercent, or when a gain of a point or more meets a change
-    that cannot be listed (could not check, with a FIX line). 3 (not applicable) when aisdlc.json names
+    Exit codes: 0 at or above the baseline, 1 below it, a gain of a point or more that the change left
+    out of the baseline file, or a baseline file that is not valid JSON or holds no numeric
+    lineCoveragePercent. 2 when the coverage file or the named baseline file is missing, or when a gain
+    of a point or more meets a change that cannot be listed (could not check, with a FIX line). 3 (not applicable) when aisdlc.json names
     no paths.coverageBaseline and no -Baseline or -BaselineFile is given: clause C04 holds the ratchet
     only where the repository sets a baseline.
 
@@ -172,7 +172,7 @@ function Resolve-Baseline {
     }
 
     if (-not (Test-Path -LiteralPath $path)) {
-        return [pscustomobject]@{ Percent = $null; Source = $path; Error = "baseline file not found at '$path'" }
+        return [pscustomobject]@{ Percent = $null; Source = $path; Missing = $true; Error = "baseline file not found at '$path'" }
     }
 
     try {
@@ -210,9 +210,16 @@ if (-not (Test-Path -LiteralPath $CoverageFile)) {
 }
 
 if ($null -eq $resolved.Percent) {
-    Write-Host "C04 coverage gate: $($resolved.Error), so nothing was checked." -ForegroundColor Yellow
-    Write-Host "FIX: Record a baseline: run the suite with $runSettingsRel and write the measured figure to $baselineName as a numeric lineCoveragePercent." -ForegroundColor Yellow
-    exit 2
+    $fix = "FIX: Record a baseline: run the suite with $runSettingsRel and write the measured figure to $baselineName as a numeric lineCoveragePercent."
+    # A named file that is not there could not be checked (exit 2); a file that is there but broken is the author's to fix (exit 1).
+    if ($resolved.PSObject.Properties['Missing'] -and $resolved.Missing) {
+        Write-Host "C04 coverage gate: $($resolved.Error), so nothing was checked." -ForegroundColor Yellow
+        Write-Host $fix -ForegroundColor Yellow
+        exit 2
+    }
+    Write-Host "C04 coverage gate: $($resolved.Error)." -ForegroundColor Red
+    Write-Host $fix -ForegroundColor Red
+    exit 1
 }
 
 $floor = $resolved.Percent

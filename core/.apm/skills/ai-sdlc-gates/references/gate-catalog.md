@@ -397,7 +397,7 @@ A gate that fails or cannot check prints its checks text before its own output. 
 - Mode: Blocking
 - Runs in: only when the run gets a coverage file
 - Script: `.claude/skills/dotnet-gates/scripts/Check-Coverage.ps1`
-- Checks: It reads the coverage file of the test run, and does not check the 80% target on new code. It fails when line coverage drops below the baseline, or rises a point or more and the baseline file did not move. Exit 2 means the coverage file or the named baseline file is missing or cannot be read, or the change could not be read. Exit 3 means `aisdlc.json` names no `paths.coverageBaseline`, so there is no baseline to hold.
+- Checks: It reads the coverage file of the test run, and does not check the 80% target on new code. It fails when line coverage drops below the baseline, or rises a point or more and the baseline file did not move. Exit 2 means the coverage file or the named baseline file is missing, or the change could not be read. Exit 3 means `aisdlc.json` names no `paths.coverageBaseline`, so there is no baseline to hold.
 - Fix: Add tests to bring coverage back up, or set `lineCoveragePercent` in the baseline file to the figure that the gate prints.
 
 ## github-issues
@@ -428,7 +428,7 @@ A gate that fails or cannot check prints its checks text before its own output. 
 - Mode: Blocking
 - Runs in: pre-push hook, pull request action, local run
 - Script: `.claude/skills/sonarcloud-mcp/scripts/Check-McpToken.ps1`
-- Checks: It reads `.mcp.json`, `.github/mcp.json` and `.vscode/mcp.json`, and fails when the `sonarqube` server sends a token value, an organization value or another variable name. It also fails when any other server sends a bearer token that is written out, not a `${NAME}` placeholder. It skips files that git ignores. Exit 2 means a file cannot be read or parsed, and exit 3 means there is no MCP file.
+- Checks: It reads `.mcp.json`, `.github/mcp.json` and `.vscode/mcp.json`, and fails when the `sonarqube` server sends a token value, an organization value or another variable name. It also fails when any other server sends a bearer token that is written out, not a placeholder such as `${NAME}` or `${input:id}`. It skips files that git ignores. Exit 2 means a file cannot be read or parsed, and exit 3 means there is no MCP file.
 - Fix: Run the gate with `-Fix` for the `sonarqube` server, put a placeholder of your own on another server, and replace a committed token.
 
 ## Related

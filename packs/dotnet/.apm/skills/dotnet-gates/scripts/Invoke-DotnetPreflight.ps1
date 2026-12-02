@@ -157,7 +157,10 @@ elseif (-not $SkipTests) {
     else {
         if (-not (Get-Command dotnet-coverage -ErrorAction SilentlyContinue)) { dotnet tool install --global dotnet-coverage *> $null }
         $covFiles = @(Get-ChildItem -Path $covDir -Recurse -Filter *.coverage -ErrorAction SilentlyContinue)
-        if (-not (Get-Command dotnet-coverage -ErrorAction SilentlyContinue)) {
+        if (-not $config.paths.coverageBaseline) {
+            New-Row 'Tests + coverage (C04)' 'N/A' 'tests passed; aisdlc.json names no paths.coverageBaseline, so there is no ratchet to run'
+        }
+        elseif (-not (Get-Command dotnet-coverage -ErrorAction SilentlyContinue)) {
             New-Row 'Tests + coverage (C04)' 'FAIL' 'tests passed, but C04 did not run: dotnet-coverage is not installed. Run Initialize-AiSdlc.ps1, or dotnet tool install --global dotnet-coverage, then run the pre-flight again'
         }
         elseif ($covFiles.Count -eq 0) {
