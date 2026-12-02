@@ -397,7 +397,7 @@ A gate that fails or cannot check prints its checks text before its own output. 
 - Mode: Blocking
 - Runs in: only when the run gets a coverage file
 - Script: `.claude/skills/dotnet-gates/scripts/Check-Coverage.ps1`
-- Checks: It reads the coverage file of the test run, and does not check the 80% target on new code. It fails when line coverage drops below the baseline, or rises a point or more and the baseline file did not move. Exit 2 means the coverage file or the named baseline file is missing, or the change could not be read. Exit 3 means `aisdlc.json` names no `paths.coverageBaseline`, so there is no baseline to hold.
+- Checks: It reads the coverage file of the test run, and does not check the 80% target on new code. It fails when line coverage drops below the baseline, or rises a point or more and the baseline file did not move. Exit 2 means the coverage file or the named baseline file is missing, or the change could not be read. Exit 3 means `aisdlc.json` names no `paths.coverageBaseline` here or at the base, and removing it fails.
 - Fix: Add tests to bring coverage back up, or set `lineCoveragePercent` in the baseline file to the figure that the gate prints.
 
 ## github-issues

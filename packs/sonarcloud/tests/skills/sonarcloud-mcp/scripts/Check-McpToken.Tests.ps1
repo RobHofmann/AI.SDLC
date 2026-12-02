@@ -195,6 +195,19 @@ Describe 'Check-McpToken' {
         $r.ExitCode | Should -Be 0 -Because $r.Output
     }
 
+    It 'fails a written-out bearer token on a server named <Name>, which is not the exact sonarqube name' -Tag '#135' -ForEach @(
+        @{ Name = 'SonarQube' }
+        @{ Name = 'SONARQUBE' }
+    ) {
+        $file = Join-Path $script:Root '.mcp.json'
+        Set-Content -LiteralPath $file -Encoding utf8 -Value (ConvertTo-Json -Depth 10 -InputObject ([ordered]@{ mcpServers = [ordered]@{ $Name = [ordered]@{ type = 'http'; url = 'https://example.org/mcp'; headers = [ordered]@{ Authorization = 'Bearer squ_0123456789abcdef' } } } }))
+
+        $r = Invoke-Gate
+
+        $r.ExitCode | Should -Be 1 -Because $r.Output
+        $r.Output | Should -Not -Match 'squ_0123456789abcdef'
+    }
+
     It 'fails a written-out bearer token in another form: <Value>' -Tag '#135' -ForEach @(
         @{ Value = 'bearer ghp_abcdef0123456789' }
         @{ Value = 'Bearer   ghp_abcdef0123456789' }

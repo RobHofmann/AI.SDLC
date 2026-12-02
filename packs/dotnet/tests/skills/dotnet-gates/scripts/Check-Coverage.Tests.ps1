@@ -9,6 +9,16 @@ Describe 'Check-Coverage' {
         Import-Module (Join-Path $aiSdlcGates 'DocToolTestHarness.psm1') -Force
         $script:ScriptUnderTest = Join-Path -Path $script:ScriptFolder -ChildPath 'Check-Coverage.ps1'
 
+        function Save-BaseCommit {
+            param([string]$Root)
+            git -C $Root init -q
+            if ($LASTEXITCODE -ne 0) { throw 'git init failed' }
+            git -C $Root add aisdlc.json
+            if ($LASTEXITCODE -ne 0) { throw 'git add failed' }
+            git -C $Root -c user.name=test -c user.email=test@example.org commit -q -m base
+            if ($LASTEXITCODE -ne 0) { throw 'git commit failed' }
+        }
+
         function Invoke-Gate {
             param([hashtable]$GateArgs)
             $out = & $script:ScriptUnderTest @GateArgs *>&1 | Out-String
@@ -372,10 +382,11 @@ Describe 'Check-Coverage' {
             $result.Output | Should -Match 'baseline file not found'
         }
 
-        It 'is not applicable when aisdlc.json names no baseline, and says how to turn the ratchet on (exit 3)' -Tag '#137' {
+        It 'is not applicable when aisdlc.json names no baseline here or at the base, and says how to turn the ratchet on (exit 3)' -Tag '#137' {
             New-DotnetCoverageReport -Path $script:CoverageFile -LinesCovered 10 -LinesPartiallyCovered 0 -LinesNotCovered 90
             Set-AiSdlcTestConfig -Root $script:Root -Paths @{ coverageBaseline = '' }
-            $result = Invoke-Gate -GateArgs @{ CoverageFile = $script:CoverageFile; RepoRoot = $script:Root }
+            Save-BaseCommit -Root $script:Root
+            $result = Invoke-Gate -GateArgs @{ CoverageFile = $script:CoverageFile; RepoRoot = $script:Root; BaseRef = 'HEAD' }
             $result.ExitCode | Should -Be 3 -Because $result.Output
             $result.Output | Should -Match 'not applicable'
             $result.Output | Should -Match 'paths\.coverageBaseline'
@@ -383,8 +394,25 @@ Describe 'Check-Coverage' {
 
         It 'is not applicable without a baseline even when no coverage file was written (exit 3)' -Tag '#137' {
             Set-AiSdlcTestConfig -Root $script:Root -Paths @{ coverageBaseline = '' }
-            $result = Invoke-Gate -GateArgs @{ CoverageFile = (Join-Path $script:Root 'absent.xml'); RepoRoot = $script:Root }
+            Save-BaseCommit -Root $script:Root
+            $result = Invoke-Gate -GateArgs @{ CoverageFile = (Join-Path $script:Root 'absent.xml'); RepoRoot = $script:Root; BaseRef = 'HEAD' }
             $result.ExitCode | Should -Be 3 -Because $result.Output
+        }
+
+        It 'fails when the change removes paths.coverageBaseline that the base has, so the change cannot turn the gate off (exit 1)' -Tag '#137' {
+            New-DotnetCoverageReport -Path $script:CoverageFile -LinesCovered 10 -LinesPartiallyCovered 0 -LinesNotCovered 90
+            Save-BaseCommit -Root $script:Root
+            Set-AiSdlcTestConfig -Root $script:Root -Paths @{ coverageBaseline = '' }
+            $result = Invoke-Gate -GateArgs @{ CoverageFile = $script:CoverageFile; RepoRoot = $script:Root; BaseRef = 'HEAD' }
+            $result.ExitCode | Should -Be 1 -Because $result.Output
+            $result.Output | Should -Match 'removes paths\.coverageBaseline'
+        }
+
+        It 'cannot check without a baseline when the base cannot be read (exit 2)' -Tag '#137' {
+            Set-AiSdlcTestConfig -Root $script:Root -Paths @{ coverageBaseline = '' }
+            $result = Invoke-Gate -GateArgs @{ CoverageFile = $script:CoverageFile; RepoRoot = $script:Root; BaseRef = 'no-such-ref' }
+            $result.ExitCode | Should -Be 2 -Because $result.Output
+            $result.Output | Should -Match '(?m)^FIX: Fetch the base branch'
         }
 
         It 'still checks the coverage when a baseline is given on the command line, without paths.coverageBaseline' -Tag '#137' {

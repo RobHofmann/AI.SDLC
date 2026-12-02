@@ -105,7 +105,8 @@ function Get-OtherServerProblem {
     # A header value of Bearer and then anything but one placeholder is a written-out token. A placeholder
     # is ${NAME}, or the ${env:NAME} and ${input:id} forms that VS Code reads in .vscode/mcp.json.
     param([hashtable]$Servers)
-    foreach ($name in @($Servers.Keys | Where-Object { $_ -ne $serverName })) {
+    # Only the exact name skips this check, so a server named SonarQube or SONARQUBE is still read.
+    foreach ($name in @($Servers.Keys | Where-Object { $_ -cne $serverName })) {
         $server = $Servers[$name]
         if ($server -isnot [hashtable] -or $server['headers'] -isnot [hashtable]) { continue }
         foreach ($header in @($server['headers'].Keys)) {

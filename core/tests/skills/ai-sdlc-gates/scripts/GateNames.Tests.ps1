@@ -22,8 +22,8 @@ Describe 'Every gate is named for what passes, carries one clause, and says what
         Import-Module (Join-Path $PSScriptRoot 'GateContractTestHarness.psm1') -Force
         $script:SourceRoot = Find-ContractSourceRoot -From $PSScriptRoot
 
-        # The one value that is not a clause ID. Only a repository gate in aisdlc.json may still name it;
-        # every gate a package ships names a real clause (ADR 0032).
+        # The one value that is not a clause ID. Only a repository gate may still name the marker, and
+        # every gate that a package ships names a real clause (ADR 0032).
         $script:FrameworkClause = 'AI-SDLC'
 
         function Get-AllowedClause {

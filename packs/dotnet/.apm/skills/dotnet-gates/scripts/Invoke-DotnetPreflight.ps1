@@ -158,7 +158,10 @@ elseif (-not $SkipTests) {
         if (-not (Get-Command dotnet-coverage -ErrorAction SilentlyContinue)) { dotnet tool install --global dotnet-coverage *> $null }
         $covFiles = @(Get-ChildItem -Path $covDir -Recurse -Filter *.coverage -ErrorAction SilentlyContinue)
         if (-not $config.paths.coverageBaseline) {
-            New-Row 'Tests + coverage (C04)' 'N/A' 'tests passed; aisdlc.json names no paths.coverageBaseline, so there is no ratchet to run'
+            # The gate decides, because it also checks that the change did not remove the setting.
+            & (Join-Path $PSScriptRoot 'Check-Coverage.ps1') -CoverageFile (Join-Path $covDir 'no-coverage-needed.xml') -RepoRoot $RepoRoot | Out-Host
+            if ($LASTEXITCODE -eq 3) { New-Row 'Tests + coverage (C04)' 'N/A' 'tests passed; aisdlc.json names no paths.coverageBaseline, here or at the base, so there is no ratchet to run' }
+            else { New-Row 'Tests + coverage (C04)' 'FAIL' 'tests passed, but the C04 gate failed or could not check without paths.coverageBaseline; see its FIX line above' }
         }
         elseif (-not (Get-Command dotnet-coverage -ErrorAction SilentlyContinue)) {
             New-Row 'Tests + coverage (C04)' 'FAIL' 'tests passed, but C04 did not run: dotnet-coverage is not installed. Run Initialize-AiSdlc.ps1, or dotnet tool install --global dotnet-coverage, then run the pre-flight again'

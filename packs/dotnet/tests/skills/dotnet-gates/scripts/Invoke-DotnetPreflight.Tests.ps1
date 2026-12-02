@@ -121,21 +121,47 @@ Describe 'Invoke-DotnetPreflight' {
         (Get-Row $rows 'Tests*').Status | Should -Be 'FAIL'
     }
 
-    It 'shows the C04 row as N/A, not FAIL, when aisdlc.json names no coverage baseline' -Tag '#137' {
-        $global:DotnetTest.Coverage = 10
+    Context 'without paths.coverageBaseline' -Tag '#137' {
+        BeforeAll {
+            # The gate reads aisdlc.json at origin/main, so the repository needs that ref.
+            function New-RepoWithBase {
+                param([hashtable]$BasePaths, [hashtable]$Paths = @{ solution = 'App.sln'; runSettings = 'App.runsettings' })
+                $root = New-DotnetRepo -Paths $BasePaths
+                git -C $root init -q
+                if ($LASTEXITCODE -ne 0) { throw 'git init failed' }
+                git -C $root add aisdlc.json
+                if ($LASTEXITCODE -ne 0) { throw 'git add failed' }
+                git -C $root -c user.name=test -c user.email=test@example.org commit -q -m base
+                if ($LASTEXITCODE -ne 0) { throw 'git commit failed' }
+                git -C $root update-ref refs/remotes/origin/main HEAD
+                if ($LASTEXITCODE -ne 0) { throw 'git update-ref failed' }
+                Set-Content -LiteralPath (Join-Path $root 'aisdlc.json') -Value (@{ paths = $Paths; sonarcloud = @{} } | ConvertTo-Json -Depth 4)
+                return $root
+            }
+        }
 
-        $rows = Invoke-Preflight -Root (New-DotnetRepo -Paths @{ solution = 'App.sln'; runSettings = 'App.runsettings' })
+        It 'shows the C04 row as N/A, not FAIL, when aisdlc.json names no coverage baseline here or at the base' {
+            $global:DotnetTest.Coverage = 10
 
-        (Get-Row $rows 'Tests + coverage (C04)').Status | Should -Be 'N/A'
-        (Get-Row $rows 'Tests + coverage (C04)').Detail | Should -Match 'paths\.coverageBaseline'
-    }
+            $rows = Invoke-Preflight -Root (New-RepoWithBase -BasePaths @{ solution = 'App.sln'; runSettings = 'App.runsettings' })
 
-    It 'shows the C04 row as N/A, not FAIL, without a baseline also when the test run wrote no coverage file' -Tag '#137' {
-        $global:DotnetTest.WriteCov = $false
+            (Get-Row $rows 'Tests + coverage (C04)').Status | Should -Be 'N/A'
+            (Get-Row $rows 'Tests + coverage (C04)').Detail | Should -Match 'paths\.coverageBaseline'
+        }
 
-        $rows = Invoke-Preflight -Root (New-DotnetRepo -Paths @{ solution = 'App.sln'; runSettings = 'App.runsettings' })
+        It 'shows the C04 row as N/A without a baseline also when the test run wrote no coverage file' {
+            $global:DotnetTest.WriteCov = $false
 
-        (Get-Row $rows 'Tests + coverage (C04)').Status | Should -Be 'N/A'
+            $rows = Invoke-Preflight -Root (New-RepoWithBase -BasePaths @{ solution = 'App.sln'; runSettings = 'App.runsettings' })
+
+            (Get-Row $rows 'Tests + coverage (C04)').Status | Should -Be 'N/A'
+        }
+
+        It 'fails the C04 row when the change removes the baseline setting that the base has' {
+            $rows = Invoke-Preflight -Root (New-RepoWithBase -BasePaths @{ solution = 'App.sln'; runSettings = 'App.runsettings'; coverageBaseline = 'coverage-baseline.json' })
+
+            (Get-Row $rows 'Tests + coverage (C04)').Status | Should -Be 'FAIL'
+        }
     }
 
     It 'fails the C04 row and names the fix when the test run wrote no coverage file' {

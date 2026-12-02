@@ -52,7 +52,9 @@
     lineCoveragePercent. 2 when the coverage file or the named baseline file is missing, or when a gain
     of a point or more meets a change that cannot be listed (could not check, with a FIX line). 3 (not applicable) when aisdlc.json names
     no paths.coverageBaseline and no -Baseline or -BaselineFile is given: clause C04 holds the ratchet
-    only where the repository sets a baseline.
+    only where the repository sets a baseline. It reads aisdlc.json at the base too: when the base names
+    a baseline and the change removes it, the gate fails (exit 1), and when the base cannot be read it
+    could not check (exit 2).
 
 .PARAMETER CoverageFile
     Path to a coverage XML in OpenCover format (<CoverageSession> root) or dotnet-coverage XML format
@@ -195,8 +197,31 @@ $script:BaselineRel = [string]$aiSdlc.paths.coverageBaseline
 $runSettingsRel = if ($aiSdlc.paths.runSettings) { $aiSdlc.paths.runSettings } else { 'the run settings file' }
 $baselineName = if ($script:BaselineRel) { $script:BaselineRel } else { 'the baseline file in paths.coverageBaseline' }
 $resolved = Resolve-Baseline -Explicit $Baseline -File $BaselineFile -Root $RepoRoot
-# C04 holds the ratchet only where the repository sets a baseline, so no baseline is not applicable.
+# C04 holds the ratchet only where the repository sets a baseline, so no baseline is not applicable. The
+# setting is read at the base too, so a change cannot turn the gate off by removing it.
 if ($resolved.PSObject.Properties['NotApplicable'] -and $resolved.NotApplicable) {
+    Import-Module (Join-Path $aiSdlcGates 'ChangedFiles.psm1') -Force
+    if (-not $BaseRef) { $BaseRef = Get-AiSdlcMainBranch -RepoRoot $RepoRoot }
+    $base = (Get-AiSdlcChange -RepoRoot $RepoRoot -BaseRef $BaseRef -Explicit $ChangedFiles).Base
+    $baseConfig = ''
+    $baseRead = $false
+    if ($base) {
+        $baseConfig = (& git -C $RepoRoot show "${base}:aisdlc.json" 2>$null) -join "`n"
+        if ($LASTEXITCODE -eq 0) { $baseRead = $true }
+    }
+    $global:LASTEXITCODE = 0
+    if (-not $baseRead) {
+        Write-Host "C04 coverage gate: aisdlc.json names no paths.coverageBaseline, and aisdlc.json at the base ($BaseRef) could not be read, so the gate cannot tell whether this change removed the setting." -ForegroundColor Yellow
+        Write-Host 'FIX: Fetch the base branch, or pass -BaseRef with a ref that exists, then run the gate again.' -ForegroundColor Yellow
+        exit 2
+    }
+    $baseBaseline = $null
+    try { $baseBaseline = [string](ConvertFrom-Json $baseConfig).paths.coverageBaseline } catch { $baseBaseline = $null }
+    if ($baseBaseline) {
+        Write-Host "C04 coverage gate FAILED: this change removes paths.coverageBaseline ('$baseBaseline'), which turns the coverage ratchet off." -ForegroundColor Red
+        Write-Host "FIX: Keep paths.coverageBaseline in aisdlc.json. To stop the ratchet on purpose, do it in a change of its own and say why in the pull request (clause C04)." -ForegroundColor Red
+        exit 1
+    }
     Write-Host 'C04 coverage gate: not applicable, because aisdlc.json names no paths.coverageBaseline, so there is no baseline to hold.'
     Write-Host "To turn the ratchet on, run the tests with $runSettingsRel, write the figure to coverage-baseline.json as lineCoveragePercent, and set paths.coverageBaseline to that file."
     exit 3
