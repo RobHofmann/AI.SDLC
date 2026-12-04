@@ -47,7 +47,7 @@
     part must be a command that only reads, prints or moves between folders ($dataCommand), sed -n with a
     line range, or git commit, log, show, diff, status or rev-parse with no global option but -C. A
     bash heredoc or a PowerShell here-string body is data. Every check stays when the two shells could
-    read the line apart, or when a part could run code or write a file: $(, a backtick, $', \", a curly
+    read the line apart, or when a part could run code or write a file: any $ but $null, ::, a backtick, \", a curly
     quote, a # or backslash outside quotes, a quote across lines, a command name with a path, a path
     into .git, or a redirect other than 2>&1 or to /dev/null. So a python heredoc that names git push
     is still checked, because that code can run a push.
@@ -312,7 +312,7 @@ function Test-IsGitPush {
 # The commands that cannot run another command or push, so git push in their text is data (#155).
 # A command that runs code, such as sed, awk, python, xargs, env or a shell, is never on the list.
 $dataCommand = @(
-    'grep', 'egrep', 'fgrep', 'cat', 'echo', 'printf', 'head', 'tail', 'wc', 'findstr', 'type',
+    'grep', 'egrep', 'fgrep', 'cat', 'echo', 'head', 'tail', 'wc', 'findstr', 'type',
     'select-string', 'sls', 'write-host', 'write-output', 'get-content', 'gc',
     'out-string', 'select-object', 'select', 'sort-object', 'sort', 'uniq', 'measure-object', 'measure', 'out-null',
     'format-table', 'ft', 'format-list', 'fl',
@@ -432,9 +432,10 @@ function Test-PushOnlyInData {
     param([string]$CommandLine, [string]$Shell)
 
     try {
-        # $' is a bash string with its own escapes, \" ends a string in PowerShell but not in bash, and
-        # PowerShell also reads curly quotes as quotes: each makes the two shells see other parts.
-        if ($CommandLine -match '\$\(|`|<\(|>\(|\$''|\\"|[\u2018\u2019\u201C\u201D]|\.git[\\/]|hooksPath') { return $false }
+        # Any $ but $null can run code: bash $( $(( $[ ${ and $', and a PowerShell $x.Method() in an
+        # argument. So can a PowerShell [Type]::Method(). \" ends a string in PowerShell but not in bash,
+        # and PowerShell also reads curly quotes as quotes: each makes the two shells see other parts.
+        if ($CommandLine -match '\$(?!null\b)|::|`|<\(|>\(|\\"|[\u2018\u2019\u201C\u201D]|\.git[\\/]|hooksPath') { return $false }
         $text = Remove-HeredocBody -Text $CommandLine -Shell $Shell
         if ($null -eq $text) { return $false }
         $segments = Split-CommandSegment -Text $text

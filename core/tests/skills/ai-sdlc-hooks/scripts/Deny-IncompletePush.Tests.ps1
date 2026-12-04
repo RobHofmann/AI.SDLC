@@ -106,11 +106,20 @@ exit 0
             @{ Command = "Select-String -Path core -Pattern 'git push origin main'" }
             @{ Command = "Get-Content notes.md | Select-String 'git push' | Select-Object -First 3" }
             @{ Command = "Write-Output 'git push origin main' 2>&1 | Out-String" }
+            @{ Command = "Write-Output 'git push origin main' 2>`$null" }
             @{ Command = "git commit -m @'`nAsk before git push origin main`n'@" }
         ) {
             $r = Invoke-Hook -Payload (@{ hook_event_name = 'PreToolUse'; tool_name = 'PowerShell'; tool_input = @{ command = $Command } } | ConvertTo-Json -Compress)
             $r.ExitCode | Should -Be 0
             $r.Output | Should -Not -Match 'permissionDecision'
+        }
+
+        It 'still checks a PowerShell command that can call a method: <Command>' -Tag '#155' -ForEach @(
+            @{ Command = "Write-Output 'git push origin main' `$p.Start()" }
+            @{ Command = "Write-Output 'git push origin main' [Diagnostics.Process]::Start('git', 'push origin main')" }
+        ) {
+            $r = Invoke-Hook -Payload (@{ hook_event_name = 'PreToolUse'; tool_name = 'PowerShell'; tool_input = @{ command = $Command } } | ConvertTo-Json -Compress)
+            $r.Output | Should -Match 'permissionDecision'
         }
 
         It 'still checks a command that can run a push: <Command>' -Tag '#155' -ForEach @(
@@ -149,6 +158,9 @@ exit 0
             @{ Command = "printf 'git push origin main' >> .git/config; git diff" }
             @{ Command = "printf 'git push origin main' > notes.md" }
             @{ Command = "echo `u{2018}a' ; git push origin main #'" }
+            @{ Command = 'echo "git push origin main" ${x}' }
+            @{ Command = 'echo "git push origin main" $((1))' }
+            @{ Command = "printf -v x 'git push origin main'" }
             @{ Command = 'git commit -m "x" && git push origin main' }
         ) {
             $r = Invoke-Hook -Payload (New-Payload -Command $Command)
