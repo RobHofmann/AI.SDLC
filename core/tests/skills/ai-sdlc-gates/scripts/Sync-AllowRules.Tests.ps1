@@ -203,6 +203,79 @@ Describe 'Sync-AllowRules' {
         }
     }
 
+    Context 'the push rules of a story key with a letter prefix' {
+        BeforeAll {
+            $script:PushManifest = @{ 'ai-sdlc-gates' = @{ package = 'core'; allow = @('git push origin 1*'); ask = @('git push origin * *') } }
+            function New-KeyRepo {
+                param([string]$Pattern, [string]$Settings)
+                $config = @{ paths = @{ knowledgeRoot = 'knowledge-missing' }; tracker = @{ keyPattern = $Pattern } } | ConvertTo-Json -Depth 5
+                $splat = @{ Manifests = $script:PushManifest; Config = $config }
+                if ($PSBoundParameters.ContainsKey('Settings')) { $splat.Settings = $Settings }
+                return New-AllowRepo @splat
+            }
+        }
+
+        It 'writes the three push forms for the literal start of tracker.keyPattern: <Pattern>' -Tag '#152' -ForEach @(
+            @{ Pattern = 'ABC-\d+'; Prefix = 'ABC-' }
+            @{ Pattern = '^CONTOSO_\d+'; Prefix = 'CONTOSO_' }
+            @{ Pattern = '\bOPS-\d+\b'; Prefix = 'OPS-' }
+            @{ Pattern = 'ABCD?-\d+'; Prefix = 'ABC' }
+            @{ Pattern = 'mainline-\d+'; Prefix = 'mainline-' }
+        ) {
+            $root = New-KeyRepo -Pattern $Pattern
+
+            $result = Invoke-Sync -Root $root
+
+            $result.Code | Should -Be 0
+            foreach ($form in @('git push origin', 'git push --set-upstream origin', 'git push -u origin')) {
+                foreach ($shell in @('Bash', 'PowerShell')) {
+                    $result.Settings.permissions.allow | Should -Contain "$shell($form $Prefix*)"
+                }
+            }
+        }
+
+        It 'writes no push rule for a key whose literal start is too short or could name the main branch: <Pattern>' -Tag '#152' -ForEach @(
+            @{ Pattern = 'X\d+' }
+            @{ Pattern = 'ma\w+' }
+            @{ Pattern = 'MAI[A-Z]+' }
+            @{ Pattern = 'mainx?-\d+' }
+            @{ Pattern = 'master' }
+            @{ Pattern = 'HE\w+' }
+            @{ Pattern = 'refs\w+' }
+            @{ Pattern = 'heads\w+' }
+            @{ Pattern = '[A-Z]+-\d+' }
+            @{ Pattern = '(?i)abc-\d+' }
+            @{ Pattern = '#\d+' }
+        ) {
+            $root = New-KeyRepo -Pattern $Pattern
+
+            $result = Invoke-Sync -Root $root
+
+            $result.Code | Should -Be 0
+            $result.Settings.permissions.allow | Should -Be @('Bash(git push origin 1*)', 'PowerShell(git push origin 1*)')
+        }
+
+        It 'does not report the push rules of the key prefix as rules that no package wrote' -Tag '#152' {
+            $root = New-KeyRepo -Pattern 'ABC-\d+'
+            (Invoke-Sync -Root $root).Code | Should -Be 0
+
+            $check = Invoke-Sync -Root $root -Check
+
+            $check.Code | Should -Be 0
+            $check.Output | Should -Not -Match 'no package wrote'
+        }
+
+        It 'fails the check when a push rule of the key prefix is missing' -Tag '#152' {
+            $settings = '{ "permissions": { "allow": [ "Bash(git push origin 1*)", "PowerShell(git push origin 1*)" ], "ask": [ "Bash(git push origin * *)", "PowerShell(git push origin * *)" ] } }'
+            $root = New-KeyRepo -Pattern 'ABC-\d+' -Settings $settings
+
+            $check = Invoke-Sync -Root $root -Check
+
+            $check.Code | Should -Be 1
+            $check.Output | Should -Match ([regex]::Escape('Bash(git push -u origin ABC-*)'))
+        }
+    }
+
     Context 'a wide rule that a release retired' {
         BeforeAll {
             $script:RetiredManifest = @{ 'ai-sdlc-gates' = @{ package = 'core'; allow = @('git status *'); retiredAllow = @('git push origin *', 'git push', 'pwsh .claude/skills/ai-sdlc-gates/scripts/Invoke-LocalGates.ps1 *') } }
@@ -693,6 +766,13 @@ Describe 'Allow rules of the shipped packages' {
             @{ Command = 'git push origin +1x' }
             @{ Command = 'git push origin 1.2.0' }
             @{ Command = 'git push origin 1x!' }
+            @{ Command = 'git push -u origin 1x main' }
+            @{ Command = 'git push -u origin 1x:main' }
+            @{ Command = 'git push -u origin 1x --force' }
+            @{ Command = 'git push -u origin 1x 2>&1' }
+            @{ Command = 'git push -u origin 1x|tail' }
+            @{ Command = 'git push -u origin 1x;git push origin main' }
+            @{ Command = 'git push -u origin 1.2.0' }
         ) {
             if (-not $script:IsSource) { Set-ItResult -Skipped -Because 'this copy is an installed consumer, with no package source'; return }
             foreach ($set in $script:RuleSets) {
@@ -705,12 +785,60 @@ Describe 'Allow rules of the shipped packages' {
         It 'lets the push of a story branch run without a prompt: <Command>' -Tag '#108' -ForEach @(
             @{ Command = 'git push origin 105-half-done-rules' }
             @{ Command = 'git push --set-upstream origin 42-short-name' }
+            @{ Command = 'git push -u origin 42-short-name' }
         ) {
             if (-not $script:IsSource) { Set-ItResult -Skipped -Because 'this copy is an installed consumer, with no package source'; return }
             foreach ($set in $script:RuleSets) {
                 Test-RuleMatch -Rules $set.Allow -Command $Command | Should -BeTrue -Because "$($set.Name) allows a story branch push"
                 Test-RuleMatch -Rules $set.Ask -Command $Command | Should -BeFalse -Because "$($set.Name) does not ask for it"
             }
+        }
+
+        It 'asks for the same characters after each of the three push forms' -Tag '#152' {
+            if (-not $script:IsSource) { Set-ItResult -Skipped -Because 'this copy is an installed consumer, with no package source'; return }
+            foreach ($set in $script:RuleSets) {
+                $suffixes = foreach ($form in @('git push origin ', 'git push --set-upstream origin ', 'git push -u origin ')) {
+                    $found = @($set.Ask | ForEach-Object { [string]$_ -replace '^(?:Bash|PowerShell)\((.*)\)$', '$1' } |
+                            Where-Object { $_.StartsWith($form, [StringComparison]::Ordinal) } |
+                            ForEach-Object { $_.Substring($form.Length) } | Sort-Object -Unique -CaseSensitive)
+                    $found.Count | Should -BeGreaterThan 0 -Because "$($set.Name) asks before a push in the form '$form'"
+                    , $found
+                }
+                ($suffixes[1] -join "`n") | Should -BeExactly ($suffixes[0] -join "`n") -Because "$($set.Name) asks for the same characters after --set-upstream"
+                ($suffixes[2] -join "`n") | Should -BeExactly ($suffixes[0] -join "`n") -Because "$($set.Name) asks for the same characters after -u"
+            }
+        }
+
+        It 'with the push rules of a key prefix, still asks before a push that can reach the main branch: <Command>' -Tag '#152' -ForEach @(
+            @{ Command = 'git push origin ABC-1:main' }
+            @{ Command = 'git push origin ABC-1 main' }
+            @{ Command = 'git push -u origin ABC-1 main' }
+            @{ Command = 'git push -u origin ABC-1:main' }
+            @{ Command = 'git push --set-upstream origin ABC-1 --force' }
+            @{ Command = 'git push origin ABC-1 2>&1' }
+            @{ Command = 'git push origin main' }
+            @{ Command = 'git push -u origin main' }
+        ) {
+            if (-not $script:IsSource) { Set-ItResult -Skipped -Because 'this copy is an installed consumer, with no package source'; return }
+            $core = Get-Content -LiteralPath (Join-Path $script:Source 'core' '.apm' 'skills' 'ai-sdlc-gates' 'gates.json') -Raw | ConvertFrom-Json -AsHashtable
+            $root = Join-Path ([System.IO.Path]::GetTempPath()) ('sar-' + [guid]::NewGuid().ToString('n'))
+            try {
+                $folder = Join-Path $root '.claude' 'skills' 'ai-sdlc-gates'
+                New-Item -ItemType Directory -Path $folder -Force | Out-Null
+                Set-Content -LiteralPath (Join-Path $root 'aisdlc.json') -Value '{ "paths": { "knowledgeRoot": "knowledge-missing" }, "tracker": { "keyPattern": "ABC-\\d+" } }' -Encoding utf8
+                Set-Content -LiteralPath (Join-Path $root 'apm.yml') -Value "dependencies:`n  apm:"
+                Set-Content -LiteralPath (Join-Path $folder 'gates.json') -Value ($core | ConvertTo-Json -Depth 5) -Encoding utf8
+
+                $run = Invoke-ScriptInProcess -Path $script:Script -Arguments @('-RepoRoot', $root)
+                $settings = Get-Content -LiteralPath (Join-Path $root '.claude' 'settings.json') -Raw | ConvertFrom-Json -AsHashtable
+
+                $run.ExitCode | Should -Be 0
+                Test-RuleMatch -Rules $settings.permissions.allow -Command 'git push -u origin ABC-1-short-name' | Should -BeTrue
+                $allowed = Test-RuleMatch -Rules $settings.permissions.allow -Command $Command
+                $asked = Test-RuleMatch -Rules $settings.permissions.ask -Command $Command
+                ($allowed -and -not $asked) | Should -BeFalse -Because "the settings must ask before: $Command"
+            }
+            finally { Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue }
         }
 
         It 'names the exact arguments of each runner rule, with no wildcard' -Tag '#108' {
