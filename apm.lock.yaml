@@ -269,7 +269,7 @@ dependencies:
     .claude/skills/ai-sdlc-gates/scripts/gitleaks-rules.json: sha256:6a8a75c5dbcf2378a1c52d046e34ce275aac7ce08a0ae61408d25c18e1e27014
     .claude/skills/ai-sdlc-gates/scripts/gitleaks-version.json: sha256:c54acb854f87a1bbdf0e90c670b72b5de3cd37f7e460d82eca599c3c7af23a84
     .claude/skills/ai-sdlc-gates/skill-catalog.json: sha256:6d550cc9d045d2f3fb2a65562b654c3c1312c65325147d172c76e309af5309e2
-    .claude/skills/ai-sdlc-gates/sync-manifest.json: sha256:9b55b9a0216c53b09c50219ffa19b0e0e97b4784f1bf8a120a5a0e2ea59bd91a
+    .claude/skills/ai-sdlc-gates/sync-manifest.json: sha256:01380b680a69e7e91372a5417d9f3eded0fcc2f85b2913a6e9c692e41f244179
     .claude/skills/ai-sdlc-handbook/SKILL.md: sha256:6c837a132a83b06a42533324ce699e407ebcb8caea1dac41afde172534d1dae2
     .claude/skills/ai-sdlc-handbook/references/README.md: sha256:b6796dbc4eff0ddcabe3b909cbac330acdc622473e75892ed586f0f8ca52b05a
     .claude/skills/ai-sdlc-handbook/references/artifact-graph.md: sha256:3f1c1e809aaa0dc040bb9aa8bfd962d1c99322263b6189cca06b545d897289b3
@@ -423,7 +423,7 @@ dependencies:
     .claude/skills/github-pull-requests/references/delivery-metrics.md: sha256:e68cda7b7772b71f456a3c48f316ae80ae8fbd7c63275a1f9780234376c68ca4
     .claude/skills/github-pull-requests/references/pr-path-and-copilot.md: sha256:d36ce9db22bf3baab1ee40ebbf2afc36bf9b305d348d38e91319b6be71c8e812
     .claude/skills/github-pull-requests/scripts/Get-PrMetrics.ps1: sha256:2c17b4df426f6389108232ed86b379a6df8a91d71ec4cf1c60779eea56f3d35a
-    .claude/skills/github-pull-requests/scripts/Get-PullRequestFeedback.ps1: sha256:a5f4dda095037673cfc8483452dabab79ee3ab0c32d83f8407ed06d752c4f878
+    .claude/skills/github-pull-requests/scripts/Get-PullRequestFeedback.ps1: sha256:3191c403a22e8633d4f26a80b200180b9f932c7ea35865caccfc0800fb59a720
     .claude/skills/github-pull-requests/scripts/Initialize-GitHub.ps1: sha256:bd9977cddc46999c1f038a69c1940ea3c4d1da6eab8053e00e363001da697ab2
     .claude/skills/github-pull-requests/scripts/New-PullRequest.ps1: sha256:7521b6fc6ef692e01dbb91baa8378dc38ab3494ae4e06536c33fc6f27c37e539
     .claude/skills/github-pull-requests/scripts/PullRequestDescription.psm1: sha256:e64b45ec7baa89a2a338611a260b3839f9314532489214ca85d4b8089d8af1f4
@@ -1205,7 +1205,7 @@ deployments:
   owners:
   - ./core
   active_owner: ./core
-  content_hash: sha256:9b55b9a0216c53b09c50219ffa19b0e0e97b4784f1bf8a120a5a0e2ea59bd91a
+  content_hash: sha256:01380b680a69e7e91372a5417d9f3eded0fcc2f85b2913a6e9c692e41f244179
 - kind: project-relative
   target: claude
   value: .claude/skills/ai-sdlc-handbook
@@ -1925,7 +1925,7 @@ deployments:
   owners:
   - ./packs/github
   active_owner: ./packs/github
-  content_hash: sha256:a5f4dda095037673cfc8483452dabab79ee3ab0c32d83f8407ed06d752c4f878
+  content_hash: sha256:3191c403a22e8633d4f26a80b200180b9f932c7ea35865caccfc0800fb59a720
 - kind: project-relative
   target: claude
   value: .claude/skills/github-pull-requests/scripts/Initialize-GitHub.ps1

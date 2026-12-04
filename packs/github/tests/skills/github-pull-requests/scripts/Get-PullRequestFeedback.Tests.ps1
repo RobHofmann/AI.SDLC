@@ -272,7 +272,7 @@ Describe 'Get-PullRequestFeedback' {
 
         $runCalls = @($global:FeedbackTest.Calls | Where-Object { $_ -match 'check-runs' })
         $runCalls.Count | Should -Be 1
-        $runCalls[0] | Should -Be 'api repos/contoso/portal/commits/head1/check-runs?per_page=100&page=1'
+        $runCalls[0] | Should -Be 'api repos/contoso/portal/commits/head1/check-runs?filter=all&per_page=100&page=1'
         @($global:FeedbackTest.Calls | Where-Object { $_ -match '^pr view' }).Count | Should -BeGreaterThan 1
     }
 

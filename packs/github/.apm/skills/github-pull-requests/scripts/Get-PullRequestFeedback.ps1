@@ -14,7 +14,9 @@
 
     After the wait it makes one more read, once and never inside the poll: the annotations of the
     checks that passed on the head commit, at every level (Level says notice, warning or failure), through `gh api` (check runs of the commit, then
-    the annotations of each run, 100 per call and page by page). A check that is pending or failed is not read, and an
+    the annotations of each run, 100 per call and page by page). It reads every attempt of a check
+    (filter=all), because a rerun of the failed jobs copies each passed job into a new check run
+    without its annotations. A check that is pending or failed is not read, and an
     annotation of an older commit is not listed, because only the head commit is asked. The same warning on
     the same file and line, reported by several checks, is listed once (Read-CheckAnnotation in
     PullRequestFeedback.psm1). Annotations lists them and the summary counts them. The script does not
@@ -101,7 +103,8 @@ if (-not $Reader) {
             'pr' { Invoke-GitHubJson -Arguments (@('pr', 'view', $PullRequestId) + $repoArgs + @('--json', 'number,headRefOid,commits,statusCheckRollup')) }
             'checkruns' {
                 $sha, $page = $Cursor -split ':'
-                Invoke-GitHubJson -Arguments @('api', "$($repo.Path)/commits/$sha/check-runs?per_page=100&page=$page")
+                # filter=all: a rerun of failed jobs copies each passed job into a new check run without its annotations.
+                Invoke-GitHubJson -Arguments @('api', "$($repo.Path)/commits/$sha/check-runs?filter=all&per_page=100&page=$page")
             }
             'annotations' {
                 $runId, $page = $Cursor -split ':'
