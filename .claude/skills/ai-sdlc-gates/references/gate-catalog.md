@@ -388,7 +388,7 @@ A gate that fails or cannot check prints its checks text before its own output. 
 - Mode: Blocking
 - Runs in: pre-push hook, pull request action, local run
 - Script: `.claude/skills/dotnet-gates/scripts/Check-DocDrift.ps1`
-- Checks: It judges only the lines that the change adds, changes or removes, and lists older drift as not blocking. It fails on a constant or service that the change adds and the page lacks, or on a cited name that the change removed. It also fails on a bad name on a page line that the change adds. Exit 2 means `paths.sourceRoot` is not set or there is no merge base, and exit 3 means no documentation page matched.
+- Checks: It judges only the lines that the change adds, changes or removes, and lists older drift as not blocking. It fails on a constant or service that the change adds and the page lacks, or on a cited name that the change removed. It fails on a bad name that the change adds to a page, but leaves a story page `relates` link to the graph gate. Exit 2 means `paths.sourceRoot` is not set or there is no merge base, and exit 3 means no documentation page matched.
 - Fix: Update the page to name the code as it is now, or remove the reference to a file or a name that is gone.
 
 ### Line coverage stays at the baseline, and a gain of a point is written to the baseline file
