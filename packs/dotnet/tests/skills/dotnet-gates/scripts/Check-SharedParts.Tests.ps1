@@ -92,6 +92,34 @@ Describe 'Check-SharedParts' {
             @{ Name = 'exception text in a verbatim string over several lines'; Code = "public class A`n{`n    public string S = @`"`nclass FooException : Exception`n{`n}`n`";`n}" }
             @{ Name = 'exception text in a comment'; Code = "public class A`n{`n    // class FooException : Exception`n    /// class FooException : Exception`n    /* class FooException : Exception */`n}" }
         )
+        $script:SkippedFiles = @(
+            @{ File = 'Program.cs' }
+            @{ File = 'Startup.cs' }
+            @{ File = 'Api.g.cs' }
+            @{ File = 'Form.Designer.cs' }
+            @{ File = 'obj/Debug/Info.cs' }
+        )
+        $script:ExtensionBuilders = @(
+            @{ Builder = 'IServiceCollection' }
+            @{ Builder = 'IHostBuilder' }
+            @{ Builder = 'IHostApplicationBuilder' }
+            @{ Builder = 'HostApplicationBuilder' }
+            @{ Builder = 'IWebHostBuilder' }
+            @{ Builder = 'WebApplicationBuilder' }
+            @{ Builder = 'IFunctionsWorkerApplicationBuilder' }
+        )
+        $script:ExtensionForms = @(
+            @{ Name = 'a tuple return type'; Code = "public static class R`n{`n    public static (int, int) Add(this IServiceCollection s)`n    {`n        var c = new HttpClient();`n        return (1, 2);`n    }`n}" }
+            @{ Name = 'a generic return type'; Code = "public static class R`n{`n    public static Task<List<int>> Add(this IServiceCollection s)`n    {`n        var c = new HttpClient();`n        return null;`n    }`n}" }
+            @{ Name = 'an attribute before this'; Code = "public static class R`n{`n    public static IServiceCollection Add([NotNull] this IServiceCollection s)`n    {`n        var c = new HttpClient();`n        return s;`n    }`n}" }
+            @{ Name = 'an expression body'; Code = "public static class R`n{`n    public static IServiceCollection Add(this IServiceCollection s) => s.AddSingleton(new HttpClient());`n}" }
+            @{ Name = 'a long signature with this on line 11 and the brace on line 12'; Code = "public static class R`n{`n    [Obsolete]`n    public static IServiceCollection Add<`n        T1,`n        T2,`n        T3,`n        T4,`n        T5,`n        T6,`n        T7>(this IServiceCollection s)`n    {`n        var c = new HttpClient();`n        return s;`n    }`n}" }
+            @{ Name = 'a generic method with a where clause'; Code = "public static class R`n{`n    public static IServiceCollection Add<T>(this IServiceCollection s)`n        where T : class`n    {`n        var c = new HttpClient();`n        return s;`n    }`n}" }
+        )
+        # Each row of a table gets its own folder, Row<Index>, in one shared repository (#174).
+        foreach ($table in $script:WrappedReported, $script:WrappedClean, $script:WholeReported, $script:WholeClean, $script:SkippedFiles, $script:ExtensionBuilders, $script:ExtensionForms) {
+            for ($i = 0; $i -lt $table.Count; $i++) { $table[$i].Index = $i }
+        }
     }
 
     BeforeAll {
@@ -149,6 +177,20 @@ Describe 'Check-SharedParts' {
             return [pscustomobject]@{ Output = $out; ExitCode = $LASTEXITCODE }
         }
 
+        # Builds one repository for a whole table and runs the gate once, because a fixture and a gate run
+        # for each row took most of the time of this file (#174). The gate reads each file on its own and
+        # names each finding with its file, so a row in its own folder cannot change the result of another.
+        function Invoke-GateOnTable {
+            param([Parameter(Mandatory)][object[]]$Rows, [Parameter(Mandatory)][scriptblock]$File, [string]$Extra)
+            $root = Build-Root
+            foreach ($row in $Rows) {
+                $spec = & $File $row
+                Write-SourceFile -Root $root -Path "Demo/src/Orders/Row$($row.Index)/$($spec.Path)" -Content $spec.Content
+            }
+            if ($Extra) { Write-SourceFile -Root $root -Path 'Demo/src/Orders/Clean.cs' -Content $Extra }
+            return Invoke-Gate -Root $root
+        }
+
         function Invoke-GateInGit {
             param([Parameter(Mandatory)][string]$Root)
             $out = & $script:ScriptUnderTest -RepoRoot $Root *>&1 | Out-String
@@ -179,46 +221,49 @@ Describe 'Check-SharedParts' {
         }
     }
 
-    Context 'the four kinds (AC-1)' {
-        It 'reports <Name> as <Kind> on the line of the statement' -Tag '#83' -ForEach $script:WrappedReported {
-            $root = Build-Root
-            Write-SourceFile -Root $root -Path 'Demo/src/Orders/OrderService.cs' -Content (Format-MethodSource -Statement $Statement)
+    Context 'the four kinds (AC-1)' -ForEach @{ Tables = @{ WrappedReported = $script:WrappedReported; WrappedClean = $script:WrappedClean; WholeReported = $script:WholeReported; WholeClean = $script:WholeClean } } {
+        BeforeAll {
+            $wrapped = { param($Row) @{ Path = 'OrderService.cs'; Content = (Format-MethodSource -Statement $Row.Statement) } }
+            $whole = { param($Row) @{ Path = 'OrderService.cs'; Content = $Row.Code } }
+            $script:TableRun = @{
+                WrappedReported = Invoke-GateOnTable -Rows $Tables.WrappedReported -File $wrapped
+                WrappedClean    = Invoke-GateOnTable -Rows $Tables.WrappedClean -File $wrapped
+                WholeReported   = Invoke-GateOnTable -Rows $Tables.WholeReported -File $whole
+                WholeClean      = Invoke-GateOnTable -Rows $Tables.WholeClean -File $whole
+            }
+        }
 
-            $r = Invoke-Gate -Root $root
+        It 'reports <Name> as <Kind> on the line of the statement' -Tag '#83' -ForEach $script:WrappedReported {
+            $r = $script:TableRun.WrappedReported
 
             $r.ExitCode | Should -Be 1 -Because $r.Output
-            $r.Output | Should -Match ("Demo/src/Orders/OrderService\.cs:5\s+$Kind`:")
+            $r.Output | Should -Match ("Demo/src/Orders/Row$Index/OrderService\.cs:5\s+$Kind`:")
         }
 
         It 'does not report <Name>' -Tag '#83' -ForEach $script:WrappedClean {
-            $root = Build-Root
-            Write-SourceFile -Root $root -Path 'Demo/src/Orders/OrderService.cs' -Content (Format-MethodSource -Statement $Statement)
-
-            $r = Invoke-Gate -Root $root
+            $r = $script:TableRun.WrappedClean
 
             $r.ExitCode | Should -Be 0 -Because $r.Output
             $r.Output | Should -Match 'Shared parts OK'
+            $r.Output | Should -Match ('Shared parts OK: {0} file\(s\) checked' -f $Tables.WrappedClean.Count) -Because 'the gate reads the file of each row'
+            $r.Output | Should -Not -Match "Row$Index/"
         }
 
         It 'reports <Name> as <Kind> on line <Line>' -Tag '#83' -ForEach $script:WholeReported {
-            $root = Build-Root
-            Write-SourceFile -Root $root -Path 'Demo/src/Orders/OrderService.cs' -Content $Code
-
-            $r = Invoke-Gate -Root $root
+            $r = $script:TableRun.WholeReported
 
             $r.ExitCode | Should -Be 1 -Because $r.Output
-            $r.Output | Should -Match ("Demo/src/Orders/OrderService\.cs:$Line\s+$Kind`:")
-            ([regex]::Matches($r.Output, 'OrderService\.cs:\d+')).Count | Should -Be 1
+            $r.Output | Should -Match ("Demo/src/Orders/Row$Index/OrderService\.cs:$Line\s+$Kind`:")
+            ([regex]::Matches($r.Output, "Row$Index/OrderService\.cs:\d+")).Count | Should -Be 1
         }
 
         It 'does not report <Name>' -Tag '#83' -ForEach $script:WholeClean {
-            $root = Build-Root
-            Write-SourceFile -Root $root -Path 'Demo/src/Orders/OrderService.cs' -Content $Code
-
-            $r = Invoke-Gate -Root $root
+            $r = $script:TableRun.WholeClean
 
             $r.ExitCode | Should -Be 0 -Because $r.Output
             $r.Output | Should -Match 'Shared parts OK'
+            $r.Output | Should -Match ('Shared parts OK: {0} file\(s\) checked' -f $Tables.WholeClean.Count) -Because 'the gate reads the file of each row'
+            $r.Output | Should -Not -Match "Row$Index/"
         }
 
         It 'does not report a credential inside the helper class and reports it in a service' -Tag '#83' {
@@ -266,7 +311,19 @@ Describe 'Check-SharedParts' {
         }
     }
 
-    Context 'what the gate does not read (AC-2)' {
+    Context 'what the gate does not read (AC-2)' -ForEach @{ Tables = @{ SkippedFiles = $script:SkippedFiles; ExtensionBuilders = $script:ExtensionBuilders; ExtensionForms = $script:ExtensionForms } } {
+        BeforeAll {
+            $httpClient = Format-MethodSource -Statement 'var c = new HttpClient();'
+            $script:TableRun = @{
+                SkippedFiles      = Invoke-GateOnTable -Rows $Tables.SkippedFiles -File { param($Row) @{ Path = $Row.File; Content = $httpClient } } -Extra "public class Clean`n{`n}"
+                ExtensionBuilders = Invoke-GateOnTable -Rows $Tables.ExtensionBuilders -File {
+                    param($Row)
+                    @{ Path = 'OrderRegistration.cs'; Content = "public static class OrderRegistration`n{`n    public static $($Row.Builder) AddOrders(this $($Row.Builder) services)`n    {`n        var c = new HttpClient();`n        var k = new DefaultAzureCredential();`n        return services;`n    }`n}" }
+                }
+                ExtensionForms    = Invoke-GateOnTable -Rows $Tables.ExtensionForms -File { param($Row) @{ Path = 'R.cs'; Content = $Row.Code } }
+            }
+        }
+
         It 'does not read a file under paths.testRoot' -Tag '#83' {
             $root = Build-Root -Paths @{ testRoot = 'Demo/src/Checks' }
             Write-SourceFile -Root $root -Path 'Demo/src/Checks/OrderTests.cs' -Content (Format-MethodSource -Statement 'var c = new HttpClient();')
@@ -292,54 +349,28 @@ Describe 'Check-SharedParts' {
             $r.Output | Should -Not -Match 'OrderChecks\.cs'
         }
 
-        It 'does not read <File>' -Tag '#83' -ForEach @(
-            @{ File = 'Program.cs' }
-            @{ File = 'Startup.cs' }
-            @{ File = 'Api.g.cs' }
-            @{ File = 'Form.Designer.cs' }
-            @{ File = 'obj/Debug/Info.cs' }
-        ) {
-            $root = Build-Root
-            Write-SourceFile -Root $root -Path "Demo/src/Orders/$File" -Content (Format-MethodSource -Statement 'var c = new HttpClient();')
-            Write-SourceFile -Root $root -Path 'Demo/src/Orders/Clean.cs' -Content "public class Clean`n{`n}"
-
-            $r = Invoke-Gate -Root $root
+        It 'does not read <File>' -Tag '#83' -ForEach $script:SkippedFiles {
+            $r = $script:TableRun.SkippedFiles
 
             $r.ExitCode | Should -Be 0 -Because $r.Output
+            $r.Output | Should -Match 'Shared parts OK: 1 file\(s\) checked' -Because 'the gate reads only Clean.cs'
+            $r.Output | Should -Not -Match "Row$Index/"
         }
 
-        It 'does not read the body of a static extension on <Builder>' -Tag '#83' -ForEach @(
-            @{ Builder = 'IServiceCollection' }
-            @{ Builder = 'IHostBuilder' }
-            @{ Builder = 'IHostApplicationBuilder' }
-            @{ Builder = 'HostApplicationBuilder' }
-            @{ Builder = 'IWebHostBuilder' }
-            @{ Builder = 'WebApplicationBuilder' }
-            @{ Builder = 'IFunctionsWorkerApplicationBuilder' }
-        ) {
-            $root = Build-Root
-            $code = "public static class OrderRegistration`n{`n    public static $Builder AddOrders(this $Builder services)`n    {`n        var c = new HttpClient();`n        var k = new DefaultAzureCredential();`n        return services;`n    }`n}"
-            Write-SourceFile -Root $root -Path 'Demo/src/Orders/OrderRegistration.cs' -Content $code
-
-            $r = Invoke-Gate -Root $root
+        It 'does not read the body of a static extension on <Builder>' -Tag '#83' -ForEach $script:ExtensionBuilders {
+            $r = $script:TableRun.ExtensionBuilders
 
             $r.ExitCode | Should -Be 0 -Because $r.Output
+            $r.Output | Should -Match ('Shared parts OK: {0} file\(s\) checked' -f $Tables.ExtensionBuilders.Count) -Because 'the gate reads the file of each row'
+            $r.Output | Should -Not -Match "Row$Index/"
         }
 
-        It 'does not read the body of a registration extension in the form <Name>' -Tag '#83' -ForEach @(
-            @{ Name = 'a tuple return type'; Code = "public static class R`n{`n    public static (int, int) Add(this IServiceCollection s)`n    {`n        var c = new HttpClient();`n        return (1, 2);`n    }`n}" }
-            @{ Name = 'a generic return type'; Code = "public static class R`n{`n    public static Task<List<int>> Add(this IServiceCollection s)`n    {`n        var c = new HttpClient();`n        return null;`n    }`n}" }
-            @{ Name = 'an attribute before this'; Code = "public static class R`n{`n    public static IServiceCollection Add([NotNull] this IServiceCollection s)`n    {`n        var c = new HttpClient();`n        return s;`n    }`n}" }
-            @{ Name = 'an expression body'; Code = "public static class R`n{`n    public static IServiceCollection Add(this IServiceCollection s) => s.AddSingleton(new HttpClient());`n}" }
-            @{ Name = 'a long signature with this on line 11 and the brace on line 12'; Code = "public static class R`n{`n    [Obsolete]`n    public static IServiceCollection Add<`n        T1,`n        T2,`n        T3,`n        T4,`n        T5,`n        T6,`n        T7>(this IServiceCollection s)`n    {`n        var c = new HttpClient();`n        return s;`n    }`n}" }
-            @{ Name = 'a generic method with a where clause'; Code = "public static class R`n{`n    public static IServiceCollection Add<T>(this IServiceCollection s)`n        where T : class`n    {`n        var c = new HttpClient();`n        return s;`n    }`n}" }
-        ) {
-            $root = Build-Root
-            Write-SourceFile -Root $root -Path 'Demo/src/Orders/R.cs' -Content $Code
-
-            $r = Invoke-Gate -Root $root
+        It 'does not read the body of a registration extension in the form <Name>' -Tag '#83' -ForEach $script:ExtensionForms {
+            $r = $script:TableRun.ExtensionForms
 
             $r.ExitCode | Should -Be 0 -Because $r.Output
+            $r.Output | Should -Match ('Shared parts OK: {0} file\(s\) checked' -f $Tables.ExtensionForms.Count) -Because 'the gate reads the file of each row'
+            $r.Output | Should -Not -Match "Row$Index/"
         }
         It 'reads the same body in a static method that is not an extension' -Tag '#83' {
             $root = Build-Root
