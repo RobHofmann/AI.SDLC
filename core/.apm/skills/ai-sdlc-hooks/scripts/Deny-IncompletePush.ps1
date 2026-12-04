@@ -359,7 +359,7 @@ function Split-CommandSegment {
     return , @($segments | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 }
 
-function Remove-HeredocBody {
+function Get-TextWithoutHeredocBody {
     # Takes out the body of each bash heredoc and PowerShell here-string, which a command gets as data.
     # Returns null when a body can run code: an unquoted heredoc tag or a @" string with $( or a backtick.
     # Only bash has heredocs and only PowerShell has here-strings, so the other form stays plain text.
@@ -436,7 +436,7 @@ function Test-PushOnlyInData {
         # argument. So can a PowerShell [Type]::Method(). \" ends a string in PowerShell but not in bash,
         # and PowerShell also reads curly quotes as quotes: each makes the two shells see other parts.
         if ($CommandLine -match '\$(?!null\b)|::|`|<\(|>\(|\\"|[\u2018\u2019\u201C\u201D]|\.git[\\/]|hooksPath') { return $false }
-        $text = Remove-HeredocBody -Text $CommandLine -Shell $Shell
+        $text = Get-TextWithoutHeredocBody -Text $CommandLine -Shell $Shell
         if ($null -eq $text) { return $false }
         $segments = Split-CommandSegment -Text $text
         if ($null -eq $segments -or $segments.Count -eq 0) { return $false }
