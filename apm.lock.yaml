@@ -251,7 +251,7 @@ dependencies:
     .claude/skills/ai-sdlc-gates/scripts/Install-Apm.ps1: sha256:1afa7c30042fb04c12a9ee6b2ffe43292b1c4aa56033ac497cd91d3671896247
     .claude/skills/ai-sdlc-gates/scripts/Install-Gitleaks.ps1: sha256:1cb870d15a2728d5c17d1873543611c51d3786787ecc31b4ff5539bc02a2a60d
     .claude/skills/ai-sdlc-gates/scripts/Invoke-Gate.ps1: sha256:b8434a75439b6275930fb402de430ab28a087e85d17e3837b62a4e58bc82d19f
-    .claude/skills/ai-sdlc-gates/scripts/Invoke-LocalGates.ps1: sha256:42d08ce87cb679e65c63d8300831a16b1b31e59df807213a71db81cf42e280b6
+    .claude/skills/ai-sdlc-gates/scripts/Invoke-LocalGates.ps1: sha256:0b13aabd6949fa6608cc8920f7dfb19f12a7aff25e2d9e13f08248a77750bf04
     .claude/skills/ai-sdlc-gates/scripts/Invoke-PesterGate.ps1: sha256:9fa43e35a325e9fca4c15aae76a13ebcff68f3ed8e18c46233bf7d5a077355cd
     .claude/skills/ai-sdlc-gates/scripts/Invoke-Preflight.ps1: sha256:e2ceb172632d289699a49c3eccb539c5b0f766ce1b5264c6f0f1bf215f50ebd6
     .claude/skills/ai-sdlc-gates/scripts/PreflightReceipt.psm1: sha256:86cc7ddf7fe0c7e4de52825dac1b719f5ec60be581772c3f6588447fddc7ed0e
@@ -269,7 +269,7 @@ dependencies:
     .claude/skills/ai-sdlc-gates/scripts/gitleaks-rules.json: sha256:6a8a75c5dbcf2378a1c52d046e34ce275aac7ce08a0ae61408d25c18e1e27014
     .claude/skills/ai-sdlc-gates/scripts/gitleaks-version.json: sha256:c54acb854f87a1bbdf0e90c670b72b5de3cd37f7e460d82eca599c3c7af23a84
     .claude/skills/ai-sdlc-gates/skill-catalog.json: sha256:6d550cc9d045d2f3fb2a65562b654c3c1312c65325147d172c76e309af5309e2
-    .claude/skills/ai-sdlc-gates/sync-manifest.json: sha256:9172a8295c789b22b48056dc235a4656ff4f92c54f4a5a5c8ac86d30f6efd970
+    .claude/skills/ai-sdlc-gates/sync-manifest.json: sha256:80929c2b07a57caa822f65e3c81141c3c4fd57707a8461bc6e9fd2bbeaaec8b8
     .claude/skills/ai-sdlc-handbook/SKILL.md: sha256:6c837a132a83b06a42533324ce699e407ebcb8caea1dac41afde172534d1dae2
     .claude/skills/ai-sdlc-handbook/references/README.md: sha256:b6796dbc4eff0ddcabe3b909cbac330acdc622473e75892ed586f0f8ca52b05a
     .claude/skills/ai-sdlc-handbook/references/artifact-graph.md: sha256:3f1c1e809aaa0dc040bb9aa8bfd962d1c99322263b6189cca06b545d897289b3
@@ -1043,7 +1043,7 @@ deployments:
   owners:
   - ./core
   active_owner: ./core
-  content_hash: sha256:42d08ce87cb679e65c63d8300831a16b1b31e59df807213a71db81cf42e280b6
+  content_hash: sha256:0b13aabd6949fa6608cc8920f7dfb19f12a7aff25e2d9e13f08248a77750bf04
 - kind: project-relative
   target: claude
   value: .claude/skills/ai-sdlc-gates/scripts/Invoke-PesterGate.ps1
@@ -1205,7 +1205,7 @@ deployments:
   owners:
   - ./core
   active_owner: ./core
-  content_hash: sha256:9172a8295c789b22b48056dc235a4656ff4f92c54f4a5a5c8ac86d30f6efd970
+  content_hash: sha256:80929c2b07a57caa822f65e3c81141c3c4fd57707a8461bc6e9fd2bbeaaec8b8
 - kind: project-relative
   target: claude
   value: .claude/skills/ai-sdlc-handbook
