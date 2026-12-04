@@ -43,6 +43,15 @@ if (`$Plan) { if (-not `$Minimal) { '$Skill install' }; return }
             $out = & $script:ScriptUnderTest @p *>&1 | Out-String
             return [pscustomobject]@{ Output = $out; ExitCode = $LASTEXITCODE }
         }
+
+        # The script starts Sync-AllowRules.ps1 and Sync-AgentsFile.ps1 as pwsh -NoProfile -File <script>.
+        # Two process starts in each run took most of the time of this file (#174), and most tests check
+        # neither script. So this function stands in for the pwsh program and exits 0. A test that checks
+        # what those scripts write defines its own pwsh that starts the real program.
+        function pwsh {
+            $global:LASTEXITCODE = 0
+            "pwsh stub of this test file: $($args -join ' ')"
+        }
     }
 
     AfterAll {
@@ -239,6 +248,7 @@ if (`$Plan) { if (-not `$Minimal) { '$Skill install' }; return }
     }
 
     It 'writes the shared parts of AGENTS.md at the end of a run' {
+        function pwsh { & (Get-Command -Name pwsh -CommandType Application | Select-Object -First 1) @args }
         $root = New-TempRepo
         $assets = Join-Path $root '.claude' 'skills' 'ai-sdlc-gates' 'assets'
         New-Item -ItemType Directory -Path $assets -Force | Out-Null
