@@ -1,2 +1,7 @@
 # Package files keep LF on every OS, so APM content hashes match on Windows and in CI.
 * text eol=lf
+
+# A pull request adds its lines to the untagged version at the top. A union merge keeps the lines of
+# both sides, so the next rebase in a merge queue does not stop here; tools/Update-PullRequestBranch.ps1
+# checks the merged entry (#166).
+CHANGELOG.md merge=union
