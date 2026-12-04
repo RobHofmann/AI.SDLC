@@ -66,7 +66,8 @@ function Get-SkillDescription {
     return ''
 }
 
-function Get-RoutingEvalReasons {
+function Get-RoutingEvalReason {
+    param([string]$From, [string]$To)
     foreach ($ref in @($From, $To)) {
         $null = Invoke-Git -GitArguments @('rev-parse', '--verify', '--quiet', "$ref^{commit}")
     }
@@ -102,7 +103,7 @@ function Get-RoutingEvalReasons {
 }
 
 try {
-    $reasons = Get-RoutingEvalReasons
+    $reasons = Get-RoutingEvalReason -From $From -To $To
 }
 catch {
     Write-Host "Could not check: $($_.Exception.Message)" -ForegroundColor Yellow
