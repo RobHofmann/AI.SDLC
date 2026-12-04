@@ -37,6 +37,7 @@ The full rules, with an example and a source each, are on [house-style.md](refer
 - **Check the exit code after each native call.** A native call is a program outside PowerShell, such
   as `git`, `gh` or `dotnet`. Right after it, `throw` when `$?` is false or `$LASTEXITCODE` is not 0,
   so a tool that did not start also reads as failed (clause C13, gate `Check-NativeExitCode.ps1`).
+- **No `*` or `?` in a native argument from a variable or a splat**: Linux expands it into local files.
 - **PSScriptAnalyzer reads every change (C13, `Check-ScriptAnalyzer.ps1`)**, without `PSAvoidUsingWriteHost`.
 - **Every script that a workflow or a gate runs has a Pester test.** One test covers one case; merge
   copies of the same case. The test proves the script's own logic, not PowerShell or a module (clause C04).
@@ -64,8 +65,7 @@ is the section "A Pester test per script" of [house-style.md](references/house-s
 - **A changed script that a workflow or a gate runs, without a Pester test, is a finding.**
   The test is `<Script>.Tests.ps1` at the mirrored path: next to the script or in the test folder the
   repository uses.
-- **One test covers one case.** Merge copies of the same case into one test, or one `It` with
-  `-ForEach`.
+- **One test covers one case.** Merge copies of the same case into one test, or one `It` with `-ForEach`.
 - **Each `It` asserts with `Should`**, and a new one carries its story key as a tag (`-Tag '#42'`).
 - **Replace a cmdlet or a native tool with Pester `Mock`**, not with a new wrapper function in the
   script that exists only for the test.

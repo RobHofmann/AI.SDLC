@@ -10,8 +10,17 @@ Each entry names its issue, as `#42`, and says in one line which part of the ver
 
 ## v2.5.0 - 2026-12-04
 
-This release raises Y, because the pull request feedback loop now reads a new source: the check annotations.
+This release raises Y, because it adds a tool that says when a release needs the skill routing evals,
+and the pull request feedback loop now reads the check annotations.
 
+- `tools/Get-RoutingEvalChanges.ps1` lists the reasons to run the routing evals since a tag: a skill
+  that was added, removed or renamed, a skill description that changed, or a change to the routing
+  prompt set. When it finds none, it prints a line that the release can quote. Step 2 of the release
+  steps in the README now runs the routing evals locally only when the tool lists a reason. No gate
+  and no workflow job runs the evals (#149).
+- `powershell-conventions` has a new rule: no `*` or `?` in an argument to a native call that comes
+  from a variable or a splat. On Linux, PowerShell expands it into the files of the current folder
+  (#149).
 - `Get-PullRequestFeedback.ps1` (github pack) also lists the annotations of the checks of the head
   commit, tagged `annotation`, with the path, the line, the level, the message and the check. A check
   that passes can still put a warning on a line, such as an advisory gate, and no thread or failed check

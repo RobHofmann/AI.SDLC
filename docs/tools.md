@@ -20,6 +20,7 @@ The `tools` unit provides scripts, tests, and workflow templates for shared AI-S
 - `tools/Test-Consumers.ps1` installs this repository's packages into each test consumer under `test-consumers/`. Then it runs `Add-AiSdlcConsumer.ps1` on a generated repository, the `setup-script` consumer. With `-Upgrade` it installs each test consumer at the previous release tag. Then it moves it to the change with the `Update-AiSdlc.ps1` of that old version, as a real consumer does. Before the first release there is no older tag, so that pass says so and passes. Both passes fail when an install puts a test file under `.claude/`. Then they copy the tests of each installed skill from `tests/` next to its scripts, and run them there.
 - `tools/Update-SyncManifest.ps1` writes the list of every file and hook each package delivers to a consumer, with its git hash, and the retired skill names. It also lists the names of the kept tests as `sharedTests`, and it stops on a test file under `.apm/`. It can also check that the list is current. The core gate `Check-SyncManifest.ps1` reads it.
 - `tools/Update-SkillCatalog.ps1` writes the list of every skill and agent in every AI.SDLC package. It can also check that the list is current.
+- `tools/Get-RoutingEvalChanges.ps1` lists the reasons to run the skill routing evals between two refs, usually the last release tag and `HEAD`. A reason is a skill that was added, removed or renamed, a skill description whose words changed, or a change of `config/skill-routing-prompts.txt`. It reads only the source skills under `core/` and `packs/`, not the copies under `.claude/`. With no reason it prints a line that the GitHub release can quote. It exits 0 after it prints the report, and 2 when a ref is unknown or git fails. It is not a gate, and no workflow runs it. Step 2 of the release steps in the README uses it, and the evals run on the maintainer's machine.
 - `tools/Build-GateCatalog.ps1` writes the [gate list pages](gates.md) from the `gates.json` files and `repoGates`: the shared page `core/.apm/skills/ai-sdlc-gates/references/gate-catalog.md` and `docs/gates.md`. With `-Check` it fails when a page is out of date. A repository gate runs it.
 
 ### Tests
@@ -31,6 +32,7 @@ Most scripts have a matching test file:
 - `tools/Check-PackageVersion.Tests.ps1`
 - `tools/Check-RetiredSkillNames.Tests.ps1`
 - `tools/Check-SharedAgentsPartSize.Tests.ps1`
+- `tools/Get-RoutingEvalChanges.Tests.ps1`
 - `tools/Invoke-PesterParallel.Tests.ps1`
 - `tools/PesterCoverage.Tests.ps1`
 - `tools/Test-Consumers.Tests.ps1`
@@ -74,6 +76,8 @@ placeholders and the files written.
 `tools/Check-RetiredSkillNames.ps1` and `tools/Update-SyncManifest.ps1` read `config/retired-skill-names.txt`.
 
 `tools/Add-AiSdlcConsumer.ps1` and `tools/Test-Consumers.ps1` read `config/defaults.json`.
+
+`tools/Get-RoutingEvalChanges.ps1` reads `config/skill-routing-prompts.txt` and the `SKILL.md` files of the packages through git.
 
 ## Related
 
