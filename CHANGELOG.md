@@ -17,6 +17,9 @@ This release raises Y, because it adds a tool that says when a release needs the
   prompt set. When it finds none, it prints a line that the release can quote. Step 2 of the release
   steps in the README now runs the routing evals locally only when the tool lists a reason. No gate
   and no workflow job runs the evals (#149).
+- `powershell-conventions` has a new rule: no `*` or `?` in an argument to a native call that comes
+  from a variable or a splat. On Linux, PowerShell expands it into the files of the current folder
+  (#149).
 
 ## v2.4.0 - 2026-12-02
 
