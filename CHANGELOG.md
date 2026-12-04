@@ -71,6 +71,9 @@ key must also set `tracker.keyPattern` to push without a prompt.
   runs it. A test consumer runs only the 4 copied tests that read its files
   (`Test-Consumers.ps1 -PackageTests ConsumerFiles`), and its fresh and upgrade pass share one job. The
   job names change, so the required checks of the ruleset change with them.
+- The push hook tests take about half the time (#171). `Deny-IncompletePush.Tests.ps1` runs the
+  completeness check in the test process instead of a new pwsh for each push, and one test still runs
+  it in a real process. Three test runs that repeated another test are gone.
 
 What a consumer does when it takes this release:
 
