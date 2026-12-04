@@ -79,6 +79,10 @@ key must also set `tracker.keyPattern` to push without a prompt.
   line to the same version no longer conflict. The script takes the main side of a conflict in generated
   files, runs the generators and `apm install` twice, and commits the result. It then checks the merged
   changelog entry, and it stops on a conflict in any other file.
+- `tools/Update-PullRequestBranch.ps1` also brings a stacked branch up to date after the pull request it
+  was built on was squash-merged (#173). It asks gh for the commits of each pull request that main merged
+  since the branch started. It then leaves out the leading commits of the branch that match one by hash
+  or by subject, and replays only the rest.
 
 What a consumer does when it takes this release:
 

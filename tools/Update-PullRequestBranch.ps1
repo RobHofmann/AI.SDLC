@@ -36,6 +36,12 @@
 .PARAMETER NoFetch
     Do not fetch the base branch from origin first.
 
+.PARAMETER GhCommand
+    The gh command that reads the commits of a merged pull request. Defaults to gh. When the branch was
+    built on another pull request that the base holds as a squash merge, the script leaves out the
+    leading commits of the branch that match a commit of that pull request, by hash or by subject, and
+    rebases with --onto. Without gh it replays every commit (#173).
+
 .EXAMPLE
     pwsh tools/Update-PullRequestBranch.ps1
 
@@ -46,7 +52,8 @@
 param(
     [string]$RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path,
     [string]$Base,
-    [switch]$NoFetch
+    [switch]$NoFetch,
+    [string]$GhCommand = 'gh'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -95,6 +102,59 @@ function Resolve-GeneratedConflict {
         }
     }
     return @()
+}
+
+function Get-SquashMergedCut {
+    # A branch built on another pull request carries that pull request's commits. When it was
+    # squash-merged, the base holds them as one new commit, and replaying them conflicts. This finds
+    # the leading commits of the branch that belong to a merged pull request named "(#n)" on the base
+    # since the merge base, by hash or by subject: the base can hold a rebased copy (#173).
+    $mergeBase = @((Invoke-Git merge-base $Base HEAD).Output)[0]
+    if (-not $mergeBase) { return $null }
+    $numbers = @((Invoke-Git log --format=%s "$mergeBase..$Base").Output | ForEach-Object { if ($_ -match '\(#(\d+)\)\s*$') { $Matches[1] } } | Select-Object -Unique)
+    if ($numbers.Count -eq 0) { return $null }
+    if (-not (Get-Command $GhCommand -ErrorAction SilentlyContinue)) {
+        Write-Host "$GhCommand is not on the PATH, so the rebase replays every commit of the branch."
+        return $null
+    }
+    $known = @{}
+    # GitHub cuts a long headline and ends it with an ellipsis, so such a headline matches by its start.
+    $ellipsis = [string][char]0x2026
+    $prefixes = [System.Collections.Generic.List[object]]::new()
+    foreach ($number in $numbers) {
+        # gh writes UTF-8; without this, Windows PowerShell reads the ellipsis of a cut headline as other characters.
+        $savedEncoding = [Console]::OutputEncoding
+        [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+        try { $json = @(& $GhCommand pr view $number --json commits,state 2>$null) } catch { $global:LASTEXITCODE = 1; $json = @() }
+        finally { [Console]::OutputEncoding = $savedEncoding }
+        if ($LASTEXITCODE -ne 0 -or -not ($json -join '').Trim()) {
+            Write-Host "gh could not read pull request #$number, so the rebase replays its commits if the branch holds them."
+            continue
+        }
+        $pull = ($json -join "`n") | ConvertFrom-Json
+        if ([string]$pull.state -ne 'MERGED') { continue }
+        foreach ($commit in @($pull.commits)) {
+            $known["oid:$($commit.oid)"] = $number
+            $headline = [string]$commit.messageHeadline
+            if ($headline.EndsWith($ellipsis)) { $prefixes.Add([pscustomobject]@{ Start = $headline.Substring(0, $headline.Length - 1); Pull = $number }) }
+            else { $known["subject:$headline"] = $number }
+        }
+    }
+    $cut = $null
+    $pulls = [System.Collections.Generic.List[string]]::new()
+    $count = 0
+    foreach ($line in @((Invoke-Git log --reverse --format="%H%x09%s" "$mergeBase..HEAD").Output)) {
+        $sha, $subject = $line -split "`t", 2
+        $hit = if ($known.ContainsKey("oid:$sha")) { $known["oid:$sha"] }
+        elseif ($known.ContainsKey("subject:$subject")) { $known["subject:$subject"] }
+        else { @($prefixes | Where-Object { $_.Start -and $subject.StartsWith($_.Start, [StringComparison]::Ordinal) } | ForEach-Object Pull | Select-Object -First 1)[0] }
+        if (-not $hit) { break }
+        $cut = $sha
+        $count++
+        if (-not $pulls.Contains($hit)) { $pulls.Add($hit) }
+    }
+    if (-not $cut) { return $null }
+    return [pscustomobject]@{ Cut = $cut; Count = $count; Pull = @($pulls) }
 }
 
 function Get-ChangelogProblem {
@@ -147,7 +207,12 @@ if (-not $NoFetch -and $Base -match '^origin/(.+)$') {
 }
 
 Write-Host "Rebasing $((Invoke-Git rev-parse --abbrev-ref HEAD).Output[0]) on $Base..." -ForegroundColor Cyan
-$rebase = Invoke-Git rebase $Base
+$squash = Get-SquashMergedCut
+$rebase = if ($squash) {
+    Write-Host "Skipping $($squash.Count) commit(s) that $($Base -replace '^origin/', '') holds as the squash merge of $(($squash.Pull | ForEach-Object { "#$_" }) -join ', ')."
+    Invoke-Git rebase --onto $Base $squash.Cut
+}
+else { Invoke-Git rebase $Base }
 if ($rebase.Code -ne 0 -and -not (Test-RebaseInProgress)) { Write-Host "git rebase $Base failed: $($rebase.Output -join ' ')" -ForegroundColor Red; exit 2 }
 $blocking = @(Resolve-GeneratedConflict)
 if ($blocking.Count -gt 0) {

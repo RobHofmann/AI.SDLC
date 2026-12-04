@@ -169,6 +169,92 @@ exit 0
         "$(git -C $root rev-parse HEAD)".Trim() | Should -Be $head
     }
 
+    Context 'a stacked branch whose base pull request was squash-merged (#173)' {
+        BeforeAll {
+            # A branch 3-stacked built on 2-base, whose two commits main then holds as one squash commit
+            # "(#5)", followed by a change "(#6)" to the same line. Replaying the commits of 2-base would
+            # conflict; only the own commit of 3-stacked belongs on main.
+            function New-StackedRepo {
+                $root = New-Repo
+                Invoke-Git $root checkout --quiet -b 2-base main | Out-Null
+                Write-RepoFile $root 'src/base.txt' "base one`n"
+                Save-Commit $root 'Add the base feature'
+                Write-RepoFile $root 'src/base.txt' "base two`n"
+                Save-Commit $root 'Polish the base feature'
+                Invoke-Git $root checkout --quiet -b 3-stacked | Out-Null
+                Write-RepoFile $root 'src/stacked.txt' "stacked`n"
+                Save-Commit $root 'Add the stacked change'
+                Invoke-Git $root checkout --quiet main | Out-Null
+                Write-RepoFile $root 'src/base.txt' "base two`n"
+                Save-Commit $root 'Add the base feature (#5)'
+                Write-RepoFile $root 'src/base.txt' "base three`n"
+                Save-Commit $root 'Change the base line (#6)'
+                Invoke-Git $root checkout --quiet 3-stacked | Out-Null
+                return $root
+            }
+
+            # A fake gh that answers gh pr view <n> --json commits,state from a table, or fails.
+            function New-FakeGh {
+                param([hashtable]$Pulls, [switch]$Fail)
+                $path = Join-Path $script:TempRoot ('gh-' + [guid]::NewGuid().ToString('n') + '.ps1')
+                $json = ($Pulls | ConvertTo-Json -Depth 5 -Compress).Replace("'", "''")
+                $body = if ($Fail) { "Write-Error 'gh: not signed in'; exit 1" } else { "`$data = '$json' | ConvertFrom-Json -AsHashtable`n`$n = [string]`$args[2]`nif (-not `$data.ContainsKey(`$n)) { exit 1 }`n`$data[`$n] | ConvertTo-Json -Depth 5 -Compress`nexit 0" }
+                [IO.File]::WriteAllText($path, $body)
+                return $path
+            }
+        }
+
+        It 'replays only the own commits of the branch, matched by subject when the base was rebased before its merge' -Tag '#173' {
+            $root = New-StackedRepo
+            $pulls = @{
+                '5' = @{ state = 'MERGED'; commits = @(@{ oid = ('f' * 40); messageHeadline = 'Add the base feature' }, @{ oid = ('e' * 40); messageHeadline = 'Polish the base feature' }) }
+                '6' = @{ state = 'MERGED'; commits = @(@{ oid = ('d' * 40); messageHeadline = 'Change the base line' }) }
+            }
+
+            $r = Invoke-Update $root -Extra @('-GhCommand', (New-FakeGh -Pulls $pulls))
+
+            $r.Code | Should -Be 0 -Because $r.Output
+            $r.Output | Should -Match 'Skipping 2 commit\(s\) that main holds as the squash merge of #5'
+            @(git -C $root log --format=%s main..HEAD) | Should -Not -Contain 'Add the base feature'
+            @(git -C $root log --format=%s main..HEAD) | Should -Contain 'Add the stacked change'
+            (Get-Content -LiteralPath (Join-Path $root 'src/base.txt') -Raw).Trim() | Should -Be 'base three'
+        }
+
+        It 'matches a long subject that GitHub cut short and ended with an ellipsis' -Tag '#173' {
+            $root = New-StackedRepo
+            $cut = 'Add the base' + [char]0x2026
+            $pulls = @{ '5' = @{ state = 'MERGED'; commits = @(@{ oid = ('f' * 40); messageHeadline = $cut }, @{ oid = ('e' * 40); messageHeadline = 'Polish the base feature' }) } }
+
+            $r = Invoke-Update $root -Extra @('-GhCommand', (New-FakeGh -Pulls $pulls))
+
+            $r.Code | Should -Be 0 -Because $r.Output
+            $r.Output | Should -Match 'Skipping 2 commit\(s\)'
+        }
+
+        It 'also matches a commit of the merged pull request by its hash' -Tag '#173' {
+            $root = New-StackedRepo
+            $first = "$(git -C $root rev-parse 3-stacked~2)".Trim()
+            $second = "$(git -C $root rev-parse 3-stacked~1)".Trim()
+            $pulls = @{ '5' = @{ state = 'MERGED'; commits = @(@{ oid = $first; messageHeadline = 'Another subject' }, @{ oid = $second; messageHeadline = 'Yet another subject' }) } }
+
+            $r = Invoke-Update $root -Extra @('-GhCommand', (New-FakeGh -Pulls $pulls))
+
+            $r.Code | Should -Be 0 -Because $r.Output
+            @(git -C $root log --format=%s main..HEAD) | Should -Not -Contain 'Polish the base feature'
+        }
+
+        It 'says gh could not read the pull request, and rebases every commit as before' -Tag '#173' {
+            $root = New-StackedRepo
+
+            $r = Invoke-Update $root -Extra @('-GhCommand', (New-FakeGh -Pulls @{} -Fail))
+
+            $r.Output | Should -Match 'gh could not read pull request #5'
+            $r.Code | Should -Be 1 -Because 'the old commits of the base conflict with main, as before this change'
+            Test-RebaseInProgress $root | Should -BeTrue
+            git -C $root rebase --abort
+        }
+    }
+
     Context 'the changelog check after the union merge (AC-5)' {
         It 'fails when the line of the branch lands under a heading that is already released' -Tag '#166' {
             $root = New-Repo
