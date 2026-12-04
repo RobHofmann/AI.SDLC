@@ -68,7 +68,7 @@
         ".claude/skills/ai-sdlc-gates/scripts/Invoke-Preflight.ps1": "42e6089c1778e1a4526ddfb19c49d1fac1947d3d",
         ".claude/skills/ai-sdlc-gates/scripts/PreflightReceipt.psm1": "190526d82556efb9319fa0d77b358920020cadb8",
         ".claude/skills/ai-sdlc-gates/scripts/Sync-AgentsFile.ps1": "cdacaa3a170564464493bef57819799a4d0c88de",
-        ".claude/skills/ai-sdlc-gates/scripts/Sync-AllowRules.ps1": "768077e8a3bc47ae6790f0dfab08e67aa93d20f2",
+        ".claude/skills/ai-sdlc-gates/scripts/Sync-AllowRules.ps1": "88c4d2829cbb20bd8b574d580fa82b7f6c1d45f8",
         ".claude/skills/ai-sdlc-gates/scripts/Test-GitleaksBaseline.ps1": "d8d547520ffaccea6f17596e4020153b0c32e3a0",
         ".claude/skills/ai-sdlc-gates/scripts/Test-PushReceipt.ps1": "54ec6a3e42d488994ee91d0f4993ba5d3366d96a",
         ".claude/skills/ai-sdlc-gates/scripts/Test-PushSendsNothingNew.ps1": "79da28786523f1f0c908c66032cce19d5b07f541",

@@ -219,7 +219,6 @@ Describe 'Sync-AllowRules' {
             @{ Pattern = 'ABC-\d+'; Prefix = 'ABC-' }
             @{ Pattern = '^CONTOSO_\d+'; Prefix = 'CONTOSO_' }
             @{ Pattern = '\bOPS-\d+\b'; Prefix = 'OPS-' }
-            @{ Pattern = 'ABCD?-\d+'; Prefix = 'ABC' }
             @{ Pattern = 'mainline-\d+'; Prefix = 'mainline-' }
         ) {
             $root = New-KeyRepo -Pattern $Pattern
@@ -249,6 +248,9 @@ Describe 'Sync-AllowRules' {
             @{ Pattern = '--mirror' }
             @{ Pattern = '-f\w+' }
             @{ Pattern = '_x\d+' }
+            @{ Pattern = 'ABCD?-\d+' }
+            @{ Pattern = 'dev\d+' }
+            @{ Pattern = 'ABC-?-\d+' }
         ) {
             $root = New-KeyRepo -Pattern $Pattern
 
@@ -256,6 +258,27 @@ Describe 'Sync-AllowRules' {
 
             $result.Code | Should -Be 0
             $result.Settings.permissions.allow | Should -Be @('Bash(git push origin 1*)', 'PowerShell(git push origin 1*)')
+        }
+
+        It 'writes no push rule for a key prefix that the github.trunk branch starts with: <Trunk>' -Tag '#152' -ForEach @(
+            @{ Trunk = 'release-main' }
+            @{ Trunk = 'origin/release-main' }
+            @{ Trunk = 'RELEASE-2026' }
+        ) {
+            $config = @{ paths = @{ knowledgeRoot = 'knowledge-missing' }; tracker = @{ keyPattern = 'release-\d+' }; github = @{ trunk = $Trunk } } | ConvertTo-Json -Depth 5
+            $root = New-AllowRepo -Manifests $script:PushManifest -Config $config
+
+            $result = Invoke-Sync -Root $root
+
+            $result.Code | Should -Be 0
+            $result.Settings.permissions.allow | Should -Be @('Bash(git push origin 1*)', 'PowerShell(git push origin 1*)')
+        }
+
+        It 'writes the push rule when the github.trunk branch does not start with the key prefix' -Tag '#152' {
+            $config = @{ paths = @{ knowledgeRoot = 'knowledge-missing' }; tracker = @{ keyPattern = 'release-\d+' }; github = @{ trunk = 'develop' } } | ConvertTo-Json -Depth 5
+            $root = New-AllowRepo -Manifests $script:PushManifest -Config $config
+
+            (Invoke-Sync -Root $root).Settings.permissions.allow | Should -Contain 'Bash(git push -u origin release-*)'
         }
 
         It 'does not report the push rules of the key prefix as rules that no package wrote' -Tag '#152' {

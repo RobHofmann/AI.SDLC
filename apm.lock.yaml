@@ -256,7 +256,7 @@ dependencies:
     .claude/skills/ai-sdlc-gates/scripts/Invoke-Preflight.ps1: sha256:e2ceb172632d289699a49c3eccb539c5b0f766ce1b5264c6f0f1bf215f50ebd6
     .claude/skills/ai-sdlc-gates/scripts/PreflightReceipt.psm1: sha256:86cc7ddf7fe0c7e4de52825dac1b719f5ec60be581772c3f6588447fddc7ed0e
     .claude/skills/ai-sdlc-gates/scripts/Sync-AgentsFile.ps1: sha256:6a433c7f90a8082ddfc49d2255ceaed7f00f023a018edb306455b69ed0723434
-    .claude/skills/ai-sdlc-gates/scripts/Sync-AllowRules.ps1: sha256:920fffc773031f67437ead156aa56410028b48c2a7017b9345886f8919f6b75f
+    .claude/skills/ai-sdlc-gates/scripts/Sync-AllowRules.ps1: sha256:629fda0659f2c77b0b2248dcc59f8262249f8ca3a76610747e5004770f37c63e
     .claude/skills/ai-sdlc-gates/scripts/Test-GitleaksBaseline.ps1: sha256:0c49e6ccc4b95bc4d082c43c1b0609457b652798db2481670b59e6031e5929a0
     .claude/skills/ai-sdlc-gates/scripts/Test-PushReceipt.ps1: sha256:12cb640a6acf0d1966b43798f9bbde65bffc76ad05781e5dfc8338599f329158
     .claude/skills/ai-sdlc-gates/scripts/Test-PushSendsNothingNew.ps1: sha256:4bb26dbc97cbbbb347820917c59040b6529d02d0e5fb7e277e94034780763a15
@@ -269,7 +269,7 @@ dependencies:
     .claude/skills/ai-sdlc-gates/scripts/gitleaks-rules.json: sha256:6a8a75c5dbcf2378a1c52d046e34ce275aac7ce08a0ae61408d25c18e1e27014
     .claude/skills/ai-sdlc-gates/scripts/gitleaks-version.json: sha256:c54acb854f87a1bbdf0e90c670b72b5de3cd37f7e460d82eca599c3c7af23a84
     .claude/skills/ai-sdlc-gates/skill-catalog.json: sha256:6d550cc9d045d2f3fb2a65562b654c3c1312c65325147d172c76e309af5309e2
-    .claude/skills/ai-sdlc-gates/sync-manifest.json: sha256:0ab7b98d4119d081d9ea3de2cae3946f305e3a271954330b526a7058f917dfa5
+    .claude/skills/ai-sdlc-gates/sync-manifest.json: sha256:4a60a019eacf7dc95c7faf0610a222f6b060cda17099e355d4f57d15ce489464
     .claude/skills/ai-sdlc-handbook/SKILL.md: sha256:6c837a132a83b06a42533324ce699e407ebcb8caea1dac41afde172534d1dae2
     .claude/skills/ai-sdlc-handbook/references/README.md: sha256:b6796dbc4eff0ddcabe3b909cbac330acdc622473e75892ed586f0f8ca52b05a
     .claude/skills/ai-sdlc-handbook/references/artifact-graph.md: sha256:3f1c1e809aaa0dc040bb9aa8bfd962d1c99322263b6189cca06b545d897289b3
@@ -1088,7 +1088,7 @@ deployments:
   owners:
   - ./core
   active_owner: ./core
-  content_hash: sha256:920fffc773031f67437ead156aa56410028b48c2a7017b9345886f8919f6b75f
+  content_hash: sha256:629fda0659f2c77b0b2248dcc59f8262249f8ca3a76610747e5004770f37c63e
 - kind: project-relative
   target: claude
   value: .claude/skills/ai-sdlc-gates/scripts/Test-GitleaksBaseline.ps1
@@ -1205,7 +1205,7 @@ deployments:
   owners:
   - ./core
   active_owner: ./core
-  content_hash: sha256:0ab7b98d4119d081d9ea3de2cae3946f305e3a271954330b526a7058f917dfa5
+  content_hash: sha256:4a60a019eacf7dc95c7faf0610a222f6b060cda17099e355d4f57d15ce489464
 - kind: project-relative
   target: claude
   value: .claude/skills/ai-sdlc-handbook

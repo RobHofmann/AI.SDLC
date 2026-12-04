@@ -33,8 +33,8 @@ key must also set `tracker.keyPattern` to push without a prompt.
   `git push -u origin <branch>` now runs without a prompt like `--set-upstream`, with the same ask rules.
   `Sync-AllowRules.ps1` reads the letter start of `tracker.keyPattern`, such as `ABC-` from `ABC-\d+`.
   It writes the three push forms for a branch that starts with it. It writes none for a start shorter
-  than 2 characters, or one that does not start with a letter or digit. It writes none either for a
-  start that `main`, `master`, `HEAD`, `refs/` or `heads/` could start with. New ask rules ask before
+  than 2 characters, or one that does not start with a letter or digit, or does not end in `-` or `_`. It writes none either for a start that `main`,
+  `master`, the `github.trunk` branch, `HEAD`, `refs/` or `heads/` could start with. New ask rules ask before
   any option right after `origin`, such as `--mirror`. So no allow rule matches a push to the main
   branch, as #108 asks. `implement`, `refactor` and
   `fix-pr-feedback` ask for the push as its own command, with no pipe and no redirect after it.
