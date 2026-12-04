@@ -34,6 +34,10 @@ Describe 'the pull request workflow of AI.SDLC' -Skip:(-not (Get-Module -ListAva
         $script:Pr.concurrency['cancel-in-progress'] | Should -BeTrue
     }
 
+    It 'turns MultiCoreJit off for every pwsh of the run, so parallel starts cannot tear its profile file' -Tag '#161' {
+        $script:Pr.env.DOTNET_MultiCoreJitMinNumCpus | Should -Be '65535'
+    }
+
     It 'asks for read rights only' {
         $script:Pr.permissions.contents | Should -Be 'read'
         @($script:Pr.permissions.Values | Where-Object { $_ -ne 'read' }) | Should -BeNullOrEmpty

@@ -33,6 +33,9 @@ concurrency:
 env:
   PESTER_VERSION: "5.7.1"
   POWERSHELL_YAML_VERSION: "0.4.12"
+  # Turns MultiCoreJit off in every pwsh of the run: pwsh processes that start side by side tear its one
+  # shared start-up profile file, and a process that reads it then crashes (#161).
+  DOTNET_MultiCoreJitMinNumCpus: "65535"
 
 jobs:
   pester:

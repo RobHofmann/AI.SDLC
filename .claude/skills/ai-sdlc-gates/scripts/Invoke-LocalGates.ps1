@@ -419,6 +419,11 @@ New-Item -ItemType Directory -Path $argFolder -Force | Out-Null
 $pwshPath = (Get-Process -Id $PID).Path
 $savedEncoding = [Console]::OutputEncoding
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+# pwsh processes that start side by side tear the one shared start-up profile file of MultiCoreJit, and
+# a process that reads the torn file crashes (PowerShell/PowerShell#26528, dotnet/runtime#121977). A CPU
+# minimum above any CPU count stops .NET from reading or writing that file. Drop it once upstream fixes it.
+$savedMcjMinCpus = $env:DOTNET_MultiCoreJitMinNumCpus
+$env:DOTNET_MultiCoreJitMinNumCpus = '65535'
 try {
     $runs = @($gates | Where-Object { -not $_.Invalid } | ForEach-Object -ThrottleLimit ([Math]::Max(1, [Environment]::ProcessorCount)) -Parallel {
             $ErrorActionPreference = 'Stop'
@@ -455,6 +460,7 @@ try {
 }
 finally {
     [Console]::OutputEncoding = $savedEncoding
+    $env:DOTNET_MultiCoreJitMinNumCpus = $savedMcjMinCpus
     Remove-Item -LiteralPath $argFolder -Recurse -Force -ErrorAction SilentlyContinue
 }
 
