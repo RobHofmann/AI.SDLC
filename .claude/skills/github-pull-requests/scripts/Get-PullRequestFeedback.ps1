@@ -14,7 +14,7 @@
 
     After the wait it makes one more read, once and never inside the poll: the annotations of the
     checks that passed on the head commit, at every level (Level says notice, warning or failure), through `gh api` (check runs of the commit, then
-    the annotations of each run, 100 per call and page by page). It reads every attempt of a check
+    the annotations of each run, 100 per call and page by page). It reads every run of a check
     (filter=all), because a rerun of the failed jobs copies each passed job into a new check run
     without its annotations. A check that is pending or failed is not read, and an
     annotation of an older commit is not listed, because only the head commit is asked. The same warning on
