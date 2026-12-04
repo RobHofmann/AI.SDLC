@@ -622,20 +622,13 @@ Describe 'Invoke-LocalGates' {
             }
         }
 
-        It 'shows the time of each gate that ran in the summary, in seconds' {
+        It 'shows the time of each gate that ran in the summary, in seconds, and the total time of the run' -Tag '#171' {
             $root = New-StandardRepo
 
             $result = Invoke-Runner -Root $root
 
             $result.Code | Should -Be 0
             $result.Output | Should -Match '(?m)^core gate\s+Blocking\s+PASS\s+package\s+\d+\.\d s'
-        }
-
-        It 'prints the total time of the run' {
-            $root = New-StandardRepo
-
-            $result = Invoke-Runner -Root $root
-
             $result.Output | Should -Match 'The gate run took \d+\.\d s\.'
         }
 

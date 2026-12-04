@@ -161,13 +161,6 @@ Describe 'Test-Consumers' {
         $r.Output | Should -Match 'alpha: .*\.claude/skills/ai-sdlc-gates/scripts/Leaked\.Tests\.ps1'
     }
 
-    It 'passes a consumer when apm installs no test file (#45)' {
-        $root = New-SourceRoot
-        $r = Invoke-Tool -Parameters @{ RepoRoot = $root; Name = 'alpha' }
-
-        $r.Code | Should -Be 0 -Because $r.Output
-    }
-
     It 'copies the tests of the installed skills next to their scripts, keeps them out of git, runs the gates, and runs the tests each in its own process (#45, #165)' {
         $root = New-SourceRoot
         $r = Invoke-Tool -Parameters @{ RepoRoot = $root; Name = 'alpha'; Keep = $true }
@@ -239,14 +232,6 @@ Describe 'Test-Consumers' {
 
         $r.Code | Should -Be 1 -Because $r.Output
         $r.Output | Should -Match 'alpha: no test file was copied'
-    }
-
-    It 'keeps the work folder with -Keep' {
-        $root = New-SourceRoot
-        $r = Invoke-Tool -Parameters @{ RepoRoot = $root; Name = 'alpha'; Keep = $true }
-
-        $r.Code | Should -Be 0 -Because $r.Output
-        Test-Path -LiteralPath (Join-Path $r.Work 'alpha' 'aisdlc.json') | Should -BeTrue
     }
 
     It 'gives each run its own work folder by default, and names it with -Keep' {
