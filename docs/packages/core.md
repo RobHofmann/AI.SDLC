@@ -183,6 +183,9 @@ that gate alone. It prints the total time of the run, and warns about each gate 
 has the Time column too. A slow gate never fails the run (#126).
 Each gate runs in its own pwsh process. As runspaces in one process, 40 gates took about 20 s, with 2
 threads or with 16, so they barely ran side by side. In separate processes the run takes about 11 s (#128).
+The runner starts those processes with MultiCoreJit off (`DOTNET_MultiCoreJitMinNumCpus` set to 65535), and
+puts the setting of the caller back after the run. Parallel pwsh starts tear the one shared start-up profile
+file of MultiCoreJit, and a process that reads the torn file crashes (#161).
 The gates, the pre-flight and `tools/Invoke-PesterParallel.ps1` compare a change with `origin/<github.trunk>`
 through `Get-AiSdlcMainBranch` in `AiSdlcConfig.psm1`. It falls back to `origin/main`, `origin/master` or
 `origin/HEAD` when that ref is not in the clone. `ChangedFiles.psm1` lists the files a change touched, for

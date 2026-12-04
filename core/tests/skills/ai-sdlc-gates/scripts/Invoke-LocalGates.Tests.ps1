@@ -118,6 +118,25 @@ Describe 'Invoke-LocalGates' {
         $result.Output | Should -Match 'text: café ✓ – ok'
     }
 
+    It 'runs each gate with MultiCoreJit off, and puts the setting of the caller back after the run' -Tag '#161' -ForEach @(
+        @{ Before = $null }
+        @{ Before = '4' }
+    ) {
+        $gate = 'param([string]$RepoRoot) Write-Host ("mcj={0}" -f $env:DOTNET_MultiCoreJitMinNumCpus); exit 0'
+        $root = New-StandardRepo -CoreScript $gate
+        $saved = $env:DOTNET_MultiCoreJitMinNumCpus
+        $env:DOTNET_MultiCoreJitMinNumCpus = $Before
+        try {
+            $result = Invoke-Runner -Root $root
+            $after = $env:DOTNET_MultiCoreJitMinNumCpus
+        }
+        finally { $env:DOTNET_MultiCoreJitMinNumCpus = $saved }
+
+        $result.Code | Should -Be 0 -Because $result.Output
+        $result.Output | Should -Match 'mcj=65535'
+        $after | Should -Be $Before
+    }
+
     It 'fails on a failing blocking gate' {
         $root = New-StandardRepo -CoreScript $script:FailGate
 

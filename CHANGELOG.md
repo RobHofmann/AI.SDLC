@@ -49,6 +49,10 @@ key must also set `tracker.keyPattern` to push without a prompt.
   `>(`, which could hide a second push. A name that is spliced on purpose stays out of scope, as
   ADR 0030 sets: the hook catches mistakes, and the ruleset and the pre-push hook guard against misuse.
   A backtick in a single-quoted commit message no longer counts against the read-only check.
+- The gate runner starts each gate with MultiCoreJit turned off. Gate processes that started side by side
+  tore the one shared start-up profile file of pwsh, and the next process that read it crashed with
+  `The given assembly name was invalid.` This is an open bug in PowerShell and .NET. The pull request
+  workflow turns MultiCoreJit off for every pwsh it starts too (#161).
 
 What a consumer does when it takes this release:
 
