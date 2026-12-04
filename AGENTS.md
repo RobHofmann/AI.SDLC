@@ -125,7 +125,7 @@ step. That step runs every core, pack and repo gate once. `Test-Consumers.ps1` n
    `apm install` twice: APM 0.31.0 writes the old version into `apm.lock.yaml` on the first run.
    `tools/Check-PackageVersion.ps1` fails the build when one differs, or when the reason line is
    missing. Then open a pull request with `Fixes #n`, so the merge closes the issue. `main` only changes
-   through a pull request with green checks; the owner's merge is the approval.
+   through a pull request with green checks; the owner's merge is the approval. Rebase a waiting one with `tools/Update-PullRequestBranch.ps1`.
 4. A release is an annotated tag on `main` whose message names the issue, and a GitHub release on that
    tag. Write the message as `Release v1.2.0 for #42`, because git drops a line that starts with `#`. The
    issue is closed by then and keeps its `refined` label. AI.SDLC pushes nothing to a consumer: each one pulls the

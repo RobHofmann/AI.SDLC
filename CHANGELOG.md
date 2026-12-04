@@ -74,6 +74,11 @@ key must also set `tracker.keyPattern` to push without a prompt.
 - The push hook tests take about half the time (#171). `Deny-IncompletePush.Tests.ps1` runs the
   completeness check in the test process instead of a new pwsh for each push, and one test still runs
   it in a real process. Three test runs that repeated another test are gone.
+- A waiting pull request comes up to date with main in one command: `tools/Update-PullRequestBranch.ps1`
+  (#166). `.gitattributes` merges `CHANGELOG.md` with the union driver, so two pull requests that add a
+  line to the same version no longer conflict. The script takes the main side of a conflict in generated
+  files, runs the generators and `apm install` twice, and commits the result. It then checks the merged
+  changelog entry, and it stops on a conflict in any other file.
 
 What a consumer does when it takes this release:
 
