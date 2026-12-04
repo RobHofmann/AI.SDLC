@@ -58,6 +58,9 @@ key must also set `tracker.keyPattern` to push without a prompt.
   or still runs, because a queued run has no check yet. With `-Wait`, the grace for a commit with no
   check counts from the start of the wait when that is later than the commit date, so a rebased commit
   gets the full grace (#158).
+- The handbook page `orchestration.md` says how the agent handles several pull requests that wait to
+  merge: after each merge it rebases, checks and pushes only the next one in line, so no pull request
+  is rebased twice and no CI run starts for nothing (#163).
 
 What a consumer does when it takes this release:
 

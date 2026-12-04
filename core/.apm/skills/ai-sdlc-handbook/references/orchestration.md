@@ -276,6 +276,17 @@ workflow run. All three use the `gh` login (`gh auth status`):
 A bot finding is fixed, or declined with the reason in the reply and in the evidence record. A person's
 thread gets a reply that names the fix, and that person resolves it at Checkpoint Bravo.
 
+### Several pull requests that wait to merge
+
+Several open pull requests often add to one untagged version in `CHANGELOG.md`, so each merge makes the
+next one conflict. Agree the merge order with the person once. The person merges (C09). After each
+merge, the agent rebases only the pull request that merges next. It runs the pre-flight on it, pushes it
+and works its checks until they are green. It leaves the later ones as they are. Each of them would
+need a rebase again after the next merge, and each push starts a full CI run for nothing. A pull
+request built on the branch of another one gets its rebase only after that base has merged. On a
+conflict in the changelog, keep the lines of `main` first. Add the own lines under the same version
+heading, above the consumer steps of that version.
+
 ## Hand-offs to agents
 
 A workflow skill hands review and context work to one of the agents in `.claude/agents/`. Claude Code,

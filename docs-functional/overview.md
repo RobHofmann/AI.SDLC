@@ -23,6 +23,9 @@ approves a story or another document, before it is written to an issue or a page
   every part of the code has a page ([complete documentation](documentation.md)).
 - **One place to fix a rule.** A fix to a shared rule is made here once. Each repository takes it with
   the next version ([taking a new version](new-version.md)).
+- **No wasted rebases.** When several pull requests wait to merge, you agree the order once. After each
+  merge the agent rebases and checks only the next one, so no pull request runs its checks twice for
+  nothing.
 
 ## When you need it
 
