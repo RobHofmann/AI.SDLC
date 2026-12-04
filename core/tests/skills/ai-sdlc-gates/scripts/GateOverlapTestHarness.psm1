@@ -407,10 +407,10 @@ function Get-OverlapFault {
             Seed = { param($r) Write-OverlapFile -Root $r -Path 'config/service.txt' -Text "aws_access_key_id = $($script:MadeUpId)`naws_secret_access_key = $($script:MadeUpValue)`n" } }
         @{ Id = 'line-number-in-a-doc'; Gate = 'Check-DocLineCitations.ps1'
             Seed = { param($r) Add-OverlapLine -Root $r -Path 'docs/setup.md' -Text "`nThe start is in Get-Order.ps1 line 10.`n" } }
-        @{ Id = 'artifact-node-with-an-unknown-phase'; Gate = 'Check-ArtifactGraph.ps1 -Strict'
+        @{ Id = 'graph-page-links-a-missing-code-file'; Gate = 'Check-ArtifactGraph.ps1 -Strict'
             Seed = { param($r)
                 $file = Join-Path $r 'docs/setup.md'
-                [IO.File]::WriteAllText($file, "---`nstory: `"#1`"`nphase: shipping`n---`n" + [IO.File]::ReadAllText($file), [Text.UTF8Encoding]::new($false)) } }
+                [IO.File]::WriteAllText($file, "---`nstory: `"#1`"`nphase: create`nrelates:`n  code: src/Fixture.Api/Gone.cs`n---`n" + [IO.File]::ReadAllText($file), [Text.UTF8Encoding]::new($false)) } }
         @{ Id = 'broken-relative-link'; Gate = 'Check-DocsWiki.ps1 -Strict'
             Seed = { param($r) Add-OverlapLine -Root $r -Path 'docs/setup.md' -Text "- [Install](install.md) - how to install the tool.`n" } }
         @{ Id = 'hand-edited-doc-index'; Gate = 'Build-DocsIndex.ps1 -Check'

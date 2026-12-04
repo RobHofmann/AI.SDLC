@@ -402,6 +402,84 @@ Describe 'Check-DocDrift' {
         $r.Output | Should -Match '\[stale\].*GoneTool\.cs'
     }
 
+    It 'leaves a missing file in the relates block of a story page to the artifact graph check' -Tag '#147' {
+        # Arrange
+        $root = New-Repo -Files @{
+            'src/Policy.cs' = 'public static class Policy { }'
+            'docs/p.md'     = "---`nstory: `"#1`"`nphase: create`nrelates:`n  code: src/Gone.cs`n---`n# Policy`n`nSee ``Policy.cs``."
+        }
+
+        # Act
+        $r = Invoke-Drift -ScriptArgs @{ RepoRoot = $root }
+
+        # Assert
+        $r.Output | Should -Not -Match '\[stale\].*Gone\.cs'
+    }
+
+    It 'still reports a gone file that the body of a story page names' -Tag '#147' {
+        # Arrange
+        $root = New-Repo -Files @{
+            'src/Policy.cs' = 'public static class Policy { }'
+            'docs/p.md'     = "---`nstory: `"#1`"`nphase: create`nrelates:`n  code: src/Policy.cs`n---`n# Policy`n`nSee ``Policy.cs`` and the old ``Removed.cs``."
+        }
+
+        # Act
+        $r = Invoke-Drift -ScriptArgs @{ RepoRoot = $root }
+
+        # Assert
+        $r.Output | Should -Match '\[stale\].*Removed\.cs'
+    }
+
+    It 'still reports a missing file in the relates block of a page with no story key' -Tag '#147' {
+        # Arrange
+        $root = New-Repo -Files @{
+            'src/Policy.cs' = 'public static class Policy { }'
+            'docs/p.md'     = "---`nphase: create`nrelates:`n  code: src/Gone.cs`n---`n# Policy`n`nSee ``Policy.cs``."
+        }
+
+        # Act
+        $r = Invoke-Drift -ScriptArgs @{ RepoRoot = $root }
+
+        # Assert
+        $r.Output | Should -Match '\[stale\].*Gone\.cs'
+    }
+
+    It 'still reads a file that only the front matter of a story page names, for missing members' -Tag '#147' {
+        # Arrange
+        $root = New-Repo -Files @{
+            'src/Policy.cs' = 'public static class Policy { public const string Beta = "b"; }'
+            'docs/p.md'     = "---`nstory: `"#1`"`nphase: create`nrelates:`n  code: src/Policy.cs`n---`n# Policy`n`nNothing else is named here."
+        }
+
+        # Act
+        $r = Invoke-Drift -ScriptArgs @{ RepoRoot = $root }
+
+        # Assert
+        $r.Output | Should -Match '\[missing\].*Beta'
+    }
+
+    It 'reads the relates block of a story page as the artifact graph check does: <Case>' -Tag '#147' -TestCases @(
+        @{ Case = 'a blank line inside the block'; FrontMatter = "story: `"#1`"`nphase: create`nrelates:`n  adr: src/Policy.cs`n`n  code: src/Gone.cs"; Stale = $false }
+        @{ Case = 'the block ends at the next key'; FrontMatter = "story: `"#1`"`nphase: create`nrelates:`n  code: src/Policy.cs`nnotes:`n  file: src/Gone.cs"; Stale = $true }
+        @{ Case = 'an inline relates value'; FrontMatter = "story: `"#1`"`nphase: create`nrelates: src/Gone.cs"; Stale = $true }
+        @{ Case = 'a story key with no value'; FrontMatter = "story:`nphase: create`nrelates:`n  code: src/Gone.cs"; Stale = $false }
+    ) {
+        param($Case, $FrontMatter, $Stale)
+
+        # Arrange
+        $root = New-Repo -Files @{
+            'src/Policy.cs' = 'public static class Policy { }'
+            'docs/p.md'     = "---`n$FrontMatter`n---`n# Policy`n`nSee ``Policy.cs``."
+        }
+
+        # Act
+        $r = Invoke-Drift -ScriptArgs @{ RepoRoot = $root }
+
+        # Assert
+        if ($Stale) { $r.Output | Should -Match '\[stale\].*Gone\.cs' }
+        else { $r.Output | Should -Not -Match '\[stale\].*Gone\.cs' }
+    }
+
     It 'does not report a test that AI.SDLC keeps as stale, when the sync manifest lists it in sharedTests (#45)' {
         $root = New-Repo -Files @{
             'src/Policy.cs'                                   = 'public static class Policy { public const string Alpha = "a"; }'

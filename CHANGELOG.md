@@ -17,6 +17,10 @@ This release raises Y, because it adds a test that shows one fault fails one sha
   fails a second gate too, and it names that gate. A pair of gates that share a fault on purpose is
   listed with its reason. The `add-gate` skill asks for a fault for each new shared gate. The core
   Pester shares install gitleaks, so the secret scan takes part in the test (#143).
+- `Check-DocDrift.ps1` no longer reports a broken link in the `relates` block of a story page as
+  `[stale]`, because `Check-ArtifactGraph.ps1` already fails it. A page without a story key keeps the
+  `[stale]` finding. `GateOverlap.Tests.ps1` now seeds that broken link as the fault of the artifact graph
+  gate (#147).
 
 ## v2.3.0 - 2026-12-01
 

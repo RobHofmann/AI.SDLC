@@ -14,6 +14,9 @@
     page never names, and [thin] a project page that names few of its project's public methods, which is
     informational and never drift.
 
+    The [stale] signal leaves out the relates block of a page with a story key, because Check-ArtifactGraph.ps1
+    already fails a link there that does not resolve.
+
     A test of a shared script that the page names is not [stale] when its name is in sharedTests of the
     installed sync manifest: AI.SDLC keeps those tests and does not install them.
 
@@ -230,6 +233,44 @@ function Test-NameInText {
     return [bool]($Text -match ('\b' + [regex]::Escape($Name) + '\b'))
 }
 
+function Remove-GraphRelatesBlock {
+    <#
+    .SYNOPSIS
+        Returns the page text without the child lines of the block-form relates: block of a graph page.
+
+    .DESCRIPTION
+        A page whose front matter holds a story: line is a node of the artifact graph. Check-ArtifactGraph.ps1
+        owns the rule that each relates path of such a page resolves, so the [stale] signal must not report
+        the same broken link a second time. The shape of the block follows that gate: a child line is
+        indented and reads key: value, a blank line is skipped, and the block ends at the first other line.
+        An inline relates: value and a page with no story: line stay as they are.
+
+    .PARAMETER Text
+        The full text of a documentation page.
+
+    .EXAMPLE
+        Remove-GraphRelatesBlock -Text $docText
+    #>
+    param([Parameter(Mandatory)][AllowEmptyString()][string]$Text)
+
+    $frontMatter = [regex]::Match($Text, '\A\s*---\r?\n(.*?)\r?\n---\r?\n', 'Singleline')
+    if (-not $frontMatter.Success) { return $Text }
+    $inner = $frontMatter.Groups[1]
+    if ($inner.Value -notmatch '(?m)^[ \t]*story:') { return $Text }
+    $block = [regex]::Match($inner.Value, '(?ms)^\s*relates:\s*\r?\n(.*)$')
+    if (-not $block.Success) { return $Text }
+
+    $kept = [System.Collections.Generic.List[string]]::new()
+    $inBlock = $true
+    foreach ($line in ($block.Groups[1].Value -split '\r?\n')) {
+        if ($inBlock -and $line -match '^\s+([A-Za-z0-9_-]+):\s*(.+?)\s*$') { continue }
+        if ($inBlock -and $line.Trim() -ne '') { $inBlock = $false }
+        $kept.Add($line)
+    }
+    $cleaned = $inner.Value.Substring(0, $block.Groups[1].Index) + ($kept -join "`n")
+    return $Text.Substring(0, $inner.Index) + $cleaned + $Text.Substring($inner.Index + $inner.Length)
+}
+
 # The file names the repository held at the base: a cited name that was here then and is gone now was removed or renamed by the change.
 $script:BaseNames = [System.Collections.Generic.HashSet[string]]::new()
 foreach ($path in @(& git -C $RepoRoot -c core.quotepath=off ls-tree -r --name-only $change.Base 2>$null)) {
@@ -412,7 +453,7 @@ foreach ($docPath in ($filesByDoc.Keys | Sort-Object)) {
 
     $stale = [System.Collections.Generic.List[string]]::new()
     if ($docText -notmatch '(?s)^.{0,400}\*\*Removed\.\*\*') {
-        foreach ($name in (Get-NamedSourceFile -Text $docText)) {
+        foreach ($name in (Get-NamedSourceFile -Text (Remove-GraphRelatesBlock -Text $docText))) {
             if (-not $trackedNames.Contains($name)) {
                 $stale.Add($name)
                 if ($script:BaseNames.Contains($name) -or (Test-NameInText -Name $name -Text $pageAdded)) { [void]$causedItem.Add("stale|$name") }
