@@ -60,6 +60,11 @@ What a consumer does when it takes this release:
   and run `pwsh .claude/skills/ai-sdlc-gates/scripts/Sync-AllowRules.ps1`. Commit `.claude/settings.json`.
 - When you change `tracker.keyPattern` later, `Sync-AllowRules.ps1 -Check` reports the old push rule as one
   that no package wrote. Remove it from `.claude/settings.json` by hand.
+- `Get-PullRequestFeedback.ps1` (github pack) no longer says `ready` before CI has run on the head
+  commit. It also reads the workflow runs of the head commit, and stays `pending` while one is queued
+  or still runs, because a queued run has no check yet. With `-Wait`, the grace for a commit with no
+  check counts from the start of the wait when that is later than the commit date, so a rebased commit
+  gets the full grace (#158).
 
 ## v2.4.0 - 2026-12-02
 
