@@ -597,7 +597,13 @@
       "Bash(git push -u origin *.*)",
       "PowerShell(git push -u origin *.*)",
       "Bash(git push -u origin *!*)",
-      "PowerShell(git push -u origin *!*)"
+      "PowerShell(git push -u origin *!*)",
+      "Bash(git push origin -*)",
+      "PowerShell(git push origin -*)",
+      "Bash(git push --set-upstream origin -*)",
+      "PowerShell(git push --set-upstream origin -*)",
+      "Bash(git push -u origin -*)",
+      "PowerShell(git push -u origin -*)"
     ]
   }
 }

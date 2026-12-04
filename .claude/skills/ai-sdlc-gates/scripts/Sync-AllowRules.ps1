@@ -221,7 +221,8 @@ function Get-StoryKeyPrefix {
     param([string]$Pattern)
     if (-not $Pattern) { return $null }
     $rest = $Pattern -replace '^(?:\^|\\b)+', ''
-    $literal = [regex]::Match($rest, '^[A-Za-z0-9_-]+')
+    # The start must be a letter or digit: a prefix such as --mirror would turn the branch into an option.
+    $literal = [regex]::Match($rest, '^[A-Za-z0-9][A-Za-z0-9_-]*')
     if (-not $literal.Success) { return $null }
     $prefix = $literal.Value
     # A quantifier after the last character makes that character optional, so it is not part of the start.

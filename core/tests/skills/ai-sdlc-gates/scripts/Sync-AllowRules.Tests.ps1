@@ -246,6 +246,9 @@ Describe 'Sync-AllowRules' {
             @{ Pattern = '[A-Z]+-\d+' }
             @{ Pattern = '(?i)abc-\d+' }
             @{ Pattern = '#\d+' }
+            @{ Pattern = '--mirror' }
+            @{ Pattern = '-f\w+' }
+            @{ Pattern = '_x\d+' }
         ) {
             $root = New-KeyRepo -Pattern $Pattern
 
@@ -818,6 +821,9 @@ Describe 'Allow rules of the shipped packages' {
             @{ Command = 'git push origin ABC-1 2>&1' }
             @{ Command = 'git push origin main' }
             @{ Command = 'git push -u origin main' }
+            @{ Command = 'git push origin --mirror' }
+            @{ Command = 'git push -u origin --all' }
+            @{ Command = 'git push --set-upstream origin -f' }
         ) {
             if (-not $script:IsSource) { Set-ItResult -Skipped -Because 'this copy is an installed consumer, with no package source'; return }
             $core = Get-Content -LiteralPath (Join-Path $script:Source 'core' '.apm' 'skills' 'ai-sdlc-gates' 'gates.json') -Raw | ConvertFrom-Json -AsHashtable
