@@ -53,6 +53,11 @@ key must also set `tracker.keyPattern` to push without a prompt.
   tore the one shared start-up profile file of pwsh, and the next process that read it crashed with
   `The given assembly name was invalid.` This is an open bug in PowerShell and .NET. The pull request
   workflow turns MultiCoreJit off for every pwsh it starts too (#161).
+- `Get-PullRequestFeedback.ps1` (github pack) no longer says `ready` before CI has run on the head
+  commit. It also reads the workflow runs of the head commit, and stays `pending` while one is queued
+  or still runs, because a queued run has no check yet. With `-Wait`, the grace for a commit with no
+  check counts from the start of the wait when that is later than the commit date, so a rebased commit
+  gets the full grace (#158).
 
 What a consumer does when it takes this release:
 

@@ -29,6 +29,17 @@ Describe 'Get-PullRequestFeedback' {
                 }
                 return $global:FeedbackTest.CheckRuns
             }
+            if ($line -match '^api \S+/actions/runs ') {
+                if ($global:FeedbackTest.FailRuns) {
+                    Write-Error 'HTTP 500: Server error' -ErrorAction Continue
+                    $global:LASTEXITCODE = 1
+                    return
+                }
+                if ($global:FeedbackTest.LaterRuns.Count -gt 0 -and @($global:FeedbackTest.Calls | Where-Object { $_ -match '^api \S+/actions/runs ' }).Count -gt 1) {
+                    return $global:FeedbackTest.LaterRuns.Dequeue()
+                }
+                return $global:FeedbackTest.Runs
+            }
             if ($line -match '^api \S+/check-runs/(\d+)/annotations') {
                 if ($global:FeedbackTest.FailAnnotations) {
                     Write-Error 'HTTP 500: Server error' -ErrorAction Continue
@@ -79,6 +90,11 @@ Describe 'Get-PullRequestFeedback' {
             @{ id = $Id; name = $Name; status = 'completed'; conclusion = $Conclusion; output = @{ annotations_count = $Count } }
         }
 
+        function New-RunsJson {
+            param([string[]]$Status = @())
+            ConvertTo-Json -Depth 5 -InputObject @{ total_count = @($Status).Count; workflow_runs = @($Status | ForEach-Object { @{ id = 21; name = 'pr'; head_sha = 'head1'; status = $_ } }) }
+        }
+
         function New-AnnotationsJson {
             param([object[]]$Items)
             ConvertTo-Json -Depth 5 -InputObject @($Items)
@@ -108,6 +124,9 @@ Describe 'Get-PullRequestFeedback' {
             Annotations = @{}
             FailCheckRuns = $false
             FailAnnotations = $false
+            Runs      = New-RunsJson
+            LaterRuns = [System.Collections.Generic.Queue[string]]::new()
+            FailRuns  = $false
         }
     }
 
@@ -179,6 +198,57 @@ Describe 'Get-PullRequestFeedback' {
 
         $report.State | Should -Be 'ready'
         $report.Note | Should -Match 'No check ran on the head commit'
+    }
+
+    It 'is pending, not ready, when a run of the head commit is queued and no check shows yet' {
+        $global:FeedbackTest.Pr = New-PrJson -Checks @()
+        $global:FeedbackTest.Runs = New-RunsJson -Status 'queued'
+
+        $report = (Invoke-Feedback).Output | ConvertFrom-Json
+
+        $report.State | Should -Be 'pending'
+        $report.Note | Should -BeNullOrEmpty
+        @($global:FeedbackTest.Calls | Where-Object { $_ -eq 'api repos/contoso/portal/actions/runs -X GET -f head_sha=head1 -f per_page=100' }).Count | Should -Be 1
+    }
+
+    It 'is pending when the checks shown have passed but another run of the head commit is still in progress' {
+        $global:FeedbackTest.Runs = New-RunsJson -Status 'completed', 'in_progress'
+
+        $report = (Invoke-Feedback).Output | ConvertFrom-Json
+
+        $report.State | Should -Be 'pending'
+    }
+
+    It 'keeps polling with -Wait while a run of the head commit is queued, and is ready once its checks are done' {
+        $global:FeedbackTest.Pr = New-PrJson -Checks @()
+        $global:FeedbackTest.Runs = New-RunsJson -Status 'queued'
+        $global:FeedbackTest.LaterPr.Enqueue((New-PrJson -Checks @(New-Check)))
+        $global:FeedbackTest.LaterRuns.Enqueue((New-RunsJson -Status 'completed'))
+
+        $report = (Invoke-Feedback -Extra @{ Wait = $true; PollSeconds = 0; TimeoutMinutes = 1 }).Output | ConvertFrom-Json
+
+        $report.State | Should -Be 'ready'
+        @($global:FeedbackTest.Calls | Where-Object { $_ -match '^pr view' }).Count | Should -Be 2
+    }
+
+    It 'counts the no-check grace from the start of the wait when the head commit is older' {
+        $global:FeedbackTest.Pr = New-PrJson -Checks @()
+        $global:FeedbackTest.LaterPr.Enqueue((New-PrJson -Checks @(New-Check)))
+
+        $report = (Invoke-Feedback -Extra @{ Wait = $true; PollSeconds = 0; TimeoutMinutes = 1 }).Output | ConvertFrom-Json
+
+        $report.State | Should -Be 'ready'
+        $report.Note | Should -BeNullOrEmpty
+        @($global:FeedbackTest.Calls | Where-Object { $_ -match '^pr view' }).Count | Should -Be 2
+    }
+
+    It 'exits 2 and prints no report when the workflow runs cannot be read' {
+        $global:FeedbackTest.FailRuns = $true
+
+        $r = Invoke-Feedback
+
+        $r.Code | Should -Be 2
+        $r.Output | Should -Not -Match '"State"'
     }
 
     It 'reads every page of review threads when GitHub has more than one page' {
