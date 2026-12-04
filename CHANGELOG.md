@@ -38,6 +38,11 @@ key must also set `tracker.keyPattern` to push without a prompt.
   any option right after `origin`, such as `--mirror`. So no allow rule matches a push to the main
   branch, as #108 asks. `implement`, `refactor` and
   `fix-pr-feedback` ask for the push as its own command, with no pipe and no redirect after it.
+- The push hook no longer refuses a command that only names git push as text, such as
+  `grep "git push origin main"`, an `echo` or a commit message (security, #155). It allows a command
+  only when each of its parts reads, prints or moves between folders, or is `git commit`, `log`,
+  `show`, `diff`, `status` or `rev-parse`. Any `$(`, backtick, comment, escape, file redirect or
+  other command keeps every push check. So a `python` heredoc that names git push is still checked.
 
 What a consumer does when it takes this release:
 

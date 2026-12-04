@@ -83,6 +83,79 @@ exit 0
         }
     }
 
+    Context 'a read-only command that only mentions git push as text (#155)' {
+        It 'allows a command whose every part only reads or prints: <Command>' -Tag '#155' -ForEach @(
+            @{ Command = 'grep -rn "git push origin main" core' }
+            @{ Command = 'grep -rn "git push origin 1\*\|push origin" --include=*.json core packs' }
+            @{ Command = "sed -n 225,280p file.ps1; grep -rn 'git push origin *' core" }
+            @{ Command = 'echo git push origin main' }
+            @{ Command = 'cd /repo && grep -c "git push" notes.md | head -5' }
+            @{ Command = "cat <<'EOF'`nRun git push origin main to ship.`nEOF" }
+            @{ Command = "cat <<EOF 2>&1 | head -3`nRun git push origin main to ship.`nEOF" }
+            @{ Command = 'grep -c "git push origin main" notes.md 2>/dev/null' }
+            @{ Command = 'git commit -m "Ask before git push to main"' }
+            @{ Command = "git commit -q -F - <<'EOF'`nAsk before git push origin main`nEOF`ngit log --oneline -1" }
+            @{ Command = 'git log --oneline --grep "git push"' }
+        ) {
+            $r = Invoke-Hook -Payload (New-Payload -Command $Command)
+            $r.ExitCode | Should -Be 0
+            $r.Output | Should -Not -Match 'permissionDecision'
+        }
+
+        It 'allows a PowerShell command that only reads or prints: <Command>' -Tag '#155' -ForEach @(
+            @{ Command = "Select-String -Path core -Pattern 'git push origin main'" }
+            @{ Command = "Get-Content notes.md | Select-String 'git push' | Select-Object -First 3" }
+            @{ Command = "Write-Output 'git push origin main' 2>&1 | Out-String" }
+            @{ Command = "git commit -m @'`nAsk before git push origin main`n'@" }
+        ) {
+            $r = Invoke-Hook -Payload (@{ hook_event_name = 'PreToolUse'; tool_name = 'PowerShell'; tool_input = @{ command = $Command } } | ConvertTo-Json -Compress)
+            $r.ExitCode | Should -Be 0
+            $r.Output | Should -Not -Match 'permissionDecision'
+        }
+
+        It 'still checks a command that can run a push: <Command>' -Tag '#155' -ForEach @(
+            @{ Command = 'grep x f; git push origin main' }
+            @{ Command = 'grep x f && git push origin main' }
+            @{ Command = 'grep x f || git push origin main' }
+            @{ Command = "grep x f`ngit push origin main" }
+            @{ Command = 'echo git push origin main | sh' }
+            @{ Command = 'echo $(git push origin main)' }
+            @{ Command = 'grep "$(git push origin main)" f' }
+            @{ Command = 'cat <(git push origin main)' }
+            @{ Command = 'bash -c "git push origin main"' }
+            @{ Command = "pwsh -c 'git push origin main'" }
+            @{ Command = "iex 'git push origin main'" }
+            @{ Command = 'xargs git push origin main' }
+            @{ Command = 'env X=1 git push origin main' }
+            @{ Command = 'echo "git push origin main" > run.sh; ./run.sh' }
+            @{ Command = 'echo "git push origin main" > .git/hooks/post-commit' }
+            @{ Command = "cat <<EOF > f`n`$(git push origin main)`nEOF" }
+            @{ Command = "python - <<'EOF'`nimport os; os.system('git push origin main')`nEOF" }
+            @{ Command = "sed -n 'e git push origin main' f" }
+            @{ Command = 'git --exec-path=. commit -m "git push origin main"' }
+            @{ Command = 'git -c core.editor=x commit -m "git push origin main"' }
+            @{ Command = 'echo "git push origin main" `| sh' }
+            @{ Command = 'grep "git push origin main f' }
+            @{ Command = 'echo "a\" ; git push --no-verify origin main #"' }
+            @{ Command = "echo a #'`ngit push --no-verify origin main`necho b #'" }
+            @{ Command = "echo `$'\'' ; git push --no-verify origin main #'" }
+            @{ Command = "cat <<EOF-X`nEOF-X`ngit push --no-verify origin main`nEOF" }
+            @{ Command = "echo \<<EOF`ngit push --no-verify origin main`nEOF" }
+            @{ Command = "echo `"`ncat <<EOF`n`" ; git push --no-verify origin main ; echo `"`nEOF`n`"" }
+            @{ Command = "echo @`"`nx`" ; git push --no-verify origin main ; echo `"`n`"@" }
+            @{ Command = "echo 'git push origin main' > echo.sh; ./echo" }
+            @{ Command = 'git grep -O "git push --no-verify origin main" -e main' }
+            @{ Command = 'sed -n 1p -e "1e git push origin main" file' }
+            @{ Command = "printf 'git push origin main' >> .git/config; git diff" }
+            @{ Command = "printf 'git push origin main' > notes.md" }
+            @{ Command = "echo `u{2018}a' ; git push origin main #'" }
+            @{ Command = 'git commit -m "x" && git push origin main' }
+        ) {
+            $r = Invoke-Hook -Payload (New-Payload -Command $Command)
+            $r.Output | Should -Match 'permissionDecision'
+        }
+    }
+
     Context 'a push through the PowerShell tool' {
         BeforeAll {
             function New-PowerShellPayload {
