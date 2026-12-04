@@ -41,6 +41,7 @@
     the configuration would run the check on every shell command and deny unrelated work. Copilot runs
     the entries one after another, so the script tests the command before it loads any module, and the
     configuration holds one entry per tool: Bash(*git* *push*) and PowerShell(*git* *push*).
+    Test-HiddenGitPush refuses a push by a path to git or after a backtick, which the filter misses (#157).
 
     That filter also matches git push as text, such as a search pattern, an echo or a commit message.
     So right after it, Test-PushOnlyInData allows a command whose every part cannot push (#155). Each
@@ -309,6 +310,43 @@ function Test-IsGitPush {
     return [bool]($CommandLine -match "$gitPrefix\s+push(?:\s|$)")
 }
 
+function Test-HiddenGitPush {
+    # True for a push that Test-IsGitPush does not read, in a form an agent writes by mistake (#157):
+    # git called by a path, such as /usr/bin/git, \git or a quoted C:\...\git.exe, or a backtick right
+    # before git outside single quotes, which runs the push in bash. The later checks read only the plain
+    # form, so the hook refuses such a push and asks for the plain form. ADR 0030 sets the threat: a
+    # mistake by the agent, not misuse. A name that is spliced on purpose, such as "g"it, a push inside
+    # another command, such as git rebase -x, an alias or a variable are not read here; the ruleset on
+    # main and the git pre-push hook guard against those.
+    param([string]$CommandLine)
+
+    if ([string]::IsNullOrWhiteSpace($CommandLine)) { return $false }
+    $options = '(?:\s+-\S+(?:\s+(?:"[^"]*"|''[^'']*''|[^\s;&|"''-][^\s;&|]*))?)*\s+push(?:\s|$|[;&|)])'
+    $byPath = '(?:^|[\s;&|(])&?\s*(?:"[^"]*[\\/]git(?:\.exe)?"|''[^'']*[\\/]git(?:\.exe)?''|[^\s;&|"''(]*[\\/]git(?:\.exe)?)' + $options
+    if ($CommandLine -match $byPath) { return $true }
+    $outside = Get-TextWithoutSingleQuoted -Text $CommandLine
+    if ($null -eq $outside) { return $false }
+    return [bool]($outside -match ('`\s*git(?:\.exe)?' + $options))
+}
+
+function Get-TextWithoutSingleQuoted {
+    # The text with each single-quoted string taken out, which neither shell expands, so a backtick or
+    # a $ in it is plain text. A single quote inside double quotes is a plain character.
+    param([string]$Text)
+
+    $out = [System.Text.StringBuilder]::new()
+    $quote = [char]0
+    foreach ($c in $Text.ToCharArray()) {
+        if ($quote -eq "'") { if ($c -eq "'") { $quote = [char]0; [void]$out.Append("''") }; continue }
+        if ($quote -eq '"') { if ($c -eq '"') { $quote = [char]0 }; [void]$out.Append($c); continue }
+        if ($c -eq "'") { $quote = $c; continue }
+        if ($c -eq '"') { $quote = $c }
+        [void]$out.Append($c)
+    }
+    if ($quote) { return $null }
+    return $out.ToString()
+}
+
 # The commands that cannot run another command or push, so git push in their text is data (#155).
 # A command that runs code, such as sed, awk, python, xargs, env or a shell, is never on the list.
 $dataCommand = @(
@@ -378,7 +416,7 @@ function Get-TextWithoutHeredocBody {
             while ($end -lt $lines.Count -and -not $lines[$end].StartsWith($close)) { $end++ }
             if ($end -ge $lines.Count) { return $null }
             $body = $lines[($i + 1)..$end] -join "`n"
-            if ($hereString.Groups['q'].Value -eq '"' -and $body -match '\$\(|`') { return $null }
+            if ($hereString.Groups['q'].Value -eq '"' -and $body -match '\$(?!null\b)|`') { return $null }
             $kept.Add($line.Substring(0, $hereString.Index) + "''" + $lines[$end].Substring($close.Length))
             $i = $end
             continue
@@ -390,7 +428,7 @@ function Get-TextWithoutHeredocBody {
             while ($end -lt $lines.Count -and $lines[$end].Trim() -ne $tag) { $end++ }
             if ($end -ge $lines.Count) { return $null }
             $body = if ($end -gt $i + 1) { $lines[($i + 1)..($end - 1)] -join "`n" } else { '' }
-            if (-not $quoted -and $body -match '\$\(|`') { return $null }
+            if (-not $quoted -and $body -match '\$|`') { return $null }
             $kept.Add($line.Remove($heredoc.Index, $heredoc.Length))
             $i = $end
             continue
@@ -435,9 +473,14 @@ function Test-PushOnlyInData {
         # Any $ but $null can run code: bash $( $(( $[ ${ and $', and a PowerShell $x.Method() in an
         # argument. So can a PowerShell [Type]::Method(). \" ends a string in PowerShell but not in bash,
         # and PowerShell also reads curly quotes as quotes: each makes the two shells see other parts.
-        if ($CommandLine -match '\$(?!null\b)|::|`|<\(|>\(|\\"|[\u2018\u2019\u201C\u201D]|\.git[\\/]|hooksPath') { return $false }
+        # A curly quote, a path into .git and hooksPath count anywhere. The rest counts outside a
+        # single-quoted string and a quoted heredoc body, which neither shell expands.
+        # \' is an escaped quote in bash, so it opens no single-quoted string there.
+        if ($CommandLine -match '[\u2018\u2019\u201C\u201D]|\.git[\\/]|hooksPath|\\''') { return $false }
         $text = Get-TextWithoutHeredocBody -Text $CommandLine -Shell $Shell
         if ($null -eq $text) { return $false }
+        $outside = Get-TextWithoutSingleQuoted -Text $text
+        if ($null -eq $outside -or $outside -match '\$(?!null\b)|::|`|<\(|>\(|\\"') { return $false }
         $segments = Split-CommandSegment -Text $text
         if ($null -eq $segments -or $segments.Count -eq 0) { return $false }
         foreach ($segment in $segments) {
@@ -730,7 +773,7 @@ function Resolve-PushedCommit {
     param([string]$CommandLine, [string]$Root, [string]$Branch, [bool]$FolderResolved)
 
     try {
-        if ($CommandLine -match '[\r\n`]|\$\(') { return $null }
+        if ($CommandLine -match '[\r\n`]|\$\(|<\(|>\(') { return $null }
         $text = $CommandLine.Trim() -replace '(?:\s+\d?>&\d)?(?:\s*\|\s*(?i:Out-String|Select-Object|Select-String|Out-Null|tail|head)\b[^;&|]*)*$', ''
         $units = @([regex]::Matches($text, "$gitPrefix\s+push(?<rest>[^;&|]*)"))
         if ($units.Count -eq 0) { return $null }
@@ -832,9 +875,18 @@ if (-not $PSBoundParameters.ContainsKey('Payload')) {
 if ([string]::IsNullOrEmpty($Payload) -or $Payload.IndexOf('push', [StringComparison]::OrdinalIgnoreCase) -lt 0) { exit 0 }
 
 $command = Get-ShellCommand -Json $Payload
-if (-not (Test-IsGitPush $command)) { exit 0 }
+$plainPush = Test-IsGitPush $command
+$hiddenPush = Test-HiddenGitPush $command
+if (-not $plainPush -and -not $hiddenPush) { exit 0 }
 $shellName = try { [string]($Payload | ConvertFrom-Json -ErrorAction Stop).tool_name } catch { '' }
 if (Test-PushOnlyInData -CommandLine $command -Shell $shellName) { exit 0 }
+if ($hiddenPush) {
+    # The later checks read only the plain forms, so a hidden push would pass them unseen (#157).
+    Write-Deny ('This push is refused because the hook cannot read it as a git push: git is called by a path or ' +
+        'after a backtick. Push in the plain form, git push [options] ' +
+        '<remote> <branch or src:dst>, as its own command; only a cd may come before it.')
+    exit 0
+}
 $isPush = $true
 
 # Only a push gets this far. Copilot CLI starts this hook before every shell command, so the modules

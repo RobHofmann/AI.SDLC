@@ -43,6 +43,12 @@ key must also set `tracker.keyPattern` to push without a prompt.
   only when each of its parts reads, prints or moves between folders, or is `git commit`, `log`,
   `show`, `diff`, `status` or `rev-parse`. Any `$` but `$null`, `::`, backtick, comment, escape, file redirect or
   other command keeps every push check. So a `python` heredoc that names git push is still checked.
+- The push hook refuses a push it let through with no check before (security, #157): git called by a
+  path, such as `/usr/bin/git`, `\git` or a quoted `git.exe`, and git after a backtick outside single
+  quotes. It asks for the plain form. The push check also refuses a process substitution, `<(` or
+  `>(`, which could hide a second push. A name that is spliced on purpose stays out of scope, as
+  ADR 0030 sets: the hook catches mistakes, and the ruleset and the pre-push hook guard against misuse.
+  A backtick in a single-quoted commit message no longer counts against the read-only check.
 
 What a consumer does when it takes this release:
 
