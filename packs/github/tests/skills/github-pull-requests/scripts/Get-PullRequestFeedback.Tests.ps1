@@ -21,6 +21,22 @@ Describe 'Get-PullRequestFeedback' {
                 }
                 return $global:FeedbackTest.Pr
             }
+            if ($line -match '^api \S+/commits/\S+/check-runs') {
+                if ($global:FeedbackTest.FailCheckRuns) {
+                    Write-Error 'HTTP 500: Server error' -ErrorAction Continue
+                    $global:LASTEXITCODE = 1
+                    return
+                }
+                return $global:FeedbackTest.CheckRuns
+            }
+            if ($line -match '^api \S+/check-runs/(\d+)/annotations') {
+                if ($global:FeedbackTest.FailAnnotations) {
+                    Write-Error 'HTTP 500: Server error' -ErrorAction Continue
+                    $global:LASTEXITCODE = 1
+                    return
+                }
+                return $global:FeedbackTest.Annotations[$Matches[1]]
+            }
             if ($line -match '^api graphql' -and $line -match 'cursor=(\S+)') { return $global:FeedbackTest.ThreadPages[$Matches[1]] }
             if ($line -match '^api graphql') { return $global:FeedbackTest.Threads }
         }
@@ -53,6 +69,26 @@ Describe 'Get-PullRequestFeedback' {
             }
         }
 
+        function New-CheckRunsJson {
+            param([object[]]$Runs = @())
+            ConvertTo-Json -Depth 8 -InputObject @{ total_count = @($Runs).Count; check_runs = @($Runs) }
+        }
+
+        function New-CheckRun {
+            param([long]$Id, [string]$Name = 'build-and-test', [string]$Conclusion = 'success', [int]$Count = 1)
+            @{ id = $Id; name = $Name; status = 'completed'; conclusion = $Conclusion; output = @{ annotations_count = $Count } }
+        }
+
+        function New-AnnotationsJson {
+            param([object[]]$Items)
+            ConvertTo-Json -Depth 5 -InputObject @($Items)
+        }
+
+        function New-Annotation {
+            param([string]$Path = 'tools/Get-X.ps1', [int]$Line = 69, [string]$Message = 'C13: PSUseSingularNouns (Warning): x')
+            @{ path = $Path; start_line = $Line; end_line = $Line; annotation_level = 'warning'; title = ''; message = $Message }
+        }
+
         function Invoke-Feedback {
             param([hashtable]$Extra = @{})
             $out = & $script:ScriptUnderTest -PullRequestId 42 -Repository 'contoso/portal' @Extra 2>&1 | Out-String
@@ -68,6 +104,10 @@ Describe 'Get-PullRequestFeedback' {
             LaterPr = [System.Collections.Generic.Queue[string]]::new()
             Threads = New-ThreadsJson
             ThreadPages = @{}
+            CheckRuns   = New-CheckRunsJson
+            Annotations = @{}
+            FailCheckRuns = $false
+            FailAnnotations = $false
         }
     }
 
@@ -192,5 +232,87 @@ Describe 'Get-PullRequestFeedback' {
 
         $r.Code | Should -Be 2
         $r.Output | Should -Not -Match '"State"'
+    }
+
+    It 'lists the warnings of a passed check with file, line, level, message and check name, and counts them' {
+        $global:FeedbackTest.CheckRuns = New-CheckRunsJson -Runs @(New-CheckRun -Id 11 -Name 'gates')
+        $global:FeedbackTest.Annotations['11'] = New-AnnotationsJson -Items @(New-Annotation)
+
+        $report = (Invoke-Feedback).Output | ConvertFrom-Json
+
+        @($report.Annotations).Count | Should -Be 1
+        $report.Annotations[0].Path | Should -Be 'tools/Get-X.ps1'
+        $report.Annotations[0].Line | Should -Be 69
+        $report.Annotations[0].Level | Should -Be 'warning'
+        $report.Annotations[0].Message | Should -Be 'C13: PSUseSingularNouns (Warning): x'
+        $report.Annotations[0].Check | Should -Be 'gates'
+        $report.Annotations[0].Kind | Should -Be 'annotation'
+        $report.Summary | Should -Match '; 1 annotation\(s\)$'
+    }
+
+    It 'lists a warning once when two checks report it on the same line' {
+        $global:FeedbackTest.CheckRuns = New-CheckRunsJson -Runs @((New-CheckRun -Id 11 -Name 'job-a'), (New-CheckRun -Id 12 -Name 'job-b'))
+        $global:FeedbackTest.Annotations['11'] = New-AnnotationsJson -Items @(New-Annotation -Path '.github' -Line 2 -Message 'Node.js 20 is deprecated')
+        $global:FeedbackTest.Annotations['12'] = New-AnnotationsJson -Items @(New-Annotation -Path '.github' -Line 2 -Message 'Node.js 20 is deprecated')
+
+        $report = (Invoke-Feedback).Output | ConvertFrom-Json
+
+        @($report.Annotations).Count | Should -Be 1
+        $report.Annotations[0].Check | Should -Be 'job-a'
+        $report.Summary | Should -Match '; 1 annotation\(s\)$'
+    }
+
+    It 'reads the check runs of the head commit once, also when -Wait polls the checks several times' {
+        $now = (Get-Date).ToUniversalTime().ToString('o')
+        $global:FeedbackTest.Pr = New-PrJson -Checks @(New-Check -Status 'IN_PROGRESS' -Conclusion '') -CommittedDate $now
+        $global:FeedbackTest.LaterPr.Enqueue((New-PrJson -Checks @(New-Check -Status 'IN_PROGRESS' -Conclusion '') -CommittedDate $now))
+        $global:FeedbackTest.LaterPr.Enqueue((New-PrJson -Checks @(New-Check) -CommittedDate $now))
+
+        $null = Invoke-Feedback -Extra @{ Wait = $true; PollSeconds = 0; TimeoutMinutes = 1 }
+
+        $runCalls = @($global:FeedbackTest.Calls | Where-Object { $_ -match 'check-runs' })
+        $runCalls.Count | Should -Be 1
+        $runCalls[0] | Should -Be 'api repos/contoso/portal/commits/head1/check-runs?per_page=100&page=1'
+        @($global:FeedbackTest.Calls | Where-Object { $_ -match '^pr view' }).Count | Should -BeGreaterThan 1
+    }
+
+    It 'reads no annotation of a failed check' {
+        $global:FeedbackTest.CheckRuns = New-CheckRunsJson -Runs @((New-CheckRun -Id 11 -Conclusion 'failure'), (New-CheckRun -Id 12 -Name 'other'))
+        $global:FeedbackTest.Annotations['11'] = New-AnnotationsJson -Items @(New-Annotation -Message 'from the failed run')
+        $global:FeedbackTest.Annotations['12'] = New-AnnotationsJson -Items @(New-Annotation -Message 'from the passed run')
+
+        $report = (Invoke-Feedback).Output | ConvertFrom-Json
+
+        @($report.Annotations.Message) | Should -Be @('from the passed run')
+        @($global:FeedbackTest.Calls | Where-Object { $_ -match '/check-runs/11/annotations' }).Count | Should -Be 0
+        @($global:FeedbackTest.Calls | Where-Object { $_ -eq 'api repos/contoso/portal/check-runs/12/annotations?per_page=100&page=1' }).Count | Should -Be 1
+    }
+
+    It 'exits 2 and prints no report when the check runs cannot be read' {
+        $global:FeedbackTest.FailCheckRuns = $true
+
+        $r = Invoke-Feedback
+
+        $r.Code | Should -Be 2
+        $r.Output | Should -Not -Match '"State"'
+    }
+
+    It 'exits 2 and prints no report when the annotations of a check cannot be read' {
+        $global:FeedbackTest.CheckRuns = New-CheckRunsJson -Runs @(New-CheckRun -Id 11)
+        $global:FeedbackTest.FailAnnotations = $true
+
+        $r = Invoke-Feedback
+
+        $r.Code | Should -Be 2
+        $r.Output | Should -Not -Match '"State"'
+    }
+
+    It 'reads no check run when the pull request reports no head commit' {
+        $global:FeedbackTest.Pr = ConvertTo-Json -Depth 8 -InputObject @{ number = 42; headRefOid = ''; commits = @(); statusCheckRollup = @(New-Check) }
+
+        $report = (Invoke-Feedback).Output | ConvertFrom-Json
+
+        @($report.Annotations).Count | Should -Be 0
+        @($global:FeedbackTest.Calls | Where-Object { $_ -match 'check-runs' }).Count | Should -Be 0
     }
 }

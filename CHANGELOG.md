@@ -8,6 +8,18 @@ merge is ready to tag, and no second pull request is needed to name the version.
 
 Each entry names its issue, as `#42`, and says in one line which part of the version went up and why.
 
+## v2.5.0 - 2026-12-04
+
+This release raises Y, because the pull request feedback loop now reads a new source: the check annotations.
+
+- `Get-PullRequestFeedback.ps1` (github pack) also lists the annotations of the checks of the head
+  commit, tagged `annotation`, with the path, the line, the level, the message and the check. A check
+  that passes can still put a warning on a line, such as an advisory gate, and no thread or failed check
+  showed it before. It reads them once after the wait, skips a check that failed or still runs, and lists
+  the same warning on the same line once. The summary line counts them. `fix-pr-feedback` fixes an
+  annotation on a line the pull request adds, and declines one on older code with a reason in the
+  evidence record. An annotation never keeps the loop going (#151).
+
 ## v2.4.0 - 2026-12-02
 
 This release raises Y, because it adds a test that shows one fault fails one shared gate.

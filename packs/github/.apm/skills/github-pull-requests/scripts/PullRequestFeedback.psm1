@@ -28,6 +28,16 @@
     per call, so it follows pageInfo to the next page until there is none. When a page cannot be read,
     or it reaches the page limit, it writes a warning that some threads were not read.
 
+    Read-CheckAnnotation reads the annotations of the checks that passed on one commit, at every level
+    (notice, warning or failure, in Level), so the reader judges each one. It
+    keeps a check run that is completed with the conclusion success, neutral or skipped and that reports
+    at least one annotation; every other run is skipped, so a conclusion GitHub adds later is skipped
+    too. The check runs and the annotations of a check come 100 per call, so more take one call per
+    page, up to -MaxPages each. When a limit
+    cuts the read, or GitHub has more check runs than one call returned, it writes a warning. The same
+    warning on the same file and line, from several checks, is listed once under the first check name.
+    A null response gives an empty list.
+
     Invoke-GitHubPoll runs one read of a wait loop. When GitHub throttles the call (HTTP 429, a rate
     limit message or a Retry-After header in the error), it waits and tries again: the Retry-After
     seconds when the error names them, else the poll interval doubled per try, at most five minutes. It
@@ -241,6 +251,59 @@ function Get-BotComment {
     }
 }
 
+$script:AnnotationConclusions = @('success', 'neutral', 'skipped')
+
+function Read-CheckAnnotation {
+    param(
+        [Parameter(Mandatory)][scriptblock]$ReadCheckRun,
+        [Parameter(Mandatory)][scriptblock]$ReadAnnotation,
+        [int]$MaxPages = 10
+    )
+
+    $runs = [System.Collections.Generic.List[object]]::new()
+    $total = 0
+    foreach ($runPage in 1..$MaxPages) {
+        $response = & $ReadCheckRun $runPage
+        if (-not $response -or -not $response.PSObject.Properties['check_runs']) { break }
+        $pageRuns = @($response.check_runs | Where-Object { $_ })
+        foreach ($run in $pageRuns) { $runs.Add($run) }
+        $total = if ($response.PSObject.Properties['total_count']) { [int]$response.total_count } else { $runs.Count }
+        if ($pageRuns.Count -lt 100 -or $runs.Count -ge $total) { break }
+    }
+    if ($total -gt $runs.Count) {
+        Write-Warning "Check runs: read $($runs.Count) of $total check runs, so the annotations of the other runs were not read."
+    }
+    $found = [System.Collections.Generic.List[object]]::new()
+    $seen = [System.Collections.Generic.HashSet[string]]::new()
+    foreach ($run in $runs) {
+        # Only a run that passed: a failed run is already in Checks, and a future conclusion is skipped, not guessed.
+        if ([string]$run.status -ne 'completed' -or ([string]$run.conclusion).ToLowerInvariant() -notin $script:AnnotationConclusions) { continue }
+        $count = if ($run.PSObject.Properties['output'] -and $run.output -and $run.output.PSObject.Properties['annotations_count']) { [int]$run.output.annotations_count } else { 0 }
+        if ($count -le 0) { continue }
+        $pages = [int][math]::Ceiling($count / 100)
+        if ($pages -gt $MaxPages) {
+            Write-Warning "Annotations of check '$($run.name)': $count annotations need $pages pages, so only the first $MaxPages page(s) were read and the rest were not read."
+            $pages = $MaxPages
+        }
+        foreach ($page in 1..$pages) {
+            foreach ($annotation in @(& $ReadAnnotation $run.id $page)) {
+                if (-not $annotation) { continue }
+                $key = "$($annotation.path)`n$($annotation.start_line)`n$($annotation.message)"
+                if (-not $seen.Add($key)) { continue }
+                $found.Add([pscustomobject]@{
+                        Path    = [string]$annotation.path
+                        Line    = $annotation.start_line
+                        Level   = [string]$annotation.annotation_level
+                        Message = [string]$annotation.message
+                        Check   = [string]$run.name
+                        Kind    = 'annotation'
+                    })
+            }
+        }
+    }
+    return $found.ToArray()
+}
+
 function Test-GitHubThrottle {
     param([string]$Message)
 
@@ -309,4 +372,4 @@ function Invoke-GitHubGraphQL {
 }
 
 Export-ModuleMember -Function Get-ReviewThreadQuery, Get-RepositoryPart, Get-AuthorKind, Get-AuthorLogin, Get-CommentKind, Get-ThreadKind,
-    Test-ThreadResolvable, Read-ReviewThread, Get-OpenThread, Get-BotComment, Invoke-GitHubJson, Invoke-GitHubGraphQL, Invoke-GitHubPoll, Test-GitHubThrottle, Get-GitHubRetryDelay -Variable DefaultRepository
+    Test-ThreadResolvable, Read-ReviewThread, Get-OpenThread, Get-BotComment, Read-CheckAnnotation, Invoke-GitHubJson, Invoke-GitHubGraphQL, Invoke-GitHubPoll, Test-GitHubThrottle, Get-GitHubRetryDelay -Variable DefaultRepository

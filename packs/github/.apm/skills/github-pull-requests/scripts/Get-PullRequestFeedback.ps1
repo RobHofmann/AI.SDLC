@@ -12,6 +12,14 @@
     the head commit, and `gh api graphql` for the review threads and the comments of the pull request.
     The threads come 100 per call, so a pull request with more threads takes one call per page.
 
+    After the wait it makes one more read, once and never inside the poll: the annotations of the
+    checks that passed on the head commit, at every level (Level says notice, warning or failure), through `gh api` (check runs of the commit, then
+    the annotations of each run, 100 per call and page by page). A check that is pending or failed is not read, and an
+    annotation of an older commit is not listed, because only the head commit is asked. The same warning on
+    the same file and line, reported by several checks, is listed once (Read-CheckAnnotation in
+    PullRequestFeedback.psm1). Annotations lists them and the summary counts them. The script does not
+    judge whether a warning sits on a new line; the reader decides what to fix.
+
     State is 'pending' while a check is queued or running, 'ready' when every check is done, and
     'timeout' when -Wait gave up.
 
@@ -58,8 +66,10 @@
     Repository as owner/name. Defaults to github.repository in aisdlc.json; when that is empty, gh reads
     the repository from the git remote.
 .PARAMETER Reader
-    Test seam: a scriptblock that takes a name ('pr' or 'threads') and, for 'threads', the page cursor
-    (empty for the first page), and returns the parsed response. Never set in normal use.
+    Test seam: a scriptblock that takes a name ('pr', 'threads', 'checkruns' or 'annotations') and a
+    cursor, and returns the parsed response. The cursor is the page cursor (empty for the first page)
+    for 'threads', "<head commit sha>:<page>" for 'checkruns', and "<run id>:<page>" for 'annotations'.
+    Never set in normal use.
 .EXAMPLE
     pwsh .claude/skills/github-pull-requests/scripts/Get-PullRequestFeedback.ps1 -PullRequestId 42 -Wait
 .EXAMPLE
@@ -89,6 +99,14 @@ if (-not $Reader) {
         $repoArgs = if ($Repository) { @('--repo', $Repository) } else { @() }
         switch ($Name) {
             'pr' { Invoke-GitHubJson -Arguments (@('pr', 'view', $PullRequestId) + $repoArgs + @('--json', 'number,headRefOid,commits,statusCheckRollup')) }
+            'checkruns' {
+                $sha, $page = $Cursor -split ':'
+                Invoke-GitHubJson -Arguments @('api', "$($repo.Path)/commits/$sha/check-runs?per_page=100&page=$page")
+            }
+            'annotations' {
+                $runId, $page = $Cursor -split ':'
+                Invoke-GitHubJson -Arguments @('api', "$($repo.Path)/check-runs/$runId/annotations?per_page=100&page=$page")
+            }
             'threads' {
                 $cursorArgs = if ($Cursor) { @('-f', "cursor=$Cursor") } else { @() }
                 Invoke-GitHubJson -Arguments (@('api', 'graphql', '-f', "query=$(Get-ReviewThreadQuery)", '-F', "owner=$($repo.Owner)", '-F', "name=$($repo.Name)", '-F', "number=$PullRequestId") + $cursorArgs)
@@ -173,6 +191,13 @@ try {
     if ($null -eq $response) { $response = & $readThreads }
     $threads = @(Get-OpenThread -ThreadsResponse $response)
     $comments = @(Get-BotComment -ThreadsResponse $response -Since $snapshot.HeadCommittedAt)
+    $annotations = @()
+    if ($snapshot.HeadCommit) {
+        $head = $snapshot.HeadCommit
+        $readCheckRun = { param($Page) & $Reader 'checkruns' "${head}:$Page" }
+        $readAnnotation = { param($RunId, $Page) & $Reader 'annotations' "${RunId}:$Page" }
+        $annotations = @(Invoke-GitHubPoll -Action { Read-CheckAnnotation -ReadCheckRun $readCheckRun -ReadAnnotation $readAnnotation } -Deadline $retryUntil -PollSeconds $PollSeconds)
+    }
 }
 catch {
     Write-Host "Pull request feedback: GitHub could not be read, so NOTHING WAS CHECKED. $($_.Exception.Message)" -ForegroundColor Yellow
@@ -189,10 +214,11 @@ $state = if (-not $snapshot.Pending) { 'ready' } elseif ($review) { 'review' } e
     Checks        = $snapshot.Checks
     OpenThreads   = $threads
     BotComments   = $comments
-    Summary       = ('{0}; {1} failed check(s); {2} open thread(s): {3} sonarcloud, {4} gitleaks, {5} bot, {6} human; {7} bot thread(s) answered and left for a person; {8} new bot comment(s)' -f $state,
+    Annotations   = $annotations
+    Summary       = ('{0}; {1} failed check(s); {2} open thread(s): {3} sonarcloud, {4} gitleaks, {5} bot, {6} human; {7} bot thread(s) answered and left for a person; {8} new bot comment(s); {9} annotation(s)' -f $state,
         @($snapshot.Checks | Where-Object Status -EQ 'fail').Count, $threads.Count,
         @($threads | Where-Object Kind -EQ 'sonarcloud').Count, @($threads | Where-Object Kind -EQ 'gitleaks').Count,
         @($threads | Where-Object Kind -EQ 'bot').Count, @($threads | Where-Object Kind -EQ 'human').Count,
-        @($threads | Where-Object { $_.AuthorKind -eq 'bot' -and $_.Answered }).Count, $comments.Count)
+        @($threads | Where-Object { $_.AuthorKind -eq 'bot' -and $_.Answered }).Count, $comments.Count, $annotations.Count)
 } | ConvertTo-Json -Depth 6
 exit 0
