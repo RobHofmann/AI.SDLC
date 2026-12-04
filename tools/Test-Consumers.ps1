@@ -51,7 +51,9 @@
     two file patterns in .git/info/exclude of the work folder, so the sync manifest gate does not see
     them. A pass fails when no test file was copied.
 
-    Both passes then run the tests of the installed scripts (-IncludeToolTests), on purpose. Some of those
+    Both passes then run the tests of the installed scripts, on purpose. They read the folders that
+    Invoke-LocalGates.ps1 -IncludeToolTests reads, and run through tools/Invoke-PesterParallel.ps1, each
+    file in its own process and several at once, so a job does not wait on one long Pester run. Some of those
     tests read files of the consumer outside their own fixtures: Check-AgentsFileSize.Tests.ps1 reads
     its AGENTS.md, Check-DocSectionRefs.Tests.ps1 scans the whole repository, and
     PullRequestFeedback.Tests.ps1 reads .claude/settings.json. In the upgrade pass those files come from
@@ -78,6 +80,13 @@
 .PARAMETER SourceUrl
     The git URL of AI.SDLC. Defaults to aiSdlc.repositoryUrl in config/defaults.json
     (https://github.com/RobHofmann/AI.SDLC).
+
+.PARAMETER PackageTests
+    Which copied tests of the installed scripts run: All (the default), None, a share such as 1/2, or
+    ConsumerFiles: only the tests that read files of the consumer outside their own fixtures (the list
+    $consumerFileTests in this script). The pull request workflow passes ConsumerFiles, because every
+    other copied test gives the same result as in its Pester shares (#169). The gates and the install
+    checks always run.
 
 .PARAMETER RepoRoot
     The AI.SDLC repository root. Defaults to the folder above this script.
@@ -115,10 +124,19 @@ param(
     [switch]$Upgrade,
     [string]$UpgradeFrom,
     [string]$UpgradeTo,
-    [string]$SourceUrl
+    [string]$SourceUrl,
+    [string]$PackageTests = 'All'
 )
 
 $ErrorActionPreference = 'Stop'
+if ($PackageTests -notmatch '^(All|None|ConsumerFiles|[1-9]\d*/[1-9]\d*)$' -or ($PackageTests -match '^(\d+)/(\d+)$' -and [int]$Matches[1] -gt [int]$Matches[2])) {
+    Write-Host "-PackageTests is '$PackageTests', but it must be All, None, ConsumerFiles or a share such as 1/2." -ForegroundColor Yellow
+    exit 2
+}
+# The copied tests that read files of the consumer outside their own fixtures. Every other copied test
+# gives the same result as in the Pester shares of this repository, so -PackageTests ConsumerFiles runs
+# only these. Before you add a test that reads a consumer file, add its name here.
+$consumerFileTests = @('Check-AgentsFileSize.Tests.ps1', 'Check-DocSectionRefs.Tests.ps1', 'PullRequestFeedback.Tests.ps1', 'SharedWiring.Tests.ps1')
 
 # The gates and tests inside a test consumer see no workflow, so their warnings and fixture errors do
 # not become annotations of this run. This script reports the result itself (-Ci).
@@ -219,6 +237,40 @@ function Copy-PackageTest {
     if ($copied -eq 0) { Add-Failure $Consumer 'no test file was copied from the tests/ folders of the packages, so the tests of the installed scripts would run nothing' }
 }
 
+# Runs the copied tests of the installed scripts through the Pester runner of this clone, each file in its
+# own process and several at once. One Pester process ran them one after another, which took most of a test
+# consumer job (#165). It reads the same folders that Invoke-LocalGates.ps1 -IncludeToolTests reads: the
+# scripts folder of each installed skill with a gates.json, and the folder of each repository gate.
+function Invoke-PackageTest {
+    param([string]$Consumer, [string]$Target)
+    $folders = [System.Collections.Generic.List[string]]::new()
+    $skills = Join-Path $Target '.claude' 'skills'
+    foreach ($skill in @(Get-ChildItem -LiteralPath $skills -Directory -ErrorAction SilentlyContinue)) {
+        $scripts = Join-Path $skill.FullName 'scripts'
+        if ((Test-Path -LiteralPath (Join-Path $skill.FullName 'gates.json')) -and (Test-Path -LiteralPath $scripts -PathType Container)) { $folders.Add($scripts) }
+    }
+    $config = Join-Path $Target 'aisdlc.json'
+    $repoGates = if (Test-Path -LiteralPath $config) { @((Get-Content -LiteralPath $config -Raw | ConvertFrom-Json).repoGates) } else { @() }
+    foreach ($gate in @($repoGates | Where-Object { $_ -and $_.script })) {
+        $folder = [IO.Path]::GetFullPath((Split-Path -Parent (Join-Path $Target $gate.script)))
+        if ((Test-Path -LiteralPath $folder -PathType Container) -and -not @($folders | Where-Object { [IO.Path]::GetFullPath($_) -eq $folder })) { $folders.Add($folder) }
+    }
+    $withTests = @($folders | Where-Object { @(Get-ChildItem -LiteralPath $_ -Recurse -File -Filter '*.Tests.ps1').Count -gt 0 })
+    if ($withTests.Count -eq 0) { Add-Failure $Consumer 'no installed skill with a gates.json holds a copied test, so the tests of the installed scripts would run nothing'; return }
+    if ($PackageTests -eq 'None') { Write-Host "$($Consumer): the copied tests do not run here (-PackageTests None)."; return }
+    $share = if ($PackageTests -match '^(\d+)/(\d+)$') { " -Shards $($Matches[2]) -Shard $($Matches[1])" }
+    elseif ($PackageTests -eq 'ConsumerFiles') { ' -IncludeFile ' + (($consumerFileTests | ForEach-Object { "'$_'" }) -join ', ') }
+    else { '' }
+    Write-Host ""
+    Write-Host "===== Tests of the installed scripts, each in its own process =====" -ForegroundColor Cyan
+    $quote = { param([string]$Text) "'" + $Text.Replace("'", "''") + "'" }
+    $runner = & $quote (Join-Path $PSScriptRoot 'Invoke-PesterParallel.ps1')
+    $paths = ($withTests | ForEach-Object { & $quote $_ }) -join ', '
+    $timing = & $quote (Join-Path $work "pester-times-$Consumer.json")
+    & pwsh -NoProfile -NonInteractive -Command "& $runner -RepoRoot $(& $quote $Target) -Path $paths -TimingFile $timing$share; exit `$LASTEXITCODE" 2>&1 | Write-Host
+    if ($LASTEXITCODE -ne 0) { Add-Failure $Consumer "the tests of the installed scripts failed (exit $LASTEXITCODE; see the log above)" }
+}
+
 # The newest release tag below the newest version in CHANGELOG.md: the version a consumer has before it takes this one.
 function Get-PreviousRelease {
     $newest = [regex]::Match((Get-Content -LiteralPath (Join-Path $RepoRoot 'CHANGELOG.md') -Raw), '(?m)^## v(\d+\.\d+\.\d+) ').Groups[1].Value
@@ -313,8 +365,9 @@ function Invoke-UpgradeConsumer {
         $find = Join-Path $target '.claude' 'skills' 'ai-sdlc-hooks' 'scripts' 'Find-RetiredSkillNames.ps1'
         if (Test-Path -LiteralPath $find) { & pwsh -NoProfile -File $find -RepoRoot $target 2>&1 | Write-Host }
 
-        & pwsh -NoProfile -File (Join-Path $scripts 'Invoke-LocalGates.ps1') -RepoRoot $target -BlockingOnly -IncludeToolTests 2>&1 | Write-Host
+        & pwsh -NoProfile -File (Join-Path $scripts 'Invoke-LocalGates.ps1') -RepoRoot $target -BlockingOnly 2>&1 | Write-Host
         if ($LASTEXITCODE -ne 0) { Add-Failure $Name "a blocking gate failed after the update from $From (see the log above)" }
+        Invoke-PackageTest -Consumer $Name -Target $target
         & apm audit --ci 2>&1 | Write-Host
         if ($LASTEXITCODE -ne 0) { Add-Failure $Name "apm audit --ci exited $LASTEXITCODE after the update from $From" }
     }
@@ -379,8 +432,9 @@ foreach ($consumer in $consumers) {
         Save-FixtureCommit -Path $target -Message install
         Copy-PackageTest -Consumer $consumer.Name -Target $target
 
-        & pwsh -NoProfile -File (Join-Path $scripts 'Invoke-LocalGates.ps1') -RepoRoot $target -BlockingOnly -IncludeToolTests 2>&1 | Write-Host
+        & pwsh -NoProfile -File (Join-Path $scripts 'Invoke-LocalGates.ps1') -RepoRoot $target -BlockingOnly 2>&1 | Write-Host
         if ($LASTEXITCODE -ne 0) { Add-Failure $consumer.Name 'a blocking gate failed in the installed consumer (see the log above)' }
+        Invoke-PackageTest -Consumer $consumer.Name -Target $target
 
         & apm audit --ci 2>&1 | Write-Host
         if ($LASTEXITCODE -ne 0) { Add-Failure $consumer.Name "apm audit --ci exited $LASTEXITCODE" }

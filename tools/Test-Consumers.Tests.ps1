@@ -18,6 +18,7 @@ Describe 'Test-Consumers' {
                 'if ($env:FAKE_APM_DROP_GIT) { Remove-Item -LiteralPath (Join-Path $PWD ''.git'') -Recurse -Force }'
                 '$scripts = Join-Path $PWD ''.claude'' ''skills'' ''ai-sdlc-gates'' ''scripts'''
                 'New-Item -ItemType Directory -Path $scripts -Force | Out-Null'
+                'Set-Content -LiteralPath (Join-Path (Split-Path -Parent $scripts) ''gates.json'') -Value ''{ "gates": [] }'''
                 'foreach ($name in ''Sync-AgentsFile.ps1'', ''Build-DocsIndex.ps1'', ''Invoke-LocalGates.ps1'') { Set-Content -LiteralPath (Join-Path $scripts $name) -Value ''exit 0'' }'
                 'Set-Content -LiteralPath (Join-Path $scripts ''Invoke-LocalGates.ps1'') -Value ''Add-Content -LiteralPath $env:FAKE_APM_LOG -Value ("gates " + ($args -join " ") + " tests=" + ((Get-ChildItem -LiteralPath $PSScriptRoot -Filter *.Tests.ps1 | ForEach-Object Name) -join ","))'''
                 'if ($env:FAKE_INSTALL_TESTS) { Set-Content -LiteralPath (Join-Path $scripts ''Leaked.Tests.ps1'') -Value ''x'' }'
@@ -37,13 +38,15 @@ Describe 'Test-Consumers' {
         }
 
         function New-SourceRoot {
-            param([string[]]$Consumers = @('alpha'), [string[]]$Leaky = @(), [switch]$NoTests)
+            param([string[]]$Consumers = @('alpha'), [string[]]$Leaky = @(), [switch]$NoTests, [switch]$FailingTest, [switch]$SecondTest)
             $root = Join-Path $script:TempRoot ('src-' + [guid]::NewGuid().ToString('n'))
             New-Item -ItemType Directory -Path $root -Force | Out-Null
             if (-not $NoTests) {
                 $coreTests = Join-Path $root 'core' 'tests' 'skills' 'ai-sdlc-gates' 'scripts'
                 New-Item -ItemType Directory -Path $coreTests -Force | Out-Null
-                [IO.File]::WriteAllText((Join-Path $coreTests 'Sample.Tests.ps1'), "Describe 'x' { }`n")
+                $expected = if ($FailingTest) { 2 } else { 1 }
+                [IO.File]::WriteAllText((Join-Path $coreTests 'Sample.Tests.ps1'), "Describe 'x' { It 'runs' { 1 | Should -Be $expected } }`n")
+                if ($SecondTest) { [IO.File]::WriteAllText((Join-Path $coreTests 'Second.Tests.ps1'), "Describe 'z' { It 'runs' { 1 | Should -Be 1 } }`n") }
                 $packTests = Join-Path $root 'packs' 'github' 'tests' 'skills' 'github-pull-requests' 'scripts'
                 New-Item -ItemType Directory -Path $packTests -Force | Out-Null
                 [IO.File]::WriteAllText((Join-Path $packTests 'Other.Tests.ps1'), "Describe 'y' { }`n")
@@ -165,19 +168,69 @@ Describe 'Test-Consumers' {
         $r.Code | Should -Be 0 -Because $r.Output
     }
 
-    It 'copies the tests of the installed skills next to their scripts, keeps them out of git, and runs the gates with the tool tests (#45)' {
+    It 'copies the tests of the installed skills next to their scripts, keeps them out of git, runs the gates, and runs the tests each in its own process (#45, #165)' {
         $root = New-SourceRoot
         $r = Invoke-Tool -Parameters @{ RepoRoot = $root; Name = 'alpha'; Keep = $true }
 
         $r.Code | Should -Be 0 -Because $r.Output
         $gates = @($r.ApmCalls | Where-Object { $_ -like 'gates *' })
         $gates | Should -HaveCount 1
-        $gates[0] | Should -Match '-IncludeToolTests'
+        $gates[0] | Should -Not -Match '-IncludeToolTests' -Because 'the parallel runner runs the tests, not one Pester process of the gate runner'
         $gates[0] | Should -Match 'tests=Sample\.Tests\.ps1$' -Because 'the test of core is copied, and the test of the github pack is not, because that skill is not installed'
+        $r.Output | Should -Match 'each in its own process'
+        $r.Output | Should -Match 'Pester: 1 passed, 0 failed'
         $exclude = Get-Content -LiteralPath (Join-Path $r.Work 'alpha' '.git' 'info' 'exclude')
         @($exclude | Where-Object { $_ -eq '.claude/skills/*/scripts/*.Tests.ps1' }) | Should -HaveCount 1
         @($exclude | Where-Object { $_ -eq '.claude/skills/*/scripts/*TestHarness.psm1' }) | Should -HaveCount 1
         @(git -C (Join-Path $r.Work 'alpha') ls-files --cached --others --exclude-standard | Where-Object { $_ -like '*.Tests.ps1' }) | Should -HaveCount 0
+    }
+
+    It 'fails a consumer when a test of the installed scripts fails (#165)' {
+        $root = New-SourceRoot -FailingTest
+        $r = Invoke-Tool -Parameters @{ RepoRoot = $root; Name = 'alpha' }
+
+        $r.Code | Should -Be 1 -Because $r.Output
+        $r.Output | Should -Match 'alpha: the tests of the installed scripts failed'
+    }
+
+    It 'runs no copied test with -PackageTests None, and still runs the gates (#169)' {
+        $root = New-SourceRoot
+        $r = Invoke-Tool -Parameters @{ RepoRoot = $root; Name = 'alpha'; PackageTests = 'None' }
+
+        $r.Code | Should -Be 0 -Because $r.Output
+        @($r.ApmCalls | Where-Object { $_ -like 'gates *' }) | Should -HaveCount 1
+        $r.Output | Should -Not -Match 'Pester: '
+        $r.Output | Should -Match 'the copied tests do not run here \(-PackageTests None\)'
+    }
+
+    It 'runs each copied test file once over the shares 1/2 and 2/2 of -PackageTests (#169)' {
+        $root = New-SourceRoot -SecondTest
+        $counts = foreach ($share in '1/2', '2/2') {
+            $r = Invoke-Tool -Parameters @{ RepoRoot = $root; Name = 'alpha'; PackageTests = $share }
+            $r.Code | Should -Be 0 -Because $r.Output
+            [int][regex]::Match($r.Output, 'Pester: (\d+) passed').Groups[1].Value
+        }
+
+        $counts | Should -Be @(1, 1)
+    }
+
+    It 'runs only the copied tests that read consumer files with -PackageTests ConsumerFiles (#169)' {
+        $root = New-SourceRoot -SecondTest
+        $tests = Join-Path $root 'core' 'tests' 'skills' 'ai-sdlc-gates' 'scripts'
+        [IO.File]::WriteAllText((Join-Path $tests 'Check-AgentsFileSize.Tests.ps1'), "Describe 'reads AGENTS.md' { It 'runs' { 1 | Should -Be 1 } }`n")
+
+        $r = Invoke-Tool -Parameters @{ RepoRoot = $root; Name = 'alpha'; PackageTests = 'ConsumerFiles' }
+
+        $r.Code | Should -Be 0 -Because $r.Output
+        $r.Output | Should -Match 'Pester: 1 passed, 0 failed'
+        $r.Output | Should -Match 'Running 1 test file'
+    }
+
+    It 'refuses a -PackageTests value it cannot read (#169)' {
+        $r = Invoke-Tool -Parameters @{ RepoRoot = (New-SourceRoot); Name = 'alpha'; PackageTests = 'half' }
+
+        $r.Code | Should -Be 2 -Because $r.Output
+        $r.Output | Should -Match '-PackageTests'
     }
 
     It 'fails a consumer when no test file can be copied, so the installed tests cannot run nothing in silence (#45)' {
@@ -290,6 +343,7 @@ Describe 'Test-Consumers -Upgrade' {
                 '$gates = Join-Path $skills ''ai-sdlc-gates'' ''scripts'''
                 '$hooks = Join-Path $skills ''ai-sdlc-hooks'' ''scripts'''
                 'New-Item -ItemType Directory -Path $gates, $hooks -Force | Out-Null'
+                'Set-Content -LiteralPath (Join-Path (Split-Path -Parent $gates) ''gates.json'') -Value ''{ "gates": [] }'''
                 'Set-Content -LiteralPath (Join-Path $gates ''Sync-AgentsFile.ps1'') -Value ''exit 0'''
                 'Set-Content -LiteralPath (Join-Path $gates ''Invoke-LocalGates.ps1'') -Value "Add-Content -LiteralPath `$env:FAKE_APM_LOG -Value (''gates '' + (`$args -join '' '') + '' tests='' + ((Get-ChildItem -LiteralPath `$PSScriptRoot -Filter *.Tests.ps1 | ForEach-Object Name) -join '',''))`nexit $(if ($env:FAKE_GATES_EXIT) { $env:FAKE_GATES_EXIT } else { 0 })"'
                 '$oldTest = Join-Path $gates ''Old.Tests.ps1'''
@@ -333,7 +387,7 @@ Describe 'Test-Consumers -Upgrade' {
             [IO.File]::WriteAllText((Join-Path $alpha 'new.txt'), "after v1.0.0`n")
             $coreTests = Join-Path $root 'core' 'tests' 'skills' 'ai-sdlc-gates' 'scripts'
             New-Item -ItemType Directory -Path $coreTests -Force | Out-Null
-            [IO.File]::WriteAllText((Join-Path $coreTests 'Sample.Tests.ps1'), "Describe 'x' { }`n")
+            [IO.File]::WriteAllText((Join-Path $coreTests 'Sample.Tests.ps1'), "Describe 'x' { It 'runs' { 1 | Should -Be 1 } }`n")
             [IO.File]::WriteAllText((Join-Path $root 'CHANGELOG.md'), "# Changelog`n`n## v1.1.0 - 2026-03-01`n`n## v1.0.0 - 2026-02-01`n")
             git -C $root add -A; git -C $root commit --quiet -m 'the change'
             return $root
@@ -409,8 +463,9 @@ Describe 'Test-Consumers -Upgrade' {
         Test-Path -LiteralPath (Join-Path $r.Work 'upgrade-alpha' '.claude' 'skills' 'ai-sdlc-gates' 'scripts' 'Old.Tests.ps1') | Should -BeFalse
         $gates = @($r.ApmCalls | Where-Object { $_ -like 'gates *' })
         $gates | Should -HaveCount 1
-        $gates[0] | Should -Match '-IncludeToolTests'
+        $gates[0] | Should -Not -Match '-IncludeToolTests'
         $gates[0] | Should -Match 'tests=Sample\.Tests\.ps1$'
+        $r.Output | Should -Match 'Pester: 1 passed, 0 failed'
     }
 
     It 'fails the consumer when the update leaves an installed test file behind, and names it (#45)' {
