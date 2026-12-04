@@ -42,6 +42,16 @@
     the entries one after another, so the script tests the command before it loads any module, and the
     configuration holds one entry per tool: Bash(*git* *push*) and PowerShell(*git* *push*).
 
+    That filter also matches git push as text, such as a search pattern, an echo or a commit message.
+    So right after it, Test-PushOnlyInData allows a command whose every part cannot push (#155). Each
+    part must be a command that only reads, prints or moves between folders ($dataCommand), sed -n with a
+    line range, or git commit, log, show, diff, status or rev-parse with no global option but -C. A
+    bash heredoc or a PowerShell here-string body is data. Every check stays when the two shells could
+    read the line apart, or when a part could run code or write a file: any $ but $null, ::, a backtick, \", a curly
+    quote, a # or backslash outside quotes, a quote across lines, a command name with a path, a path
+    into .git, or a redirect other than 2>&1 or to /dev/null. So a python heredoc that names git push
+    is still checked, because that code can run a push.
+
     Allowing is exit 0 with no output. Denying is exit 0 with a deny decision on stdout, written in
     both shapes in one object: the top-level permissionDecision Copilot CLI reads, and the nested
     hookSpecificOutput Claude Code reads. A non-zero exit denies the call under Copilot CLI, so every
@@ -297,6 +307,145 @@ function Test-IsGitPush {
 
     if ([string]::IsNullOrWhiteSpace($CommandLine)) { return $false }
     return [bool]($CommandLine -match "$gitPrefix\s+push(?:\s|$)")
+}
+
+# The commands that cannot run another command or push, so git push in their text is data (#155).
+# A command that runs code, such as sed, awk, python, xargs, env or a shell, is never on the list.
+$dataCommand = @(
+    'grep', 'egrep', 'fgrep', 'cat', 'echo', 'head', 'tail', 'wc', 'findstr', 'type',
+    'select-string', 'sls', 'write-host', 'write-output', 'get-content', 'gc',
+    'out-string', 'select-object', 'select', 'sort-object', 'sort', 'uniq', 'measure-object', 'measure', 'out-null',
+    'format-table', 'ft', 'format-list', 'fl',
+    'cd', 'set-location', 'sl', 'pushd', 'popd', 'push-location', 'pop-location', 'pwd', 'get-location',
+    'ls', 'dir', 'get-childitem', 'gci')
+# Not git grep: its -O option runs a pager command.
+$dataGitSubcommand = @('commit', 'log', 'show', 'diff', 'status', 'rev-parse')
+# Options that run a configured program or write a file, so they keep every check.
+$gitRunOption = '^(?:--ext-diff|--textconv|--output(?:=.*)?|-O.*|--open-files-in-pager(?:=.*)?)$'
+$shellWord = '(?:"[^"]*"|''[^'']*''|[^\s"'']+)+'
+
+function Split-CommandSegment {
+    # Splits a command at each ; & | ( ) { } and line break outside quotes, but not at the & of 2>&1.
+    # Returns null when it cannot tell the parts the way both shells would: a quote that does not close,
+    # a # outside quotes (a comment in bash and PowerShell), a backslash outside quotes (an escape in bash,
+    # plain in PowerShell), or a redirect that writes a file. Only 2>&1, >&2 and a redirect to /dev/null
+    # or $null pass, so a command cannot write a script, a git hook or git config on the way.
+    param([string]$Text)
+
+    $segments = [System.Collections.Generic.List[string]]::new()
+    $part = [System.Text.StringBuilder]::new()
+    $quote = [char]0
+    for ($i = 0; $i -lt $Text.Length; $i++) {
+        $c = $Text[$i]
+        if ($quote) {
+            [void]$part.Append($c)
+            if ($quote -eq '"' -and $c -eq '\' -and $i + 1 -lt $Text.Length) { [void]$part.Append($Text[++$i]); continue }
+            if ($c -eq $quote) { $quote = [char]0 }
+            continue
+        }
+        if ($c -eq '"' -or $c -eq "'") { $quote = $c; [void]$part.Append($c); continue }
+        if ($c -eq '#') { return $null }
+        if ($c -eq '\') { return $null }
+        if ($c -eq '>' -and $Text.Substring($i) -notmatch '^>(?:&[12]|\s*(?:/dev/null|\$null)(?=\s|$|[;&|)]))') { return $null }
+        $redirect = $c -eq '&' -and (($i -gt 0 -and $Text[$i - 1] -in '>', '<') -or ($i + 1 -lt $Text.Length -and $Text[$i + 1] -eq '>'))
+        if (-not $redirect -and $c -in ';', '&', '|', '(', ')', '{', '}', "`n", "`r") {
+            $segments.Add($part.ToString()); [void]$part.Clear()
+            continue
+        }
+        [void]$part.Append($c)
+    }
+    if ($quote) { return $null }
+    $segments.Add($part.ToString())
+    return , @($segments | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+}
+
+function Get-TextWithoutHeredocBody {
+    # Takes out the body of each bash heredoc and PowerShell here-string, which a command gets as data.
+    # Returns null when a body can run code: an unquoted heredoc tag or a @" string with $( or a backtick.
+    # Only bash has heredocs and only PowerShell has here-strings, so the other form stays plain text.
+    param([string]$Text, [string]$Shell)
+
+    $lines = @($Text -split "`r?`n")
+    $kept = [System.Collections.Generic.List[string]]::new()
+    for ($i = 0; $i -lt $lines.Count; $i++) {
+        $line = $lines[$i]
+        $hereString = if ($Shell -eq 'PowerShell') { [regex]::Match($line, '@(?<q>[''"])\s*$') } else { [regex]::Match('', 'x') }
+        # The tag must end at a space, a redirect or the line end, so the tag bash reads is the one matched.
+        $heredoc = if ($Shell -eq 'Bash') { [regex]::Match($line, '(?<!<)<<-?\s*(?:''(?<t>\w+)''|"(?<t>\w+)"|(?<t>\w+))(?=\s|$|[<>|;&])') } else { [regex]::Match('', 'x') }
+        if ($hereString.Success -and $null -ne (Split-CommandSegment -Text $line.Substring(0, $hereString.Index))) {
+            $close = $hereString.Groups['q'].Value + '@'
+            $end = $i + 1
+            while ($end -lt $lines.Count -and -not $lines[$end].StartsWith($close)) { $end++ }
+            if ($end -ge $lines.Count) { return $null }
+            $body = $lines[($i + 1)..$end] -join "`n"
+            if ($hereString.Groups['q'].Value -eq '"' -and $body -match '\$\(|`') { return $null }
+            $kept.Add($line.Substring(0, $hereString.Index) + "''" + $lines[$end].Substring($close.Length))
+            $i = $end
+            continue
+        }
+        if ($heredoc.Success -and $null -ne (Split-CommandSegment -Text $line.Substring(0, $heredoc.Index))) {
+            $tag = $heredoc.Groups['t'].Value
+            $quoted = $heredoc.Value -match '[''"]'
+            $end = $i + 1
+            while ($end -lt $lines.Count -and $lines[$end].Trim() -ne $tag) { $end++ }
+            if ($end -ge $lines.Count) { return $null }
+            $body = if ($end -gt $i + 1) { $lines[($i + 1)..($end - 1)] -join "`n" } else { '' }
+            if (-not $quoted -and $body -match '\$\(|`') { return $null }
+            $kept.Add($line.Remove($heredoc.Index, $heredoc.Length))
+            $i = $end
+            continue
+        }
+        $kept.Add($line)
+    }
+    # A quote must close on its own line. Otherwise a heredoc marker may sit inside a string, and the line
+    # the hook takes as its body runs.
+    foreach ($line in $kept) { if ($null -eq (Split-CommandSegment -Text $line)) { return $null } }
+    return ($kept -join "`n")
+}
+
+function Test-DataSegment {
+    # True for one command that cannot push: a command of $dataCommand, sed -n with a line range only, or
+    # git with a subcommand of $dataGitSubcommand and no global option but -C.
+    param([string]$Segment)
+
+    $words = @([regex]::Matches($Segment, $shellWord) | ForEach-Object { $_.Value })
+    if ($words.Count -eq 0) { return $false }
+    # A name with a path, such as ./echo or .\cat, runs a file of that name instead of the command.
+    if ($words[0] -match '[\\/]') { return $false }
+    $name = ($words[0] -replace '[''"]', '').ToLowerInvariant() -replace '\.exe$', ''
+    if ($name -in $dataCommand) { return $true }
+    if ($name -eq 'sed') { return [bool]($Segment -match '^sed\s+-n\s+([''"]?)\d+(?:,\d+)?p\1(?:\s+[^\s''"-][^\s''"]*)*$') }
+    if ($name -ne 'git') { return $false }
+    $i = 1
+    # -ceq: git -c sets a config value, such as an alias, and only -C names a folder.
+    while ($i -lt $words.Count -and $words[$i] -ceq '-C') { $i += 2 }
+    if ($i -ge $words.Count) { return $false }
+    if (@($words | Where-Object { ($_ -replace '[''"]', '') -match $gitRunOption }).Count -gt 0) { return $false }
+    return (($words[$i] -replace '[''"]', '').ToLowerInvariant() -in $dataGitSubcommand)
+}
+
+function Test-PushOnlyInData {
+    # True only when every command in the line cannot push, so each git push in it is text, such as a
+    # search pattern, an echo or a commit message (#155). On any doubt it is false, and every push check
+    # runs as before: a $( or backtick, a process substitution, a path into the git hooks, or any
+    # command that is not known to only read, print or move between folders.
+    param([string]$CommandLine, [string]$Shell)
+
+    try {
+        # Any $ but $null can run code: bash $( $(( $[ ${ and $', and a PowerShell $x.Method() in an
+        # argument. So can a PowerShell [Type]::Method(). \" ends a string in PowerShell but not in bash,
+        # and PowerShell also reads curly quotes as quotes: each makes the two shells see other parts.
+        if ($CommandLine -match '\$(?!null\b)|::|`|<\(|>\(|\\"|[\u2018\u2019\u201C\u201D]|\.git[\\/]|hooksPath') { return $false }
+        $text = Get-TextWithoutHeredocBody -Text $CommandLine -Shell $Shell
+        if ($null -eq $text) { return $false }
+        $segments = Split-CommandSegment -Text $text
+        if ($null -eq $segments -or $segments.Count -eq 0) { return $false }
+        foreach ($segment in $segments) {
+            if (-not (Test-DataSegment -Segment $segment)) { return $false }
+        }
+        return $true
+    }
+    catch { return $false }
 }
 
 function Test-RefspecReachesProtected {
@@ -684,6 +833,8 @@ if ([string]::IsNullOrEmpty($Payload) -or $Payload.IndexOf('push', [StringCompar
 
 $command = Get-ShellCommand -Json $Payload
 if (-not (Test-IsGitPush $command)) { exit 0 }
+$shellName = try { [string]($Payload | ConvertFrom-Json -ErrorAction Stop).tool_name } catch { '' }
+if (Test-PushOnlyInData -CommandLine $command -Shell $shellName) { exit 0 }
 $isPush = $true
 
 # Only a push gets this far. Copilot CLI starts this hook before every shell command, so the modules
