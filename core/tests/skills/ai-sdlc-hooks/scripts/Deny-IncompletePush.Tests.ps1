@@ -48,6 +48,45 @@ exit 0
                 tool_input      = @{ command = $Command; description = 'probe' }
             } | ConvertTo-Json -Compress)
         }
+
+        # The hook starts the completeness check as pwsh -NoProfile -File <check> -Strict -RepoRoot <root>.
+        # Starting a process for each of about 250 pushes took most of the run of this file (#171), so this
+        # function runs the check script in the test process, with the same arguments and exit code. The
+        # context 'the completeness check in a real process' keeps one call through the pwsh program, and a
+        # context that needs another pwsh defines its own.
+        function pwsh {
+            $file = $null
+            $named = @{}
+            for ($i = 0; $i -lt $args.Count; $i++) {
+                switch -Exact ([string]$args[$i]) {
+                    '-File' { $file = $args[$i + 1]; $i++ }
+                    '-RepoRoot' { $named['RepoRoot'] = $args[$i + 1]; $i++ }
+                    '-Strict' { $named['Strict'] = $true }
+                }
+            }
+            if (-not $file) { throw "the pwsh stub of this test file runs only a -File script, not: $($args -join ' ')" }
+            & $file @named
+            $global:LASTEXITCODE = $LASTEXITCODE
+        }
+    }
+
+    Context 'the completeness check in a real process' {
+        It 'starts the check as its own pwsh process, with -Strict and the repository root' -Tag '#171' {
+            $real = (Get-Command -Name pwsh -CommandType Application | Select-Object -First 1).Source
+            function pwsh { & $real @args }
+            $log = Join-Path -Path $TestDrive -ChildPath 'real-check.txt'
+            $check = Join-Path -Path $TestDrive -ChildPath 'real-check.ps1'
+            Set-Content -Path $check -Value "param([switch]`$Strict, [string]`$RepoRoot)`nSet-Content -LiteralPath '$log' -Value (`"`$PID|`$Strict|`$RepoRoot`")`nWrite-Output 'TESTS: from the real process'`nexit 1"
+
+            $r = Invoke-Hook -Payload (New-Payload -Command 'git push') -CheckScript $check
+
+            $r.Output | Should -Match '"permissionDecision":"deny"'
+            $r.Output | Should -Match 'from the real process'
+            $pidText, $strict, $root = (Get-Content -LiteralPath $log -Raw).Trim() -split '\|'
+            [int]$pidText | Should -Not -Be $PID -Because 'the check runs in its own process'
+            $strict | Should -Be 'True'
+            $root | Should -Be $script:Installing
+        }
     }
 
     Context 'the git push filter, which the configuration cannot be trusted to apply' {
