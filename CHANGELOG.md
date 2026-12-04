@@ -61,6 +61,10 @@ key must also set `tracker.keyPattern` to push without a prompt.
 - The handbook page `orchestration.md` says how the agent handles several pull requests that wait to
   merge: after each merge it rebases, checks and pushes only the next one in line, so no pull request
   is rebased twice and no CI run starts for nothing (#163).
+- The pull request build of AI.SDLC takes about half the time (#165). `GateOverlap.Tests.ps1` runs in
+  every core Pester share and seeds only the faults of that share, through the new `-SplitFile` of
+  `tools/Invoke-PesterParallel.ps1`. `tools/Test-Consumers.ps1` runs the copied tests of a test consumer
+  through that runner, each file in its own process. No installed file changes.
 
 What a consumer does when it takes this release:
 

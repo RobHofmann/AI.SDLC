@@ -112,6 +112,64 @@ Describe 'Invoke-PesterParallel' {
         ($counts | Measure-Object -Sum).Sum | Should -Be 5
     }
 
+    Context 'a file that splits its own work over the shares (-SplitFile)' {
+        BeforeAll {
+            function New-SplitTree {
+                param([string]$Log)
+                $logLine = "Add-Content -LiteralPath '$Log' -Value ('{0}={1}' -f (Split-Path -Leaf `$PSCommandPath), `$env:AISDLC_TEST_SHARD)"
+                $tree = @{}
+                foreach ($n in 'a', 'b', 'c', 'split') { $tree["t/$n.Tests.ps1"] = "Describe '$n' { It 'logs' { $logLine } }" }
+                return New-TestTree $tree
+            }
+
+            function Invoke-Share {
+                param([string]$Root, [string[]]$Extra)
+                $arguments = (@("-RepoRoot '$Root'", "-Path 't'", '-ThrottleLimit 1') + $Extra) -join ' '
+                $out = & pwsh -NoProfile -Command "& '$($script:Tool)' $arguments; exit `$LASTEXITCODE" 2>&1 | Out-String
+                [pscustomobject]@{ Code = $LASTEXITCODE; Output = $out }
+            }
+        }
+
+        It 'runs the split file in every share with AISDLC_TEST_SHARD set, and shares the other files out once each' -Tag '#165' {
+            $log = Join-Path ([IO.Path]::GetTempPath()) ('pester-parallel-split-' + [guid]::NewGuid().ToString('n') + '.txt')
+            $root = New-SplitTree -Log $log
+
+            foreach ($share in 1, 2) {
+                $r = Invoke-Share -Root $root -Extra @('-Shards 2', "-Shard $share", '-SplitFile split.Tests.ps1')
+                $r.Code | Should -Be 0 -Because $r.Output
+            }
+
+            $lines = @(Get-Content -LiteralPath $log | Sort-Object)
+            Remove-Item -LiteralPath $log -ErrorAction SilentlyContinue
+            $lines | Should -Be @('a.Tests.ps1=', 'b.Tests.ps1=', 'c.Tests.ps1=', 'split.Tests.ps1=1/2', 'split.Tests.ps1=2/2')
+        }
+
+        It 'runs the split file once and without AISDLC_TEST_SHARD when the run has one share' -Tag '#165' {
+            $log = Join-Path ([IO.Path]::GetTempPath()) ('pester-parallel-split-' + [guid]::NewGuid().ToString('n') + '.txt')
+            $root = New-SplitTree -Log $log
+
+            $r = Invoke-Share -Root $root -Extra @('-SplitFile split.Tests.ps1')
+
+            $r.Code | Should -Be 0 -Because $r.Output
+            $lines = @(Get-Content -LiteralPath $log | Sort-Object)
+            Remove-Item -LiteralPath $log -ErrorAction SilentlyContinue
+            $lines | Should -Be @('a.Tests.ps1=', 'b.Tests.ps1=', 'c.Tests.ps1=', 'split.Tests.ps1=')
+        }
+
+        It 'plans the split file in every share and first, when no timing file knows it' -Tag '#165' {
+            $root = New-SplitTree -Log (Join-Path ([IO.Path]::GetTempPath()) 'unused.txt')
+
+            $plans = foreach ($share in 1, 2) {
+                $run = Invoke-ScriptInProcess -Path $script:Tool -Arguments @('-RepoRoot', $root, '-Path', 't', '-Shards', '2', '-Shard', "$share", '-SplitFile', 'split.Tests.ps1', '-ListOnly')
+                $run.ExitCode | Should -Be 0 -Because $run.Output
+                , @([regex]::Matches($run.Output, '(?m)^Would run: t/(\w+)\.Tests\.ps1') | ForEach-Object { $_.Groups[1].Value })
+            }
+
+            $plans[0] | Should -Be @('split', 'a', 'c')
+            $plans[1] | Should -Be @('split', 'b')
+        }
+    }
+
     Context 'the order of the files' {
         BeforeAll {
             function New-OrderTree {

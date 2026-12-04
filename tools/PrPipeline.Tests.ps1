@@ -200,6 +200,14 @@ Describe 'the pull request workflow of AI.SDLC' -Skip:(-not (Get-Module -ListAva
         $install[0] | Should -BeLessThan $run
     }
 
+    It 'splits the gate overlap test over the Pester shares, so its matrix does not hold up one share' -Tag '#165' {
+        $run = @(Get-Step 'pester' | Where-Object { $_.run -match 'Invoke-PesterParallel\.ps1' })
+        $run | Should -HaveCount 1
+        $run[0].run | Should -Match '-SplitFile GateOverlap\.Tests\.ps1(\s|$)'
+        $run[0].run | Should -Match '-Shards \$\{\{ matrix\.shards \}\} -Shard \$\{\{ matrix\.shard \}\}'
+        Test-Path -LiteralPath (Join-Path $script:Root 'core' 'tests' 'skills' 'ai-sdlc-gates' 'scripts' 'GateOverlap.Tests.ps1') | Should -BeTrue -Because 'the split names a file that exists'
+    }
+
     It 'runs a fresh job for every test consumer under test-consumers/ and the setup script, and an upgrade job beside it for each test consumer' {
         $rows = Get-MatrixRow -Job 'test-consumer'
         $consumers = @(Get-ChildItem -LiteralPath (Join-Path $script:Root 'test-consumers') -Directory | ForEach-Object Name | Sort-Object)

@@ -515,6 +515,35 @@ function Get-OverlapFault {
     )
 }
 
+function Select-OverlapShardFault {
+    <#
+    .SYNOPSIS
+        Returns the faults of one share, so the matrix can run in parts on several machines.
+    .DESCRIPTION
+        tools/Invoke-PesterParallel.ps1 -SplitFile runs GateOverlap.Tests.ps1 in every share of a run and
+        sets AISDLC_TEST_SHARD to <shard>/<shards>. Share k takes the faults at the places k, k + n,
+        k + 2n of the list, so the shares together take each fault once. With no share it returns
+        every fault. A value in another form throws, so a typing error cannot skip faults.
+    .PARAMETER Faults
+        The faults (Get-OverlapFault).
+    .PARAMETER Shard
+        The value of AISDLC_TEST_SHARD, such as 2/4, or empty for every fault.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][object[]]$Faults,
+        [AllowEmptyString()][string]$Shard = ''
+    )
+
+    if (-not $Shard.Trim()) { return $Faults }
+    if ($Shard.Trim() -notmatch '^(\d+)/(\d+)$' -or [int]$Matches[1] -lt 1 -or [int]$Matches[1] -gt [int]$Matches[2]) {
+        throw "AISDLC_TEST_SHARD is '$Shard', but it must be <shard>/<shards>, such as 2/4, with the shard from 1 to the number of shards."
+    }
+    $index = [int]$Matches[1]
+    $count = [int]$Matches[2]
+    return @(for ($i = $index - 1; $i -lt $Faults.Count; $i += $count) { $Faults[$i] })
+}
+
 function Get-OverlapAllowedPair {
     <#
     .SYNOPSIS
@@ -740,4 +769,4 @@ function Invoke-OverlapMatrix {
     return [pscustomobject]@{ Seeds = $seeded; Results = $results }
 }
 
-Export-ModuleMember -Function New-OverlapBaseline, Get-OverlapEnvironment, New-OverlapFakeGh, Get-OverlapFault, Get-OverlapAllowedPair, Test-OverlapAllowedPair, Test-OverlapFailure, Get-OverlapFinding,Copy-OverlapFixture, Invoke-OverlapGate, Invoke-OverlapMatrix, Write-OverlapFile, Add-OverlapLine
+Export-ModuleMember -Function New-OverlapBaseline, Get-OverlapEnvironment, New-OverlapFakeGh, Get-OverlapFault, Select-OverlapShardFault, Get-OverlapAllowedPair, Test-OverlapAllowedPair, Test-OverlapFailure, Get-OverlapFinding,Copy-OverlapFixture, Invoke-OverlapGate, Invoke-OverlapMatrix, Write-OverlapFile, Add-OverlapLine
