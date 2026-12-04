@@ -165,7 +165,7 @@ Describe 'The shared scripts are wired the same way in every repository' {
             $pushHooks = @($registrations | ForEach-Object { $_.hooks.PreToolUse } | Where-Object { @($_.matcher -split '\|') -contains 'Bash' } |
                     ForEach-Object { $_.hooks } | Where-Object { $_.command -like '*Deny-IncompletePush.ps1*' })
 
-            @($pushHooks.if) | Should -Contain 'Bash(*git* *push*)' -Because 'Claude Code 2.x matched it for git push, git -C <dir> push and cd <dir> && git push, and not for git log (probed 2026-10-20)'
+            @($pushHooks.if) | Should -Contain 'Bash(*push*)' -Because 'a push whose name git is spliced, as in "g"it push, holds no git, so the hook starts for any command that names push (#157)'
         }
 
         It 'starts Deny-IncompletePush.ps1 at most twice per shell command, because Copilot CLI ignores if and runs every entry in turn' {
@@ -185,7 +185,7 @@ Describe 'The shared scripts are wired the same way in every repository' {
             $pushHooks = @($registrations | ForEach-Object { $_.hooks.PreToolUse } | Where-Object { @($_.matcher -split '\|') -contains 'PowerShell' } |
                     ForEach-Object { $_.hooks } | Where-Object { $_.command -like '*Deny-IncompletePush.ps1*' })
 
-            @($pushHooks.if) | Should -Contain 'PowerShell(*git* *push*)'
+            @($pushHooks.if) | Should -Contain 'PowerShell(*push*)'
         }
 
         It 'never registers a Bash or PowerShell command hook for every tool call' {

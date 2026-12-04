@@ -43,6 +43,11 @@ key must also set `tracker.keyPattern` to push without a prompt.
   only when each of its parts reads, prints or moves between folders, or is `git commit`, `log`,
   `show`, `diff`, `status` or `rev-parse`. Any `$` but `$null`, `::`, backtick, comment, escape, file redirect or
   other command keeps every push check. So a `python` heredoc that names git push is still checked.
+- The push hook refuses a push whose name git is hidden, which it let through with no check before
+  (security, #157). That covers a backtick, a backslash, a path, a quote splice such as `"g"it` and
+  `g$@it`, an alias set on the command line, and a hidden push next to a plain one. Claude Code now
+  starts the hook for any command that names push, because a spliced name holds no `git`. A backtick
+  in a single-quoted commit message no longer counts against the read-only check.
 
 What a consumer does when it takes this release:
 

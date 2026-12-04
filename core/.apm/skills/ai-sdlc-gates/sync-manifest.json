@@ -104,7 +104,7 @@
         ".claude/skills/ai-sdlc-hooks/githooks/pre-push": "767831e0f4824635f115053e62e19b9fe5b2c402",
         ".claude/skills/ai-sdlc-hooks/scripts/AiSdlcSetup.ps1": "7df90b47b7d85f064510734687cac1c52e8fc06d",
         ".claude/skills/ai-sdlc-hooks/scripts/Deny-AgentMerge.ps1": "2c6399ea8183749f1e75700ec5b5db13d86601a6",
-        ".claude/skills/ai-sdlc-hooks/scripts/Deny-IncompletePush.ps1": "a07eb41b5e423630c37598c1cc5defadcda67867",
+        ".claude/skills/ai-sdlc-hooks/scripts/Deny-IncompletePush.ps1": "29ada5cbe2275a82ff4aa664ff4a9acbea65d237",
         ".claude/skills/ai-sdlc-hooks/scripts/Deny-SharedFileEdit.ps1": "b0e195680d8ac7e42ede5467ef48d8b0da37c363",
         ".claude/skills/ai-sdlc-hooks/scripts/Find-RetiredSkillNames.ps1": "0fbee4d36100521520ebf37056a5f002e1f6e727",
         ".claude/skills/ai-sdlc-hooks/scripts/HookPayload.psm1": "f064219e5c4f7cc0820d5609e8abf883e332df80",
@@ -166,13 +166,13 @@
         {
           "event": "PreToolUse",
           "matcher": "Bash|PowerShell",
-          "if": "Bash(*git* *push*)",
+          "if": "Bash(*push*)",
           "command": "pwsh -NoProfile -Command \"& (Join-Path ([Environment]::GetEnvironmentVariable('CLAUDE_PROJECT_DIR') ?? '.') '.claude/skills/ai-sdlc-hooks/scripts/Deny-IncompletePush.ps1')\""
         },
         {
           "event": "PreToolUse",
           "matcher": "Bash|PowerShell",
-          "if": "PowerShell(*git* *push*)",
+          "if": "PowerShell(*push*)",
           "command": "pwsh -NoProfile -Command \"& (Join-Path ([Environment]::GetEnvironmentVariable('CLAUDE_PROJECT_DIR') ?? '.') '.claude/skills/ai-sdlc-hooks/scripts/Deny-IncompletePush.ps1')\""
         },
         {
