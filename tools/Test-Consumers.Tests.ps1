@@ -38,7 +38,7 @@ Describe 'Test-Consumers' {
         }
 
         function New-SourceRoot {
-            param([string[]]$Consumers = @('alpha'), [string[]]$Leaky = @(), [switch]$NoTests, [switch]$FailingTest)
+            param([string[]]$Consumers = @('alpha'), [string[]]$Leaky = @(), [switch]$NoTests, [switch]$FailingTest, [switch]$SecondTest)
             $root = Join-Path $script:TempRoot ('src-' + [guid]::NewGuid().ToString('n'))
             New-Item -ItemType Directory -Path $root -Force | Out-Null
             if (-not $NoTests) {
@@ -46,6 +46,7 @@ Describe 'Test-Consumers' {
                 New-Item -ItemType Directory -Path $coreTests -Force | Out-Null
                 $expected = if ($FailingTest) { 2 } else { 1 }
                 [IO.File]::WriteAllText((Join-Path $coreTests 'Sample.Tests.ps1'), "Describe 'x' { It 'runs' { 1 | Should -Be $expected } }`n")
+                if ($SecondTest) { [IO.File]::WriteAllText((Join-Path $coreTests 'Second.Tests.ps1'), "Describe 'z' { It 'runs' { 1 | Should -Be 1 } }`n") }
                 $packTests = Join-Path $root 'packs' 'github' 'tests' 'skills' 'github-pull-requests' 'scripts'
                 New-Item -ItemType Directory -Path $packTests -Force | Out-Null
                 [IO.File]::WriteAllText((Join-Path $packTests 'Other.Tests.ps1'), "Describe 'y' { }`n")
@@ -190,6 +191,46 @@ Describe 'Test-Consumers' {
 
         $r.Code | Should -Be 1 -Because $r.Output
         $r.Output | Should -Match 'alpha: the tests of the installed scripts failed'
+    }
+
+    It 'runs no copied test with -PackageTests None, and still runs the gates (#169)' {
+        $root = New-SourceRoot
+        $r = Invoke-Tool -Parameters @{ RepoRoot = $root; Name = 'alpha'; PackageTests = 'None' }
+
+        $r.Code | Should -Be 0 -Because $r.Output
+        @($r.ApmCalls | Where-Object { $_ -like 'gates *' }) | Should -HaveCount 1
+        $r.Output | Should -Not -Match 'Pester: '
+        $r.Output | Should -Match 'the copied tests do not run here \(-PackageTests None\)'
+    }
+
+    It 'runs each copied test file once over the shares 1/2 and 2/2 of -PackageTests (#169)' {
+        $root = New-SourceRoot -SecondTest
+        $counts = foreach ($share in '1/2', '2/2') {
+            $r = Invoke-Tool -Parameters @{ RepoRoot = $root; Name = 'alpha'; PackageTests = $share }
+            $r.Code | Should -Be 0 -Because $r.Output
+            [int][regex]::Match($r.Output, 'Pester: (\d+) passed').Groups[1].Value
+        }
+
+        $counts | Should -Be @(1, 1)
+    }
+
+    It 'runs only the copied tests that read consumer files with -PackageTests ConsumerFiles (#169)' {
+        $root = New-SourceRoot -SecondTest
+        $tests = Join-Path $root 'core' 'tests' 'skills' 'ai-sdlc-gates' 'scripts'
+        [IO.File]::WriteAllText((Join-Path $tests 'Check-AgentsFileSize.Tests.ps1'), "Describe 'reads AGENTS.md' { It 'runs' { 1 | Should -Be 1 } }`n")
+
+        $r = Invoke-Tool -Parameters @{ RepoRoot = $root; Name = 'alpha'; PackageTests = 'ConsumerFiles' }
+
+        $r.Code | Should -Be 0 -Because $r.Output
+        $r.Output | Should -Match 'Pester: 1 passed, 0 failed'
+        $r.Output | Should -Match 'Running 1 test file'
+    }
+
+    It 'refuses a -PackageTests value it cannot read (#169)' {
+        $r = Invoke-Tool -Parameters @{ RepoRoot = (New-SourceRoot); Name = 'alpha'; PackageTests = 'half' }
+
+        $r.Code | Should -Be 2 -Because $r.Output
+        $r.Output | Should -Match '-PackageTests'
     }
 
     It 'fails a consumer when no test file can be copied, so the installed tests cannot run nothing in silence (#45)' {

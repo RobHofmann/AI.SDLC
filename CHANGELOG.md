@@ -65,6 +65,12 @@ key must also set `tracker.keyPattern` to push without a prompt.
   every core Pester share and seeds only the faults of that share, through the new `-SplitFile` of
   `tools/Invoke-PesterParallel.ps1`. `tools/Test-Consumers.ps1` runs the copied tests of a test consumer
   through that runner, each file in its own process. No installed file changes.
+- The pull request build of AI.SDLC drops to about 3 minutes (#169). The gate overlap test runs in its
+  own job, "Gate overlap", in three shares. On a pull request it runs only when
+  `tools/Test-GateOverlapNeeded.ps1` finds a change that can affect a gate; a push to `main` always
+  runs it. A test consumer runs only the 4 copied tests that read its files
+  (`Test-Consumers.ps1 -PackageTests ConsumerFiles`), and its fresh and upgrade pass share one job. The
+  job names change, so the required checks of the ruleset change with them.
 
 What a consumer does when it takes this release:
 

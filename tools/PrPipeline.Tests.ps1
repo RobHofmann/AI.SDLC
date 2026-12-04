@@ -69,8 +69,8 @@ Describe 'the pull request workflow of AI.SDLC' -Skip:(-not (Get-Module -ListAva
         }
     }
 
-    It 'has the three jobs of AI.SDLC and no SonarCloud job, because AI.SDLC does not install the sonarcloud pack' {
-        @($script:Pr.jobs.Keys | Sort-Object) | Should -Be @('ai-sdlc', 'pester', 'test-consumer')
+    It 'has the four jobs of AI.SDLC and no SonarCloud job, because AI.SDLC does not install the sonarcloud pack' {
+        @($script:Pr.jobs.Keys | Sort-Object) | Should -Be @('ai-sdlc', 'gate-overlap', 'pester', 'test-consumer')
         $script:PrText | Should -Not -Match '(?i)sonar'
     }
 
@@ -175,10 +175,11 @@ Describe 'the pull request workflow of AI.SDLC' -Skip:(-not (Get-Module -ListAva
         $runs = @($steps | Where-Object { $_.run -match 'tools/Test-Consumers\.ps1' })
         $runs | Should -HaveCount 2
         $runs[0].run | Should -Not -Match '-Upgrade'
-        $runs[0].run | Should -Match '-Name \$\{\{ matrix\.consumer \}\} ' -Because 'an unquoted list such as bicep-only,setup-script reaches the script as an array'
-        $runs[0].if | Should -Be "`${{ matrix.pass == 'fresh' }}"
-        $runs[1].run | Should -Match '-Upgrade -Ci'
-        $runs[1].if | Should -Be "`${{ matrix.pass == 'upgrade' }}"
+        $runs[0].run | Should -Match '-Name \$\{\{ matrix\.fresh \}\} ' -Because 'an unquoted list such as bicep-only,setup-script reaches the script as an array'
+        $runs[0].Contains('if') | Should -BeFalse
+        $runs[1].run | Should -Match '-Name "\$\{\{ matrix\.upgrade \}\}" -Upgrade '
+        $runs[1].if | Should -Be '${{ !cancelled() }}' -Because 'the upgrade still runs when the fresh pass fails, so one run shows both'
+        foreach ($run in $runs) { $run.run | Should -Match '-PackageTests ConsumerFiles -Ci$' -Because 'the copied tests that only repeat the Pester shares do not run again (#169)' }
         @($steps | Where-Object { $_.run -match 'Install-Apm\.ps1' }) | Should -HaveCount 1
     }
 
@@ -200,19 +201,48 @@ Describe 'the pull request workflow of AI.SDLC' -Skip:(-not (Get-Module -ListAva
         $install[0] | Should -BeLessThan $run
     }
 
-    It 'splits the gate overlap test over the Pester shares, so its matrix does not hold up one share' -Tag '#165' {
-        $run = @(Get-Step 'pester' | Where-Object { $_.run -match 'Invoke-PesterParallel\.ps1' })
-        $run | Should -HaveCount 1
-        $run[0].run | Should -Match '-SplitFile GateOverlap\.Tests\.ps1(\s|$)'
-        $run[0].run | Should -Match '-Shards \$\{\{ matrix\.shards \}\} -Shard \$\{\{ matrix\.shard \}\}'
+    It 'runs the gate overlap test in its own job in three shares, and leaves it out of the Pester shares' -Tag '#165', '#169' {
+        $pester = @(Get-Step 'pester' | Where-Object { $_.run -match 'Invoke-PesterParallel\.ps1' })
+        $pester | Should -HaveCount 1
+        $pester[0].run | Should -Match '-ExcludeFile GateOverlap\.Tests\.ps1(\s|$)'
+        @($script:Pr.jobs['gate-overlap'].strategy.matrix.shard) | Should -Be @(1, 2, 3)
+        $overlap = @(Get-Step 'gate-overlap' | Where-Object { $_.run -match 'Invoke-PesterParallel\.ps1' })
+        $overlap | Should -HaveCount 1
+        $overlap[0].run | Should -Match '-IncludeFile GateOverlap\.Tests\.ps1 -SplitFile GateOverlap\.Tests\.ps1 -Shards 3 -Shard \$\{\{ matrix\.shard \}\}'
         Test-Path -LiteralPath (Join-Path $script:Root 'core' 'tests' 'skills' 'ai-sdlc-gates' 'scripts' 'GateOverlap.Tests.ps1') | Should -BeTrue -Because 'the split names a file that exists'
     }
 
-    It 'runs a fresh job for every test consumer under test-consumers/ and the setup script, and an upgrade job beside it for each test consumer' {
+    It 'runs the gate overlap test on a pull request only when a gate can change, and always on a push' -Tag '#169' {
+        $steps = Get-Step 'gate-overlap'
+        $steps[0].with['fetch-depth'] | Should -Be 0 -Because 'the decision compares the change with the base branch'
+        $decide = @($steps | Where-Object { $_.id -eq 'decide' })
+        $decide | Should -HaveCount 1
+        $decide[0].run | Should -Match 'tools/Test-GateOverlapNeeded\.ps1'
+        $decide[0].run | Should -Match "EVENT_NAME -ne 'pull_request'"
+        $decide[0].run | Should -Not -Match '\$\{\{' -Because 'event values reach the script as environment variables, never pasted into it'
+        foreach ($step in @($steps | Select-Object -Skip 2)) { $step.if | Should -Be "`${{ steps.decide.outputs.run == 'true' }}" }
+    }
+
+    It 'gives every job a name without a comma, so the ruleset script takes the required checks as one list' -Tag '#169' {
+        $names = foreach ($job in $script:Pr.jobs.Keys) {
+            $template = [string]$script:Pr.jobs[$job].name
+            $rows = @(Get-MatrixRow -Job $job | Where-Object { $_ })
+            if ($rows.Count -eq 0 -and $script:Pr.jobs[$job].strategy.matrix.shard) { $rows = @($script:Pr.jobs[$job].strategy.matrix.shard | ForEach-Object { @{ shard = $_ } }) }
+            if ($rows.Count -eq 0) { $template; continue }
+            foreach ($row in $rows) {
+                $name = $template
+                foreach ($key in @($row.Keys)) { $name = $name.Replace("`${{ matrix.$key }}", [string]$row[$key]) }
+                $name
+            }
+        }
+        @($names | Where-Object { $_ -match ',' }) | Should -BeNullOrEmpty
+        @($names).Count | Should -BeLessOrEqual 20 -Because 'a free account runs 20 jobs at a time'
+    }
+
+    It 'installs every test consumer under test-consumers/ and the setup script fresh, and upgrades each test consumer' {
         $rows = Get-MatrixRow -Job 'test-consumer'
         $consumers = @(Get-ChildItem -LiteralPath (Join-Path $script:Root 'test-consumers') -Directory | ForEach-Object Name | Sort-Object)
-        @($rows | Where-Object { $_.pass -eq 'fresh' } | ForEach-Object { $_.consumer -split ',' } | Sort-Object) | Should -Be @(@($consumers) + 'setup-script' | Sort-Object)
-        @($rows | Where-Object { $_.pass -eq 'upgrade' } | ForEach-Object { $_.consumer } | Sort-Object) | Should -Be $consumers -Because 'the setup-script consumer has no old version to upgrade from'
-        @($rows | Where-Object { $_.pass -notin 'fresh', 'upgrade' }) | Should -BeNullOrEmpty
+        @($rows | ForEach-Object { $_.fresh -split ',' } | Sort-Object) | Should -Be @(@($consumers) + 'setup-script' | Sort-Object)
+        @($rows | ForEach-Object { $_.upgrade } | Sort-Object) | Should -Be $consumers -Because 'the setup-script consumer has no old version to upgrade from'
     }
 }

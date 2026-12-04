@@ -156,6 +156,19 @@ Describe 'Invoke-PesterParallel' {
             $lines | Should -Be @('a.Tests.ps1=', 'b.Tests.ps1=', 'c.Tests.ps1=', 'split.Tests.ps1=')
         }
 
+        It 'leaves out the files that -ExcludeFile names, and runs only those that -IncludeFile names' -Tag '#169' {
+            $root = New-SplitTree -Log (Join-Path ([IO.Path]::GetTempPath()) 'unused.txt')
+            $plan = {
+                param([string[]]$Extra)
+                $run = Invoke-ScriptInProcess -Path $script:Tool -Arguments (@('-RepoRoot', $root, '-Path', 't', '-ListOnly') + $Extra)
+                $run.ExitCode | Should -Be 0 -Because $run.Output
+                @([regex]::Matches($run.Output, '(?m)^Would run: t/(\w+)\.Tests\.ps1') | ForEach-Object { $_.Groups[1].Value })
+            }
+
+            & $plan @('-ExcludeFile', 'split.Tests.ps1') | Should -Be @('a', 'b', 'c')
+            & $plan @('-IncludeFile', 'split.Tests.ps1', '-Shards', '3', '-Shard', '2', '-SplitFile', 'split.Tests.ps1') | Should -Be @('split')
+        }
+
         It 'plans the split file in every share and first, when no timing file knows it' -Tag '#165' {
             $root = New-SplitTree -Log (Join-Path ([IO.Path]::GetTempPath()) 'unused.txt')
 

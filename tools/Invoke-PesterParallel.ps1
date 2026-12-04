@@ -48,6 +48,14 @@
     its part of the work. With one share the file runs once, without the variable. Use it for a slow
     file that would hold up the share it lands in.
 
+.PARAMETER IncludeFile
+    Run only the test files with these names, such as GateOverlap.Tests.ps1. The pull request
+    workflow runs the overlap test in its own job this way.
+
+.PARAMETER ExcludeFile
+    Leave out the test files with these names. The core shares of the workflow leave out the overlap
+    test, which runs in its own job.
+
 .PARAMETER CoverageFile
     Measure the code coverage and write it to this file, in the generic coverage format of SonarCloud.
     Each test file measures the scripts and modules it tests (tools/PesterCoverage.psm1): those in its
@@ -118,6 +126,8 @@ param(
     [ValidateRange(1, 100)][int]$Shards = 1,
     [ValidateRange(1, 100)][int]$Shard = 1,
     [string[]]$SplitFile = @(),
+    [string[]]$IncludeFile = @(),
+    [string[]]$ExcludeFile = @(),
     [string]$CoverageFile,
     [string]$TimingFile,
     [switch]$Changed,
@@ -234,6 +244,8 @@ if ($Changed) {
         Write-Host "Running the $($all.Count) test file(s) of the changed scripts against $Base."
     }
 }
+if ($IncludeFile) { $all = @($all | Where-Object { (Split-Path -Leaf $_) -in $IncludeFile }) }
+if ($ExcludeFile) { $all = @($all | Where-Object { (Split-Path -Leaf $_) -notin $ExcludeFile }) }
 $isSplit = { param($f) (Split-Path -Leaf $f) -in $SplitFile }
 $split = @($all | Where-Object { & $isSplit $_ })
 $shared = @($all | Where-Object { -not (& $isSplit $_) })

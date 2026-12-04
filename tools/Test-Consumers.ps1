@@ -81,6 +81,13 @@
     The git URL of AI.SDLC. Defaults to aiSdlc.repositoryUrl in config/defaults.json
     (https://github.com/RobHofmann/AI.SDLC).
 
+.PARAMETER PackageTests
+    Which copied tests of the installed scripts run: All (the default), None, a share such as 1/2, or
+    ConsumerFiles: only the tests that read files of the consumer outside their own fixtures (the list
+    $consumerFileTests in this script). The pull request workflow passes ConsumerFiles, because every
+    other copied test gives the same result as in its Pester shares (#169). The gates and the install
+    checks always run.
+
 .PARAMETER RepoRoot
     The AI.SDLC repository root. Defaults to the folder above this script.
 
@@ -117,10 +124,19 @@ param(
     [switch]$Upgrade,
     [string]$UpgradeFrom,
     [string]$UpgradeTo,
-    [string]$SourceUrl
+    [string]$SourceUrl,
+    [string]$PackageTests = 'All'
 )
 
 $ErrorActionPreference = 'Stop'
+if ($PackageTests -notmatch '^(All|None|ConsumerFiles|[1-9]\d*/[1-9]\d*)$' -or ($PackageTests -match '^(\d+)/(\d+)$' -and [int]$Matches[1] -gt [int]$Matches[2])) {
+    Write-Host "-PackageTests is '$PackageTests', but it must be All, None, ConsumerFiles or a share such as 1/2." -ForegroundColor Yellow
+    exit 2
+}
+# The copied tests that read files of the consumer outside their own fixtures. Every other copied test
+# gives the same result as in the Pester shares of this repository, so -PackageTests ConsumerFiles runs
+# only these. Before you add a test that reads a consumer file, add its name here.
+$consumerFileTests = @('Check-AgentsFileSize.Tests.ps1', 'Check-DocSectionRefs.Tests.ps1', 'PullRequestFeedback.Tests.ps1', 'SharedWiring.Tests.ps1')
 
 # The gates and tests inside a test consumer see no workflow, so their warnings and fixture errors do
 # not become annotations of this run. This script reports the result itself (-Ci).
@@ -241,13 +257,17 @@ function Invoke-PackageTest {
     }
     $withTests = @($folders | Where-Object { @(Get-ChildItem -LiteralPath $_ -Recurse -File -Filter '*.Tests.ps1').Count -gt 0 })
     if ($withTests.Count -eq 0) { Add-Failure $Consumer 'no installed skill with a gates.json holds a copied test, so the tests of the installed scripts would run nothing'; return }
+    if ($PackageTests -eq 'None') { Write-Host "$($Consumer): the copied tests do not run here (-PackageTests None)."; return }
+    $share = if ($PackageTests -match '^(\d+)/(\d+)$') { " -Shards $($Matches[2]) -Shard $($Matches[1])" }
+    elseif ($PackageTests -eq 'ConsumerFiles') { ' -IncludeFile ' + (($consumerFileTests | ForEach-Object { "'$_'" }) -join ', ') }
+    else { '' }
     Write-Host ""
     Write-Host "===== Tests of the installed scripts, each in its own process =====" -ForegroundColor Cyan
     $quote = { param([string]$Text) "'" + $Text.Replace("'", "''") + "'" }
     $runner = & $quote (Join-Path $PSScriptRoot 'Invoke-PesterParallel.ps1')
     $paths = ($withTests | ForEach-Object { & $quote $_ }) -join ', '
     $timing = & $quote (Join-Path $work "pester-times-$Consumer.json")
-    & pwsh -NoProfile -NonInteractive -Command "& $runner -RepoRoot $(& $quote $Target) -Path $paths -TimingFile $timing; exit `$LASTEXITCODE" 2>&1 | Write-Host
+    & pwsh -NoProfile -NonInteractive -Command "& $runner -RepoRoot $(& $quote $Target) -Path $paths -TimingFile $timing$share; exit `$LASTEXITCODE" 2>&1 | Write-Host
     if ($LASTEXITCODE -ne 0) { Add-Failure $Consumer "the tests of the installed scripts failed (exit $LASTEXITCODE; see the log above)" }
 }
 
