@@ -254,6 +254,22 @@ function Get-BotComment {
 $script:AnnotationConclusions = @('success', 'neutral', 'skipped')
 
 function Read-CheckAnnotation {
+    <#
+    .SYNOPSIS
+        Lists the annotations of the checks that passed on one commit, each warning once.
+    .DESCRIPTION
+        Reads the check runs page by page, then the annotations of each completed run that ended as
+        success, neutral or skipped. The same path, line and message from several runs is listed once,
+        under the first check name. A null response gives an empty list.
+    .PARAMETER ReadCheckRun
+        A scriptblock that takes a page number and returns the parsed check-runs response of the commit.
+    .PARAMETER ReadAnnotation
+        A scriptblock that takes a check run id and a page number and returns the parsed annotations.
+    .PARAMETER MaxPages
+        The most pages to read of the check runs, and of the annotations of one run. Defaults to 10.
+    .EXAMPLE
+        Read-CheckAnnotation -ReadCheckRun { param($Page) Invoke-GitHubJson -Arguments @('api', "repos/contoso/portal/commits/abc123/check-runs?per_page=100&page=$Page") } -ReadAnnotation { param($RunId, $Page) Invoke-GitHubJson -Arguments @('api', "repos/contoso/portal/check-runs/$RunId/annotations?per_page=100&page=$Page") }
+    #>
     param(
         [Parameter(Mandatory)][scriptblock]$ReadCheckRun,
         [Parameter(Mandatory)][scriptblock]$ReadAnnotation,
