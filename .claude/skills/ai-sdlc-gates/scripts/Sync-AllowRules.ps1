@@ -28,6 +28,14 @@
     written". It removes a wildcard rule over a scripts folder from .claude/settings.json, because an
     older release wrote it there, and -Check reports it as drift.
 
+    A story branch starts with the story key. The core allows a push of a branch that starts with a
+    digit, the GitHub issue number. When tracker.keyPattern in aisdlc.json starts with letters, such as
+    ABC-\d+, the script also writes git push origin ABC-*, git push --set-upstream origin ABC-* and
+    git push -u origin ABC-*. It writes none when that start is shorter than 2 characters, does not
+    end in - or _, or when main, master, the github.trunk branch, HEAD, refs/ or heads/ could start
+    with it. So a start such as dev never matches a main branch named develop. The ask rules of the core still catch any
+    extra argument or shell character after the branch.
+
     It adds rules and removes only those wildcard rules and the retired rules. A package lists a rule
     that a release took back under "retiredAllow" or "retiredAsk" in its gates.json. Such a rule is never
     written again, a run without -Check removes it from permissions.allow or permissions.ask, and -Check
@@ -206,6 +214,29 @@ function ConvertTo-ShellRule {
     return @("Bash($Entry)", "PowerShell($Entry)")
 }
 
+function Get-StoryKeyPrefix {
+    # The literal start of the story key pattern, such as ABC- from ABC-\d+. A branch named for the story
+    # starts with it, so a push of that branch runs without a prompt (#152). No push rule may ever match
+    # the main branch (#108), so a prefix that main, master, the github.trunk branch, HEAD or a refs/ or
+    # heads/ path could start with gives no rule. A rule matches its text case-sensitively, but git on
+    # Windows may not. The prefix must end in - or _, so it cannot match a longer word such as develop.
+    param([string]$Pattern, [string]$Trunk)
+    if (-not $Pattern) { return $null }
+    $rest = $Pattern -replace '^(?:\^|\\b)+', ''
+    # The start must be a letter or digit: a prefix such as --mirror would turn the branch into an option.
+    $literal = [regex]::Match($rest, '^[A-Za-z0-9][A-Za-z0-9_-]*')
+    if (-not $literal.Success) { return $null }
+    $prefix = $literal.Value
+    # A quantifier after the last character makes that character optional, so it is not part of the start.
+    if ($rest.Length -gt $prefix.Length -and $rest[$prefix.Length] -in @('?', '*', '{')) { $prefix = $prefix.Substring(0, $prefix.Length - 1) }
+    if ($prefix.Length -lt 2 -or $prefix -notmatch '[-_]$') { return $null }
+    $guards = @('main', 'master', 'HEAD', 'refs/', 'heads/') + @(($Trunk -replace '^origin/', '').Trim() | Where-Object { $_ })
+    foreach ($guard in $guards) {
+        if ($guard.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) { return $null }
+    }
+    return $prefix
+}
+
 $wanted = [System.Collections.Generic.List[string]]::new()
 $wantedAsk = [System.Collections.Generic.List[string]]::new()
 $retiredRules = [System.Collections.Generic.List[string]]::new()
@@ -253,6 +284,17 @@ foreach ($package in $packages) {
             if (-not $wantedAsk.Contains($rule) -and -not $retiredAskRules.Contains($rule)) { $wantedAsk.Add($rule) }
         }
     }
+}
+$keyPrefix = Get-StoryKeyPrefix -Pattern ([string]$config.tracker.keyPattern) -Trunk ([string]$config.github['trunk'])
+if ($keyPrefix) {
+    foreach ($form in @('git push origin', 'git push --set-upstream origin', 'git push -u origin')) {
+        foreach ($rule in (ConvertTo-ShellRule -Entry "$form $keyPrefix*")) {
+            if (-not $wanted.Contains($rule) -and -not $retiredRules.Contains($rule)) { $wanted.Add($rule) }
+        }
+    }
+}
+elseif ($config.tracker.keyPattern) {
+    Write-Host "Story branch push: no allow rule written for tracker.keyPattern '$($config.tracker.keyPattern)'. Its literal start is shorter than 2 characters, does not end in - or _, or the name of the main branch could start with it, so such a push still asks." -ForegroundColor Yellow
 }
 foreach ($entry in $refused) {
     Write-Host "Allow rule not written: '$entry' holds a wildcard over a scripts folder or opens a whole shell. Name the script exactly, as in scripts/Run.ps1 *." -ForegroundColor Yellow

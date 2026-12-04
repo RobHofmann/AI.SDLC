@@ -42,6 +42,9 @@ person reviews and merges it.
 - Version 2.0.0 asks you more often before a command runs. The agent pushes a branch whose name starts
   with the story number without asking. It asks you before any other push, such as a push to `main`.
   It runs the gate runners without asking only with the options the skills use.
+- Version 2.5.0 asks you less often before a push. The agent also pushes with `-u` without asking. When
+  your story key starts with letters, set `tracker.keyPattern`, such as `ABC-\d+`. Then the agent
+  pushes a branch that starts with `ABC-` without asking too. A push to `main` still asks.
 - Version 2.0.0 stops a `paths.sourceRoot` or `paths.sourceRoots` folder outside your repository, or one
   reached through a link. Every gate then fails with the reason, so move the folder inside.
 - A workflow step of your own that calls `Invoke-Gate.ps1` without `-Mode` now blocks the build on a

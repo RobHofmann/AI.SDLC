@@ -140,8 +140,10 @@ the plan may be a few lines in this thread. Only the story file depends on size 
    not run any of those steps here, before or after it: a second commit has no receipt, and the push
    hook refuses it.
 9. **Push, pull request.** Push the story branch that `wrap-up` committed, with
-    `git push origin <branch>`. That form runs without a prompt for a branch that starts with the story
-    number; any other push asks a person. Open the pull
+    `git push origin <branch>`. That form, `--set-upstream` and `-u` run without a prompt for a branch
+    that starts with the story number, or with the letter start of `tracker.keyPattern`, such as `ABC-`.
+    Run the push as its own command, with no pipe, no redirect such as `2>&1` and no command after it.
+    Anything after the branch name asks a person, and so does any other push. Open the pull
     request through the pull request skill of the installed pack (`New-PullRequest.ps1` in
     `github-pull-requests`), or update the one that is open (`Update-PullRequest.ps1`). Pass the
     description from step 8 with `-DescriptionFile temp/pr.md`. The script

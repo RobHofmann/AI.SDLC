@@ -11,7 +11,8 @@ Each entry names its issue, as `#42`, and says in one line which part of the ver
 ## v2.5.0 - 2026-12-04
 
 This release raises Y, because it adds a tool that says when a release needs the skill routing evals,
-and the pull request feedback loop now reads the check annotations.
+and the pull request feedback loop now reads the check annotations. A consumer with a letter story
+key must also set `tracker.keyPattern` to push without a prompt.
 
 - `tools/Get-RoutingEvalChanges.ps1` lists the reasons to run the routing evals since a tag: a skill
   that was added, removed or renamed, a skill description that changed, or a change to the routing
@@ -28,6 +29,22 @@ and the pull request feedback loop now reads the check annotations.
   the same warning on the same line once. The summary line counts them. `fix-pr-feedback` fixes an
   annotation on a line the pull request adds, and declines one on older code with a reason in the
   evidence record. An annotation never keeps the loop going (#151).
+- The build loop pushes its story branch and opens its pull request with fewer prompts (security, #152).
+  `git push -u origin <branch>` now runs without a prompt like `--set-upstream`, with the same ask rules.
+  `Sync-AllowRules.ps1` reads the letter start of `tracker.keyPattern`, such as `ABC-` from `ABC-\d+`.
+  It writes the three push forms for a branch that starts with it. It writes none for a start shorter
+  than 2 characters, or one that does not start with a letter or digit, or does not end in `-` or `_`. It writes none either for a start that `main`,
+  `master`, the `github.trunk` branch, `HEAD`, `refs/` or `heads/` could start with. New ask rules ask before
+  any option right after `origin`, such as `--mirror`. So no allow rule matches a push to the main
+  branch, as #108 asks. `implement`, `refactor` and
+  `fix-pr-feedback` ask for the push as its own command, with no pipe and no redirect after it.
+
+What a consumer does when it takes this release:
+
+- When your story key starts with letters, such as `ABC-42`, set `tracker.keyPattern` in `aisdlc.json`
+  and run `pwsh .claude/skills/ai-sdlc-gates/scripts/Sync-AllowRules.ps1`. Commit `.claude/settings.json`.
+- When you change `tracker.keyPattern` later, `Sync-AllowRules.ps1 -Check` reports the old push rule as one
+  that no package wrote. Remove it from `.claude/settings.json` by hand.
 
 ## v2.4.0 - 2026-12-02
 
