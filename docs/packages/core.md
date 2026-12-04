@@ -261,8 +261,8 @@ rewrite `main`, and a push it cannot check. It asks the developer before a plain
 before a push with no green pre-flight receipt. A refusal wins over an ask ([ADR 0030](../adrs/0030-a-hook-signals-asks-or-refuses.md)).
 It lets a command through that only names git push as text, such as a search or a commit message.
 Each part of that command must only read, print or move between folders, and it may hold no `$(` or
-backtick (#155). It refuses a push whose name git is hidden, such as `\git push` or `"g"it push`, because
-its later checks read only the plain form. Claude Code starts it for any command that names push (#157).
+backtick (#155). It refuses a push by a path to git, such as `/usr/bin/git push`, or after a backtick, because its later
+checks read only the plain form (#157). A name spliced on purpose is out of scope, as ADR 0030 sets.
 It looks up the receipt for the tree of each pushed ref. When the completeness check could not check, it
 gives a note to the developer and the same text to the agent. The `ai-sdlc-hooks` skill lists the refused forms. A push that names no folder is judged on the repository of the `cwd` field of the hook payload. In a session that works in a git worktree, that is the worktree, even though the hook runs from the main checkout. The hook also reads a folder in quotes after `cd`, `pushd` or `Set-Location`, so a folder with a space works.
 

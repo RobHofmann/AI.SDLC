@@ -5,14 +5,14 @@
       "hooks": [
         {
           "type": "command",
-          "if": "Bash(*push*)",
+          "if": "Bash(*git* *push*)",
           "statusMessage": "Checking the change is finished...",
           "command": "pwsh -NoProfile -Command \"& (Join-Path ([Environment]::GetEnvironmentVariable('CLAUDE_PROJECT_DIR') ?? '.') '.claude/skills/ai-sdlc-hooks/scripts/Deny-IncompletePush.ps1')\"",
           "timeout": 120
         },
         {
           "type": "command",
-          "if": "PowerShell(*push*)",
+          "if": "PowerShell(*git* *push*)",
           "statusMessage": "Checking the change is finished...",
           "command": "pwsh -NoProfile -Command \"& (Join-Path ([Environment]::GetEnvironmentVariable('CLAUDE_PROJECT_DIR') ?? '.') '.claude/skills/ai-sdlc-hooks/scripts/Deny-IncompletePush.ps1')\"",
           "timeout": 120

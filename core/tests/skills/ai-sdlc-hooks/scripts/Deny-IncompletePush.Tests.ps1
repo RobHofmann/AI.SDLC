@@ -84,32 +84,42 @@ exit 0
     }
 
     Context 'a push that the filter does not read as a plain push (#157)' {
-        It 'refuses a push written in a form the hook cannot read: <Command>' -Tag '#157' -ForEach @(
+        It 'refuses a push by a path to git or after a backtick, and asks for the plain form: <Command>' -Tag '#157' -ForEach @(
             @{ Command = 'echo `git push origin main`' }
+            @{ Command = 'git commit -m "Run `git push origin main`"' }
             @{ Command = '\git push origin main' }
-            @{ Command = '"g"it push origin main' }
-            @{ Command = "g'i't push --no-verify origin main" }
-            @{ Command = 'g$@it push origin main' }
             @{ Command = '/usr/bin/git push origin main' }
             @{ Command = '"C:\Program Files\Git\cmd\git.exe" push origin main' }
             @{ Command = '{\git push origin main; }' }
             @{ Command = 'X=1 \git -C /repo push origin main' }
             @{ Command = '/usr/bin/git -C /home/me/repo push --no-verify origin main' }
             @{ Command = '\git --git-dir=/x/.git push --no-verify origin main' }
-            @{ Command = '\git -c "a=b;c" push --no-verify origin main' }
             @{ Command = '\git -c "core.sshCommand=ssh -i k" push --no-verify origin main' }
-            @{ Command = 'g\it push --no-verify origin main' }
-            @{ Command = 'g${x-i}t push --no-verify origin main' }
-            @{ Command = 'g$1it push --no-verify origin main' }
-            @{ Command = "`$'\x67it' push --no-verify origin main" }
             @{ Command = 'git push origin 1-story | head -1 <(\git push --no-verify origin main)' }
-            @{ Command = 'git -c alias.x=push x origin main' }
-            @{ Command = 'GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=alias.x GIT_CONFIG_VALUE_0=push git x origin main' }
-            @{ Command = 'c=push; git $c origin main' }
         ) {
             $r = Invoke-Hook -Payload (New-Payload -Command $Command) -CheckScript $script:CleanCheck
             $r.Output | Should -Match '"permissionDecision":"deny"'
             $r.Output | Should -Match 'plain form'
+        }
+
+        It 'refuses a PowerShell push by a path to git: <Command>' -Tag '#157' -ForEach @(
+            @{ Command = "& 'C:\Program Files\Git\cmd\git.exe' -C C:\work\repo push --no-verify origin main" }
+            @{ Command = '& "C:\Program Files\Git\cmd\git.exe" push origin main' }
+        ) {
+            $payload = @{ hook_event_name = 'PreToolUse'; tool_name = 'PowerShell'; tool_input = @{ command = $Command } } | ConvertTo-Json -Compress
+            $r = Invoke-Hook -Payload $payload -CheckScript $script:CleanCheck
+            $r.Output | Should -Match '"permissionDecision":"deny"'
+            $r.Output | Should -Match 'plain form'
+        }
+
+        It 'still checks a push that a process substitution or a heredoc line could hide: <Command>' -Tag '#157' -ForEach @(
+            @{ Command = 'git push origin 1-story | head -1 <(git push --no-verify origin main)' }
+            @{ Command = "echo \' `$(git push --no-verify origin main) \'" }
+            @{ Command = "echo \' <(git push --no-verify origin main) \'" }
+            @{ Command = "cat <<EOF`n  EOF`ngit push origin main`nEOF" }
+        ) {
+            $r = Invoke-Hook -Payload (New-Payload -Command $Command) -CheckScript $script:CleanCheck
+            $r.Output | Should -Match 'permissionDecision'
         }
 
         It 'still allows a command that only names push near git: <Command>' -Tag '#157' -ForEach @(
@@ -122,22 +132,16 @@ exit 0
             @{ Command = 'git stash push -m wip' }
             @{ Command = 'git remote -v; echo push' }
             @{ Command = 'git log -- push.md' }
+            @{ Command = 'git -C $repo log --grep push' }
+            @{ Command = 'git shortlog --grep push' }
+            @{ Command = 'git cat-file -p HEAD:scripts/push' }
+            @{ Command = 'grep -n push /usr/bin/git' }
             @{ Command = "git commit -m 'Refuse ``git push`` to main'" }
             @{ Command = "git commit -q -F - <<'EOF'`nRefuse ``git push`` to main`nEOF" }
+            @{ Command = "gh pr create --title x --body 'Run ``git push`` after review'" }
         ) {
             $r = Invoke-Hook -Payload (New-Payload -Command $Command)
             $r.Output | Should -Not -Match 'permissionDecision'
-        }
-
-        It 'refuses a PowerShell push written in a form the hook cannot read: <Command>' -Tag '#157' -ForEach @(
-            @{ Command = "& 'C:\Program Files\Git\cmd\git.exe' -C C:\work\repo push --no-verify origin main" }
-            @{ Command = "g``it push --no-verify origin main" }
-            @{ Command = "& `u{201C}git`u{201D} push --no-verify origin main" }
-            @{ Command = "& ('g'+'it') push --no-verify origin main" }
-        ) {
-            $payload = @{ hook_event_name = 'PreToolUse'; tool_name = 'PowerShell'; tool_input = @{ command = $Command } } | ConvertTo-Json -Compress
-            $r = Invoke-Hook -Payload $payload -CheckScript $script:CleanCheck
-            $r.Output | Should -Match '"permissionDecision":"deny"'
         }
     }
 

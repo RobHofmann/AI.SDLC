@@ -40,11 +40,8 @@
     is a Claude-only field, and Copilot CLI loads the same entry and ignores it, so a hook that trusted
     the configuration would run the check on every shell command and deny unrelated work. Copilot runs
     the entries one after another, so the script tests the command before it loads any module, and the
-    configuration holds one entry per tool: Bash(*push*) and PowerShell(*push*). The trigger names push
-    only, because a push can hide the name git, as in "g"it push. Get-HiddenPushCount finds such a push, and the
-    hook refuses a line with more pushes than the plain forms show (#157). A text filter cannot see every
-    form: a push word that is itself spliced, such as p''ush, a variable that holds push, or an alias saved
-    earlier with git config still pass. The git pre-push hook stays the backstop for those.
+    configuration holds one entry per tool: Bash(*git* *push*) and PowerShell(*git* *push*).
+    Test-HiddenGitPush refuses a push by a path to git or after a backtick, which the filter misses (#157).
 
     That filter also matches git push as text, such as a search pattern, an echo or a commit message.
     So right after it, Test-PushOnlyInData allows a command whose every part cannot push (#155). Each
@@ -313,44 +310,23 @@ function Test-IsGitPush {
     return [bool]($CommandLine -match "$gitPrefix\s+push(?:\s|$)")
 }
 
-# The git subcommands that are not push, so git stash push or git log --grep push is no push (#157).
-$notPushSubcommand = @(
-    'add', 'am', 'apply', 'bisect', 'blame', 'branch', 'checkout', 'cherry-pick', 'clean', 'clone', 'commit',
-    'config', 'describe', 'diff', 'fetch', 'format-patch', 'grep', 'help', 'init', 'lfs', 'log', 'ls-files',
-    'ls-remote', 'merge', 'mv', 'notes', 'pull', 'rebase', 'reflog', 'remote', 'reset', 'restore', 'rev-parse',
-    'revert', 'rm', 'show', 'sparse-checkout', 'stash', 'status', 'submodule', 'switch', 'tag', 'worktree')
-
-function Get-HiddenPushCount {
-    # Counts the pushes in a command when the name git may be hidden (#157): after a backtick, a
-    # backslash, a path, a brace or a (, or spliced with quotes, $@, $1 or ${..}, as in "g"it or g$@it.
-    # It reads two forms of the line, both without quotes and $ splices: one with each backslash and
-    # backtick taken out, one with each backslash, slash and backtick as a space. Any words of one part
-    # of the line may sit between git and push, unless the first word that is not an option names a
-    # subcommand that is not push. A variable or ( in the place of the subcommand, or an alias set on the
-    # command line, counts as one more push, because it can be push. The caller compares the count with
-    # the pushes that $gitPrefix reads, so a hidden push next to a plain one is caught as well.
+function Test-HiddenGitPush {
+    # True for a push that Test-IsGitPush does not read, in a form an agent writes by mistake (#157):
+    # git called by a path, such as /usr/bin/git, \git or a quoted C:\...\git.exe, or a backtick right
+    # before git outside single quotes, which runs the push in bash. The later checks read only the plain
+    # form, so the hook refuses such a push and asks for the plain form. ADR 0030 sets the threat: a
+    # mistake by the agent, not misuse. A name that is spliced on purpose, such as "g"it, a push inside
+    # another command, such as git rebase -x, an alias or a variable are not read here; the ruleset on
+    # main and the git pre-push hook guard against those.
     param([string]$CommandLine)
 
-    if ([string]::IsNullOrWhiteSpace($CommandLine)) { return 0 }
-    # A ; & or | inside quotes is part of a word, such as -c "a=b;c", so it must not end the part.
-    $unquoted = [regex]::Replace($CommandLine, '"[^"]*"|''[^'']*''', { param($m) $m.Value -replace '[;&|]', ' ' })
-    $base = $unquoted -replace '\$[@*\d]|\$\{[^}]*\}|[''"\u2018\u2019\u201C\u201D]', ''
-    $count = 0
-    foreach ($form in @(($base -replace '[\\`]', ''), ($base -replace '[\\/`]', ' '))) {
-        $found = 0
-        foreach ($match in [regex]::Matches($form, '(?:^|[^\w.-])git(?:\.exe)?(?<rest>(?:\s[^;&|\r\n]*?)?)\spush(?=\s|$|[;&|)}])')) {
-            $first = @($match.Groups['rest'].Value -split '\s+' | Where-Object { $_ -and -not $_.StartsWith('-') }) | Select-Object -First 1
-            if ($first -and $first.ToLowerInvariant() -in $notPushSubcommand) { continue }
-            $found++
-        }
-        if ($found -gt $count) { $count = $found }
-    }
-    if ($CommandLine -match '(?:^|[^\w.-])git(?:\.exe)?[''"]?\s+(?:-\S+\s+)*[$(]') { $count++ }
-    if ($CommandLine -match '(?i)alias\.\S*=|GIT_CONFIG_(?:KEY|VALUE|COUNT)') { $count++ }
-    # A bash $'..' string or a PowerShell string sum, as in ('g'+'it'), can build the name git.
-    # So can ${..} inside a word, which may stand for any letters, as in g${x-i}t.
-    if ($CommandLine -match '\$''|\w\$\{|\$\{[^}]*\}\w|\(\s*[''"][^()]*[''"]\s*\+') { $count++ }
-    return $count
+    if ([string]::IsNullOrWhiteSpace($CommandLine)) { return $false }
+    $options = '(?:\s+-\S+(?:\s+(?:"[^"]*"|''[^'']*''|[^\s;&|"''-][^\s;&|]*))?)*\s+push(?:\s|$|[;&|)])'
+    $byPath = '(?:^|[\s;&|(])&?\s*(?:"[^"]*[\\/]git(?:\.exe)?"|''[^'']*[\\/]git(?:\.exe)?''|[^\s;&|"''(]*[\\/]git(?:\.exe)?)' + $options
+    if ($CommandLine -match $byPath) { return $true }
+    $outside = Get-TextWithoutSingleQuoted -Text $CommandLine
+    if ($null -eq $outside) { return $false }
+    return [bool]($outside -match ('`\s*git(?:\.exe)?' + $options))
 }
 
 function Get-TextWithoutSingleQuoted {
@@ -499,7 +475,8 @@ function Test-PushOnlyInData {
         # and PowerShell also reads curly quotes as quotes: each makes the two shells see other parts.
         # A curly quote, a path into .git and hooksPath count anywhere. The rest counts outside a
         # single-quoted string and a quoted heredoc body, which neither shell expands.
-        if ($CommandLine -match '[\u2018\u2019\u201C\u201D]|\.git[\\/]|hooksPath') { return $false }
+        # \' is an escaped quote in bash, so it opens no single-quoted string there.
+        if ($CommandLine -match '[\u2018\u2019\u201C\u201D]|\.git[\\/]|hooksPath|\\''') { return $false }
         $text = Get-TextWithoutHeredocBody -Text $CommandLine -Shell $Shell
         if ($null -eq $text) { return $false }
         $outside = Get-TextWithoutSingleQuoted -Text $text
@@ -796,7 +773,7 @@ function Resolve-PushedCommit {
     param([string]$CommandLine, [string]$Root, [string]$Branch, [bool]$FolderResolved)
 
     try {
-        if ($CommandLine -match '[\r\n`]|\$\(') { return $null }
+        if ($CommandLine -match '[\r\n`]|\$\(|<\(|>\(') { return $null }
         $text = $CommandLine.Trim() -replace '(?:\s+\d?>&\d)?(?:\s*\|\s*(?i:Out-String|Select-Object|Select-String|Out-Null|tail|head)\b[^;&|]*)*$', ''
         $units = @([regex]::Matches($text, "$gitPrefix\s+push(?<rest>[^;&|]*)"))
         if ($units.Count -eq 0) { return $null }
@@ -898,15 +875,15 @@ if (-not $PSBoundParameters.ContainsKey('Payload')) {
 if ([string]::IsNullOrEmpty($Payload) -or $Payload.IndexOf('push', [StringComparison]::OrdinalIgnoreCase) -lt 0) { exit 0 }
 
 $command = Get-ShellCommand -Json $Payload
-$plainCount = if ([string]::IsNullOrWhiteSpace($command)) { 0 } else { [regex]::Matches($command, "$gitPrefix\s+push(?:\s|$)").Count }
-$hiddenCount = Get-HiddenPushCount $command
-if ($plainCount -eq 0 -and $hiddenCount -eq 0) { exit 0 }
+$plainPush = Test-IsGitPush $command
+$hiddenPush = Test-HiddenGitPush $command
+if (-not $plainPush -and -not $hiddenPush) { exit 0 }
 $shellName = try { [string]($Payload | ConvertFrom-Json -ErrorAction Stop).tool_name } catch { '' }
 if (Test-PushOnlyInData -CommandLine $command -Shell $shellName) { exit 0 }
-if ($hiddenCount -gt $plainCount) {
+if ($hiddenPush) {
     # The later checks read only the plain forms, so a hidden push would pass them unseen (#157).
-    Write-Deny ('This push is refused because the hook cannot read it as a git push: the name git is hidden behind a ' +
-        'backtick, a backslash, a path, a brace, a quote or a variable. Push in the plain form, git push [options] ' +
+    Write-Deny ('This push is refused because the hook cannot read it as a git push: git is called by a path or ' +
+        'after a backtick. Push in the plain form, git push [options] ' +
         '<remote> <branch or src:dst>, as its own command; only a cd may come before it.')
     exit 0
 }
