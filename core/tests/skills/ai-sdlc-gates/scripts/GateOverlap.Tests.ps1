@@ -2,7 +2,9 @@
 
 # One fault gives one message: each shared gate gets a known fault, and every shared gate runs on it.
 # A second gate that the fault makes fail keeps the same rule, unless an allowed pair says why.
-# The fixture, the faults and the allowed pairs are in GateOverlapTestHarness.psm1.
+# The fixture, the faults and the allowed pairs are in GateOverlapTestHarness.psm1. With AISDLC_TEST_SHARD
+# set, such as 2/4, the file seeds only the faults of that share (Select-OverlapShardFault). So the pull
+# request build splits the slow matrix over its Pester jobs; the checks that need every fault read them all.
 
 Describe 'One fault fails one shared gate' {
     BeforeDiscovery {
@@ -12,6 +14,7 @@ Describe 'One fault fails one shared gate' {
         $skip = -not $sourceRoot
         $gates = if ($sourceRoot) { @(Get-ContractGate -SourceRoot $sourceRoot | Where-Object Source -ne 'repoGates' | ForEach-Object { @{ Key = $_.Key } }) } else { @() }
         $faults = @(Get-OverlapFault | ForEach-Object { @{ FaultId = $_.Id; Gate = $_.Gate } })
+        $shardFaults = @(Select-OverlapShardFault -Faults @(Get-OverlapFault) -Shard ([string]$env:AISDLC_TEST_SHARD) | ForEach-Object { @{ FaultId = $_.Id; Gate = $_.Gate } })
     }
 
     BeforeAll {
@@ -19,6 +22,7 @@ Describe 'One fault fails one shared gate' {
         Import-Module (Join-Path $PSScriptRoot 'GateOverlapTestHarness.psm1') -Force
         $script:SourceRoot = Find-ContractSourceRoot -From $PSScriptRoot
         $script:Faults = @(Get-OverlapFault)
+        $script:ShardFaults = @(Select-OverlapShardFault -Faults $script:Faults -Shard ([string]$env:AISDLC_TEST_SHARD))
         $script:AllowedPairs = @(Get-OverlapAllowedPair)
         $script:Gates = if ($script:SourceRoot) { @(Get-ContractGate -SourceRoot $script:SourceRoot | Where-Object Source -ne 'repoGates') } else { @() }
         $script:Work = Join-Path ([IO.Path]::GetTempPath()) ('gate-overlap-' + [guid]::NewGuid().ToString('n'))
@@ -27,7 +31,7 @@ Describe 'One fault fails one shared gate' {
         if ($script:SourceRoot) {
             $baseline = New-OverlapBaseline -Path (Join-Path $script:Work 'baseline') -SourceRoot $script:SourceRoot
             $fakeGh = New-OverlapFakeGh -Path (Join-Path $script:Work 'tools' 'gh.ps1')
-            $matrix = Invoke-OverlapMatrix -Baseline $baseline -Work $script:Work -Gates $script:Gates -Faults $script:Faults -FakeGh $fakeGh
+            $matrix = Invoke-OverlapMatrix -Baseline $baseline -Work $script:Work -Gates $script:Gates -Faults $script:ShardFaults -FakeGh $fakeGh
             $script:Results = $matrix.Results
             $script:Seeds = $matrix.Seeds
         }
@@ -59,8 +63,8 @@ Describe 'One fault fails one shared gate' {
         @($script:Gates | ForEach-Object Key) | Should -Contain $Gate -Because 'a fault names its gate by the key that Get-ContractGateKey makes'
     }
 
-    It 'runs every shared gate once on the baseline and once on each fault' -Tag '#143' -Skip:$skip {
-        foreach ($target in @('') + @($script:Faults | ForEach-Object Id)) {
+    It 'runs every shared gate once on the baseline and once on each fault of the share' -Tag '#143' -Skip:$skip {
+        foreach ($target in @('') + @($script:ShardFaults | ForEach-Object Id)) {
             $keys = @($script:Results | Where-Object Fault -eq $target | ForEach-Object Key | Sort-Object)
             $keys | Should -Be @($script:Gates | ForEach-Object Key | Sort-Object) -Because "every gate runs on $(if ($target) { "the fault $target" } else { 'the baseline' })"
         }
@@ -73,7 +77,7 @@ Describe 'One fault fails one shared gate' {
     }
 
     Context 'for each known fault' {
-        It 'seeds <FaultId> and fails <Gate> on it' -Tag '#143' -ForEach $faults -Skip:$skip {
+        It 'seeds <FaultId> and fails <Gate> on it' -Tag '#143' -ForEach $shardFaults -Skip:$skip {
             $seed = $script:Seeds | Where-Object Fault -eq $FaultId
             $seed.Error | Should -BeNullOrEmpty -Because 'the seed of the fault must run'
             $fault = $script:Faults | Where-Object Id -eq $FaultId
@@ -85,7 +89,7 @@ Describe 'One fault fails one shared gate' {
             $target.Code | Should -Be 1 -Because "the fault $FaultId must fail its own gate, or it proves nothing: $(Get-FirstLine $target.Output)"
         }
 
-        It 'fails no other gate on <FaultId>, unless an allowed pair says why' -Tag '#143' -ForEach $faults -Skip:$skip {
+        It 'fails no other gate on <FaultId>, unless an allowed pair says why' -Tag '#143' -ForEach $shardFaults -Skip:$skip {
             $fault = $script:Faults | Where-Object Id -eq $FaultId
             $finding = Get-OverlapFinding -Fault $fault -Results @($script:Results | Where-Object Fault -eq $FaultId) -BaselineResults $script:BaselineResults -AllowedPairs $script:AllowedPairs
             $finding.Messages | Should -BeNullOrEmpty -Because "one fault must fail one gate, but $FaultId also fails these; give one rule to one gate, or list the pair in Get-OverlapAllowedPair with its reason"
@@ -98,7 +102,7 @@ Describe 'One fault fails one shared gate' {
     }
 
     It 'keeps no allowed pair that no longer fails' -Tag '#143' -Skip:$skip {
-        $stale = foreach ($fault in $script:Faults) {
+        $stale = foreach ($fault in $script:ShardFaults) {
             $finding = Get-OverlapFinding -Fault $fault -Results @($script:Results | Where-Object Fault -eq $fault.Id) -BaselineResults $script:BaselineResults -AllowedPairs $script:AllowedPairs
             foreach ($gate in $finding.Stale) { "$($fault.Id) and $gate" }
         }
@@ -197,6 +201,33 @@ Describe 'One fault fails one shared gate' {
             @{ Arguments = @{ Path = @('docs', 'core') }; Expected = 'Check-A.ps1 -Path docs,core' }
         ) {
             Get-ContractGateKey -Leaf 'Check-A.ps1' -Arguments $Arguments | Should -Be $Expected
+        }
+    }
+
+    Context 'Select-OverlapShardFault' {
+        BeforeAll {
+            $script:Ten = @(1..10 | ForEach-Object { @{ Id = "f$_"; Gate = 'Check-A.ps1' } })
+        }
+
+        It 'gives every fault to one share of <Shards>, so the shares together seed each fault once' -Tag '#165' -ForEach @(
+            @{ Shards = 2 }, @{ Shards = 3 }, @{ Shards = 4 }
+        ) {
+            $parts = foreach ($share in 1..$Shards) { , @(Select-OverlapShardFault -Faults $script:Ten -Shard "$share/$Shards" | ForEach-Object Id) }
+
+            $all = @($parts | ForEach-Object { $_ })
+            @($all | Sort-Object) | Should -Be @($script:Ten.Id | Sort-Object)
+            @($all | Sort-Object -Unique).Count | Should -Be $all.Count
+            @($parts | Where-Object { $_.Count -eq 0 }) | Should -BeNullOrEmpty
+        }
+
+        It 'keeps every fault when no share is set' -Tag '#165' {
+            @(Select-OverlapShardFault -Faults $script:Ten -Shard '' | ForEach-Object Id) | Should -Be $script:Ten.Id
+        }
+
+        It 'refuses the share <Shard>, so a wrong value cannot skip faults in silence' -Tag '#165' -ForEach @(
+            @{ Shard = '5/4' }, @{ Shard = '0/4' }, @{ Shard = 'two' }, @{ Shard = '2' }
+        ) {
+            { Select-OverlapShardFault -Faults $script:Ten -Shard $Shard } | Should -Throw '*AISDLC_TEST_SHARD*'
         }
     }
 

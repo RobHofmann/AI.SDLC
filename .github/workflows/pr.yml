@@ -45,7 +45,8 @@ jobs:
       fail-fast: false
       # core holds the most and the slowest test files, so it runs as four shares; packs runs as two
       # and tools as one. Together the shares of a folder run each test file once (-Shards and -Shard
-      # of the runner).
+      # of the runner). GateOverlap.Tests.ps1 alone took about 10 minutes in one share, so it runs in
+      # every core share and seeds only the faults of that share (-SplitFile, #165).
       matrix:
         include:
           - { folder: core, shards: 4, shard: 1 }
@@ -86,7 +87,7 @@ jobs:
 
       - name: "Pester: share ${{ matrix.shard }} of ${{ matrix.shards }} of the test files under ${{ matrix.folder }}, each in its own process"
         shell: pwsh
-        run: ./tools/Invoke-PesterParallel.ps1 -RepoRoot "$env:GITHUB_WORKSPACE" -Path "${{ matrix.folder }}" -Shards ${{ matrix.shards }} -Shard ${{ matrix.shard }} -PesterVersion "$env:PESTER_VERSION" -CoverageFile "$env:RUNNER_TEMP/coverage/coverage.xml" -Ci
+        run: ./tools/Invoke-PesterParallel.ps1 -RepoRoot "$env:GITHUB_WORKSPACE" -Path "${{ matrix.folder }}" -Shards ${{ matrix.shards }} -Shard ${{ matrix.shard }} -SplitFile GateOverlap.Tests.ps1 -PesterVersion "$env:PESTER_VERSION" -CoverageFile "$env:RUNNER_TEMP/coverage/coverage.xml" -Ci
 
       # The coverage of this share. The run attempt is in the name, because a second attempt cannot
       # upload an artifact name that the first one used.

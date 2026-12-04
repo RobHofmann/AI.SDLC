@@ -41,6 +41,13 @@
     Which share to run, from 1 to -Shards. A share takes every n-th file of the sorted list, so the shares
     together run each file once.
 
+.PARAMETER SplitFile
+    The names of test files that split their own work over the shares, such as GateOverlap.Tests.ps1.
+    With -Shards above 1, such a file runs in every share instead of in one, before the other files.
+    Its process gets AISDLC_TEST_SHARD set to <shard>/<shards>, such as 2/4, and the file does only
+    its part of the work. With one share the file runs once, without the variable. Use it for a slow
+    file that would hold up the share it lands in.
+
 .PARAMETER CoverageFile
     Measure the code coverage and write it to this file, in the generic coverage format of SonarCloud.
     Each test file measures the scripts and modules it tests (tools/PesterCoverage.psm1): those in its
@@ -110,6 +117,7 @@ param(
     [string]$PesterVersion,
     [ValidateRange(1, 100)][int]$Shards = 1,
     [ValidateRange(1, 100)][int]$Shard = 1,
+    [string[]]$SplitFile = @(),
     [string]$CoverageFile,
     [string]$TimingFile,
     [switch]$Changed,
@@ -226,7 +234,11 @@ if ($Changed) {
         Write-Host "Running the $($all.Count) test file(s) of the changed scripts against $Base."
     }
 }
-$files =@(for ($i = $Shard - 1; $i -lt $all.Count; $i += $Shards) { $all[$i] })
+$isSplit = { param($f) (Split-Path -Leaf $f) -in $SplitFile }
+$split = @($all | Where-Object { & $isSplit $_ })
+$shared = @($all | Where-Object { -not (& $isSplit $_) })
+$files = @($split) + @(for ($i = $Shard - 1; $i -lt $shared.Count; $i += $Shards) { $shared[$i] })
+$shareValue = if ($Shards -gt 1) { "$Shard/$Shards" } else { '' }
 if ($files.Count -eq 0) {
     $message = "No test file found under $($Path -join ', ')."
     if ($Ci) { Write-Host "::error title=Pester::$message" }
@@ -243,7 +255,7 @@ if (Test-Path -LiteralPath $TimingFile -PathType Leaf) {
 }
 $unknown = @($files | Where-Object { -not $times.ContainsKey((& $relative $_)) })
 $known = @($files | Where-Object { $times.ContainsKey((& $relative $_)) } | Sort-Object -Property @{ Expression = { [double]$times[(& $relative $_)] }; Descending = $true }, @{ Expression = { $_ } })
-$files = @($unknown) + @($known)
+$files = @($split) + @(@($unknown) + @($known) | Where-Object { -not (& $isSplit $_) })
 if ($ListOnly) {
     foreach ($f in $files) { Write-Host "Would run: $(& $relative $f)" }
     exit 0
@@ -263,6 +275,7 @@ $results = $files | ForEach-Object -ThrottleLimit ([Math]::Max(1, $ThrottleLimit
     $rootQuoted = $rootQuoted.Replace("'", "''")
     $tempQuoted = $using:runTemp
     $tempQuoted = $tempQuoted.Replace("'", "''")
+    $shareQuoted = if ((Split-Path -Leaf $file) -in $using:SplitFile) { $using:shareValue } else { '' }
     $import = if ($using:PesterVersion) { "Import-Module Pester -RequiredVersion '$($using:PesterVersion)'" } else { "Import-Module Pester -MinimumVersion 5.0" }
     # With -CoverageFile the process measures the scripts its test file tests, with the profiler, and
     # hands back its lines; Pester's own report goes to a temporary file that is removed.
@@ -282,6 +295,7 @@ if (`$targets.Count -gt 0) {
     $command = @"
 `$ErrorActionPreference = 'Stop'
 `$env:TEMP = '$tempQuoted'; `$env:TMP = '$tempQuoted'; `$env:TMPDIR = '$tempQuoted'
+`$env:AISDLC_TEST_SHARD = '$shareQuoted'
 $import
 `$c = New-PesterConfiguration
 `$c.Run.Path = '$quoted'
