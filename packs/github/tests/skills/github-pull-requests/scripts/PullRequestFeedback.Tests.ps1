@@ -176,6 +176,147 @@ Describe 'The pull request feedback loop' {
         }
     }
 
+    Context 'Read-CheckAnnotation reads the warnings of passed checks' {
+        BeforeAll {
+            function New-Run {
+                param([long]$Id, [string]$Name = 'build', [string]$Status = 'completed', [string]$Conclusion = 'success', [int]$Count = 1)
+                [pscustomobject]@{ id = $Id; name = $Name; status = $Status; conclusion = $Conclusion; output = [pscustomobject]@{ annotations_count = $Count } }
+            }
+
+            function New-Runs {
+                param([object[]]$Runs, [Nullable[int]]$Total = $null)
+                $total = if ($null -ne $Total) { $Total } else { @($Runs).Count }
+                [pscustomobject]@{ total_count = $total; check_runs = @($Runs) }
+            }
+
+            function New-Annotation {
+                param([string]$Path = 'tools/a.ps1', [int]$Line = 69, [string]$Message = 'C13: a warning', [string]$Level = 'warning')
+                [pscustomobject]@{ path = $Path; start_line = $Line; end_line = $Line; annotation_level = $Level; title = ''; message = $Message }
+            }
+        }
+
+        It 'maps each warning of a passed check to its file, line, level, message and check name' {
+            $runs = New-Runs -Runs @(New-Run -Id 1 -Name 'gates')
+            $readRuns = { $runs }.GetNewClosure()
+            $readAnnotation = { param($RunId, $Page) @(New-Annotation -Path 'tools/Get-X.ps1' -Line 69 -Message 'C13: PSUseSingularNouns (Warning): x') }
+
+            $found = @(Read-CheckAnnotation -ReadCheckRun $readRuns -ReadAnnotation $readAnnotation)
+
+            $found.Count | Should -Be 1
+            $found[0].Path | Should -Be 'tools/Get-X.ps1'
+            $found[0].Line | Should -Be 69
+            $found[0].Level | Should -Be 'warning'
+            $found[0].Message | Should -Be 'C13: PSUseSingularNouns (Warning): x'
+            $found[0].Check | Should -Be 'gates'
+            $found[0].Kind | Should -Be 'annotation'
+        }
+
+        It 'returns an empty list when no passed check has a warning' {
+            $runs = New-Runs -Runs @(New-Run -Id 1 -Count 0)
+            $readRuns = { $runs }.GetNewClosure()
+            $readAnnotation = { param($RunId, $Page) throw 'must not be called' }
+
+            @(Read-CheckAnnotation -ReadCheckRun $readRuns -ReadAnnotation $readAnnotation).Count | Should -Be 0
+        }
+
+        It 'returns an empty list, without an error, when GitHub returns no check runs' {
+            $readAnnotation = { param($RunId, $Page) throw 'must not be called' }
+
+            @(Read-CheckAnnotation -ReadCheckRun { $null } -ReadAnnotation $readAnnotation).Count | Should -Be 0
+        }
+
+        It 'skips a check that is not completed, or did not end as success, neutral or skipped' {
+            $runs = New-Runs -Runs @(
+                (New-Run -Id 1 -Name 'ok' -Conclusion 'success')
+                (New-Run -Id 2 -Name 'neutral' -Conclusion 'neutral')
+                (New-Run -Id 3 -Name 'skipped' -Conclusion 'SKIPPED')
+                (New-Run -Id 4 -Name 'failure' -Conclusion 'failure')
+                (New-Run -Id 5 -Name 'timed-out' -Conclusion 'timed_out')
+                (New-Run -Id 6 -Name 'cancelled' -Conclusion 'cancelled')
+                (New-Run -Id 7 -Name 'action' -Conclusion 'action_required')
+                (New-Run -Id 8 -Name 'running' -Status 'in_progress' -Conclusion $null)
+                (New-Run -Id 9 -Name 'future' -Conclusion 'a_new_value')
+            )
+            $readRuns = { $runs }.GetNewClosure()
+            $asked = [System.Collections.Generic.List[long]]::new()
+            $readAnnotation = { param($RunId, $Page) $asked.Add($RunId); @([pscustomobject]@{ path = 'p'; start_line = $RunId; annotation_level = 'warning'; message = "m$RunId" }) }.GetNewClosure()
+
+            $found = @(Read-CheckAnnotation -ReadCheckRun $readRuns -ReadAnnotation $readAnnotation)
+
+            @($asked) | Should -Be @(1, 2, 3)
+            @($found.Check) | Should -Be @('ok', 'neutral', 'skipped')
+        }
+
+        It 'lists a warning once when several checks report it on the same line, and keeps the first check name' {
+            $runs = New-Runs -Runs @((New-Run -Id 1 -Name 'first'), (New-Run -Id 2 -Name 'second'), (New-Run -Id 3 -Name 'third'))
+            $readRuns = { $runs }.GetNewClosure()
+            $readAnnotation = {
+                param($RunId, $Page)
+                if ($RunId -eq 3) { return @(New-Annotation -Line 9 -Message 'other') }
+                @(New-Annotation -Path '.github' -Line 2 -Message 'Node.js 20 is deprecated')
+            }
+
+            $found = @(Read-CheckAnnotation -ReadCheckRun $readRuns -ReadAnnotation $readAnnotation)
+
+            $found.Count | Should -Be 2
+            $found[0].Message | Should -Be 'Node.js 20 is deprecated'
+            $found[0].Check | Should -Be 'first'
+            $found[1].Message | Should -Be 'other'
+        }
+
+        It 'reads a second page when a check has more than 100 annotations' {
+            $runs = New-Runs -Runs @(New-Run -Id 1 -Count 150)
+            $readRuns = { $runs }.GetNewClosure()
+            $asked = [System.Collections.Generic.List[string]]::new()
+            $all = @(1..150 | ForEach-Object { New-Annotation -Line $_ -Message "m$_" })
+            $readAnnotation = {
+                param($RunId, $Page)
+                $asked.Add("$RunId`:$Page")
+                if ($Page -eq 1) { $all[0..99] } else { $all[100..149] }
+            }.GetNewClosure()
+
+            $found = @(Read-CheckAnnotation -ReadCheckRun $readRuns -ReadAnnotation $readAnnotation)
+
+            @($asked) | Should -Be @('1:1', '1:2')
+            $found.Count | Should -Be 150
+        }
+
+        It 'warns that annotations were not read when a check needs more pages than the limit' {
+            $runs = New-Runs -Runs @(New-Run -Id 1 -Count 250)
+            $readRuns = { $runs }.GetNewClosure()
+            $asked = [System.Collections.Generic.List[int]]::new()
+            $one = New-Annotation
+            $readAnnotation = { param($RunId, $Page) $asked.Add($Page); @($one) }.GetNewClosure()
+
+            $null = Read-CheckAnnotation -ReadCheckRun $readRuns -ReadAnnotation $readAnnotation -MaxPages 2 -WarningVariable warned -WarningAction SilentlyContinue
+
+            @($asked) | Should -Be @(1, 2)
+            "$warned" | Should -Match 'were not read'
+        }
+
+        It 'reads a second page of check runs when the commit has more than 100' {
+            $first = New-Runs -Runs @(1..100 | ForEach-Object { New-Run -Id $_ -Count 0 }) -Total 101
+            $second = New-Runs -Runs @(New-Run -Id 101 -Name 'last') -Total 101
+            $asked = [System.Collections.Generic.List[int]]::new()
+            $readRuns = { param($Page) $asked.Add($Page); if ($Page -eq 1) { $first } else { $second } }.GetNewClosure()
+
+            $found = @(Read-CheckAnnotation -ReadCheckRun $readRuns -ReadAnnotation { param($RunId, $Page) @(New-Annotation) } -WarningVariable warned)
+
+            @($asked) | Should -Be @(1, 2)
+            @($found.Check) | Should -Be @('last')
+            "$warned" | Should -BeNullOrEmpty
+        }
+
+        It 'warns how many check runs were read when GitHub has more than it returned' {
+            $runs = New-Runs -Runs @(New-Run -Id 1 -Count 0) -Total 150
+            $readRuns = { $runs }.GetNewClosure()
+
+            $null = Read-CheckAnnotation -ReadCheckRun $readRuns -ReadAnnotation { param($RunId, $Page) @() } -WarningVariable warned -WarningAction SilentlyContinue
+
+            "$warned" | Should -Match '1 of 150'
+        }
+    }
+
     Context 'Get-PullRequestFeedback waits for the checks' {
         It 'reports pending while a check runs, and still lists the threads' {
             $reader = { param($Name) switch ($Name) { 'pr' { New-Pr -Checks @(New-CheckRun -Status 'IN_PROGRESS' -Conclusion '') } 'threads' { New-ThreadsResponse -Threads @(New-Thread -Id 'T9' -Login 'review-helper' -Type 'Bot' -Content 'x') } } }

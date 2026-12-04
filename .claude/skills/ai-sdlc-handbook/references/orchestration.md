@@ -269,7 +269,7 @@ workflow run. All three use the `gh` login (`gh auth status`):
 
 | Script | What it does |
 |---|---|
-| `Get-PullRequestFeedback.ps1 -Wait` | Waits for the PR checks and the review bots, then lists the open review threads and comments by source: a bot (a login that ends in `[bot]`, such as `sonarqubecloud[bot]`), gitleaks or a person. With `-ReturnOnReview` it returns `review` as soon as the bot threads of the round are there, so the loop fixes them while the checks run |
+| `Get-PullRequestFeedback.ps1 -Wait` | Waits for the PR checks and the review bots, then lists the open review threads and comments by source: a bot (a login that ends in `[bot]`, such as `sonarqubecloud[bot]`), gitleaks or a person. It also lists the annotations of the checks that passed, such as the warnings of an advisory gate. With `-ReturnOnReview` it returns `review` as soon as the bot threads of the round are there, so the loop fixes them while the checks run |
 | `Reply-PullRequestThread.ps1` | Answers a review thread and resolves a thread a bot started; it never resolves a thread a person started (C09) |
 | `Wait-WorkflowRun.ps1 -Wait` | Waits for any other workflow run, such as a release, and stops when a run waits for a person's approval |
 

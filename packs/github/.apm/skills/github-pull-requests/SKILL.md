@@ -89,7 +89,7 @@ The PR feedback loop uses two scripts, both signed in through `gh auth login`:
 
 - `Get-PullRequestFeedback.ps1 -Wait` waits for the checks of the head commit (`-ReturnOnReview`: also for a
   bot review thread on that commit). Then it lists the unresolved review threads tagged `sonarcloud`, `gitleaks`,
-  `bot` or `human`, the failed checks with their run id, and the new bot comments. It reads every page.
+  `bot` or `human`, the failed checks with their run id, the new bot comments and the check annotations. It reads every page.
   Each thread has `Answered`: the signed-in `gh` login replied last and did not start it.
   With no check on the head commit yet, it waits 3 minutes (`-NoCheckGraceMinutes`), then says `ready` with a `Note`.
 - `Reply-PullRequestThread.ps1` answers a thread through GraphQL. `-Resolve` resolves a thread a bot

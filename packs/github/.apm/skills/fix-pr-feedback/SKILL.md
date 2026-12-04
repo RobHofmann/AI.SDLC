@@ -41,11 +41,13 @@ Load the `github-pull-requests` skill first for the repository and the `gh` trap
 2. **Wait.** `pwsh .claude/skills/github-pull-requests/scripts/Get-PullRequestFeedback.ps1 -PullRequestId <pr> -Wait -ReturnOnReview`. Run it again
    while it reports `timeout`. It returns `ready` when the checks of the head commit are done.
    The result holds every unresolved thread tagged `sonarcloud`, `gitleaks`, `bot` or `human`, any failed check with its run id,
-   and the new bot comments. It returns `review` earlier, when a bot opened a thread on the head commit while a check
+   the new bot comments, and the check annotations tagged `annotation`. It returns `review` earlier, when a bot opened a thread on the head commit while a check
    still runs. A bot review takes a few minutes and a build takes longer, so start on those threads
    at once.
-3. **Work the findings** with the steps below: a failed check first (read its log with `gh run view <run id> --log-failed`), then each thread.
-   Fix it, or decline it with a reason in the evidence record.
+3. **Work the findings** with the steps below: a failed check first (read its log with `gh run view <run id> --log-failed`), then each thread,
+   then each annotation. Fix it, or decline it with a reason in the evidence record. Fix an annotation on a line that
+   the pull request adds (`git diff $(git merge-base origin/main HEAD)` shows it). Decline one on older code or on
+   the workflow itself, such as the Node.js 20 notice on a pinned action.
 4. **Push and answer.** After a `review`, run
    `pwsh .claude/skills/github-pull-requests/scripts/Get-PullRequestFeedback.ps1 -PullRequestId <pr> -Wait`
    before `wrap-up`, without `-ReturnOnReview`, and run it again while it reports `timeout`. It returns when the checks of the old commit are done,
@@ -59,6 +61,7 @@ Load the `github-pull-requests` skill first for the repository and the `gh` trap
 5. **Repeat from 1** while a check failed, a bot thread is open and not answered, or the last bot review raised new
    threads. A bot thread that the agent answered last and left for the person (`Answered` in the feedback) does not keep
    the loop going. A later reply from a person makes the thread not answered again, so the loop reads it.
+   An annotation never keeps the loop going: it cannot be resolved, so a declined one stays in the report.
    The loop ends at Checkpoint Bravo when three things hold. The checks pass, no bot thread is open without an answer, and
    the bot review of the latest commit raised nothing new. When the person then says the draft is published,
    run `move-story` (github-issues pack): it adds the in-review label to the open stories of the pull request. When the last push was too small for a new
@@ -80,6 +83,7 @@ Load the `github-pull-requests` skill first for the repository and the `gh` trap
      finding needs proof before it is fixed, and a wrong one is declined with the reason in the reply.
    - **SonarCloud findings, only when the sonarcloud pack is installed.** Via the `sonarqube` MCP when it is wired into the session: `search_sonar_issues_in_projects` with `projects=['<projectKey>']` and this PR's `pullRequestId`, plus `get_project_quality_gate_status` with the `pullRequest`. Resolve the project key per the MCP server's lookup order if it differs. An incorrect key silently returns another project's issues. **Do not assume the MCP is present.** When it is not, no fallback here can reach the failing conditions. A private project's API needs a token, and the gate is judged on the server, so its conditions are not in the analysis log. The PR check only carries the pass or fail verdict. Report the gate verdict from the PR checks (`gh pr checks <pr>`) and from the bot comment that `Get-PullRequestFeedback.ps1` lists. Say plainly that the failing conditions could not be read. Ask the developer for the dashboard detail rather than guessing which condition failed. Keep the issue key of each SonarCloud finding with it. Step 4 needs it to close the issue on the SonarCloud side, and there is no other link between the two.
    - **A failing copying condition is the one the MCP cannot locate.** `get_duplications` returns an empty result for every file on a pull request analysis, including the files that carry the duplicated lines. So an empty answer is not evidence of no duplication, and guessing from the diff wastes a cycle. Read it from the dashboard instead: `https://sonarcloud.io/component_measures?id=<projectKey>&pullRequest=<pr>&metric=new_duplicated_lines_density&view=list` names each file and its duplicated line count. That page needs a signed-in session for a private project, so use a browser profile logged in to SonarCloud. Without a sign-in it returns 404 and reads as though the project does not exist.
+   - **Check annotations.** `Get-PullRequestFeedback.ps1` lists the warnings that checks put on a line of the head commit, tagged `annotation`. Each has its path, line, level, message and check. They come from a check that passed, such as an advisory gate (`Check-ScriptAnalyzer.ps1`, `Check-NativeExitCode.ps1`), so no failed check and no thread shows them. Compare each with the diff of the pull request. One on an added line is a finding of this change. One on older code or on the workflow is a decline. An advisory annotation never blocks the loop.
    - **gitleaks secret-scan findings.** From the log of the gate step of the `ai-sdlc` job (the shared AI-SDLC job, the `ai-sdlc-pr` composite action), under the C03 gate. A finding fails that check, so `Get-PullRequestFeedback.ps1` lists it as a failed check with its run id. A real secret is a stop-everything event, not an ordinary comment: see Guardrails.
 
 2. **Triage each finding.** In loop mode the loop decides and records every decline and false positive in the evidence record, which the person reads at Checkpoint Bravo. Run by hand, triage with the developer. For every item decide one of:
