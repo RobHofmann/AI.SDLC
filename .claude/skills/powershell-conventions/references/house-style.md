@@ -123,6 +123,35 @@ Source: Microsoft
 the part on `$LASTEXITCODE`, and
 [about_Preference_Variables](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_preference_variables).
 
+## No wildcard in an argument to a native call
+
+On Linux and macOS, PowerShell expands a `*` or `?` in an argument to a native command into the
+matching files, like a shell does. It looks for them in the current folder. Quotes stop it only when
+you type them in the call itself. An argument from a variable or a splatted array is expanded, also
+when the text in it is quoted. So `git diff -- 'core/*/SKILL.md'` works, but the same pattern in
+`@gitArguments` reaches git as the files of the folder the script runs in. A test then passes on
+Windows and fails in CI on Linux. Pass a folder and filter the result in PowerShell instead.
+
+Do:
+
+```powershell
+$diff = git -C $RepoRoot diff --name-status $From $To -- core packs
+if (-not $? -or $LASTEXITCODE -ne 0) { throw "git diff failed, exit code $LASTEXITCODE" }
+$skillFiles = $diff | Where-Object { $_ -match '/skills/[^/]+/SKILL\.md$' }
+```
+
+Not:
+
+```powershell
+$gitArguments = @('diff', '--name-status', $From, $To, '--', 'core/*/SKILL.md')
+$diff = git -C $RepoRoot @gitArguments
+```
+
+Source: `PossiblyGlobArg` in
+[NativeCommandParameterBinder.cs](https://github.com/PowerShell/PowerShell/blob/master/src/System.Management.Automation/engine/NativeCommandParameterBinder.cs)
+of PowerShell. It expands only on Unix, and only an argument it did not see written in quotes. AI.SDLC
+issue #149 hit it: its tests passed on Windows and failed in the Linux CI job.
+
 ## A main function with helper functions
 
 A script has one main function that calls internal helper functions, and the last line of the script

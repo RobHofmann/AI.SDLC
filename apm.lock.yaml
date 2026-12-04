@@ -3,7 +3,7 @@ apm_version: 0.31.0
 dependencies:
 - repo_url: _local/core
   name: ai-sdlc-core
-  version: 2.4.0
+  version: 2.5.0
   package_type: apm_package
   deployed_files:
   - .claude/agents/architect.md
@@ -269,7 +269,7 @@ dependencies:
     .claude/skills/ai-sdlc-gates/scripts/gitleaks-rules.json: sha256:6a8a75c5dbcf2378a1c52d046e34ce275aac7ce08a0ae61408d25c18e1e27014
     .claude/skills/ai-sdlc-gates/scripts/gitleaks-version.json: sha256:c54acb854f87a1bbdf0e90c670b72b5de3cd37f7e460d82eca599c3c7af23a84
     .claude/skills/ai-sdlc-gates/skill-catalog.json: sha256:6d550cc9d045d2f3fb2a65562b654c3c1312c65325147d172c76e309af5309e2
-    .claude/skills/ai-sdlc-gates/sync-manifest.json: sha256:fb447fb23d836ef2cd315331e7b4fbbfd77312a2b18001c5fc017597d4cc702b
+    .claude/skills/ai-sdlc-gates/sync-manifest.json: sha256:34fe79052e524439dfd204118afd8d4417060726285c9a548ae6c0badb27150e
     .claude/skills/ai-sdlc-handbook/SKILL.md: sha256:6c837a132a83b06a42533324ce699e407ebcb8caea1dac41afde172534d1dae2
     .claude/skills/ai-sdlc-handbook/references/README.md: sha256:b6796dbc4eff0ddcabe3b909cbac330acdc622473e75892ed586f0f8ca52b05a
     .claude/skills/ai-sdlc-handbook/references/artifact-graph.md: sha256:3f1c1e809aaa0dc040bb9aa8bfd962d1c99322263b6189cca06b545d897289b3
@@ -330,8 +330,8 @@ dependencies:
     .claude/skills/handoff/SKILL.md: sha256:edffe7885f364ce968b59a712313679cdd61730e8f53eb81da2b8f34595fa33b
     .claude/skills/implement/SKILL.md: sha256:71a27c92d375cf6e8aeaa270cff7cee415071f25c0807819a8f139bdfffdae76
     .claude/skills/implement/references/story-context-template.md: sha256:8ff16c0668d10221aaadf91fd4261c92fb2a3dde723e38d3a56261718f7b9bac
-    .claude/skills/powershell-conventions/SKILL.md: sha256:3d60c728e2bc2013efa3517c89b0e34f20680ed5e3045ef3e0265b679073112b
-    .claude/skills/powershell-conventions/references/house-style.md: sha256:1061fc409c437ce3c87935516edfa08007d50c4b6bf25f30cb749cf27e8e3a53
+    .claude/skills/powershell-conventions/SKILL.md: sha256:ef49f415803d45313ab0abe898c810d8aabec5997b6ead6b60e684e25b96cf24
+    .claude/skills/powershell-conventions/references/house-style.md: sha256:7e0e93ad8fb0b3b482c0212480ebf5b837303fecd716556a29a566ebe3ed54c9
     .claude/skills/powershell-conventions/references/not-decided.md: sha256:b671d3ee16665b485760bf4b6ea6646f93a2da36e6e0e67ec3937edd6668fc83
     .claude/skills/refactor/SKILL.md: sha256:d56cf773057aaae9b42e42eeb5efe4e31ff007eaa18ef8d333c1aea13948042a
     .claude/skills/run-preflight/SKILL.md: sha256:f6e2a45af2df0b21c9e8e4ac9669c55ed83d48951b2892e52d92d113654539b2
@@ -360,7 +360,7 @@ dependencies:
   local_path: ./core
 - repo_url: _local/discovery
   name: ai-sdlc-discovery
-  version: 2.4.0
+  version: 2.5.0
   package_type: apm_package
   deployed_files:
   - .claude/skills/draw-customer-journey
@@ -377,7 +377,7 @@ dependencies:
   local_path: ./packs/discovery
 - repo_url: _local/github
   name: ai-sdlc-github
-  version: 2.4.0
+  version: 2.5.0
   package_type: apm_package
   deployed_files:
   - .claude/skills/fix-pr-feedback
@@ -451,7 +451,7 @@ dependencies:
   local_path: ./packs/github
 - repo_url: _local/github-issues
   name: ai-sdlc-github-issues
-  version: 2.4.0
+  version: 2.5.0
   package_type: apm_package
   deployed_files:
   - .claude/agents/draft-reviewer.md
@@ -1205,7 +1205,7 @@ deployments:
   owners:
   - ./core
   active_owner: ./core
-  content_hash: sha256:fb447fb23d836ef2cd315331e7b4fbbfd77312a2b18001c5fc017597d4cc702b
+  content_hash: sha256:34fe79052e524439dfd204118afd8d4417060726285c9a548ae6c0badb27150e
 - kind: project-relative
   target: claude
   value: .claude/skills/ai-sdlc-handbook
@@ -2213,7 +2213,7 @@ deployments:
   owners:
   - ./core
   active_owner: ./core
-  content_hash: sha256:3d60c728e2bc2013efa3517c89b0e34f20680ed5e3045ef3e0265b679073112b
+  content_hash: sha256:ef49f415803d45313ab0abe898c810d8aabec5997b6ead6b60e684e25b96cf24
 - kind: project-relative
   target: claude
   value: .claude/skills/powershell-conventions/references/house-style.md
@@ -2222,7 +2222,7 @@ deployments:
   owners:
   - ./core
   active_owner: ./core
-  content_hash: sha256:1061fc409c437ce3c87935516edfa08007d50c4b6bf25f30cb749cf27e8e3a53
+  content_hash: sha256:7e0e93ad8fb0b3b482c0212480ebf5b837303fecd716556a29a566ebe3ed54c9
 - kind: project-relative
   target: claude
   value: .claude/skills/powershell-conventions/references/not-decided.md

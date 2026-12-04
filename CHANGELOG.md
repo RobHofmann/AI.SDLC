@@ -8,6 +8,19 @@ merge is ready to tag, and no second pull request is needed to name the version.
 
 Each entry names its issue, as `#42`, and says in one line which part of the version went up and why.
 
+## v2.5.0 - 2026-12-04
+
+This release raises Y, because it adds a tool that says when a release needs the skill routing evals.
+
+- `tools/Get-RoutingEvalChanges.ps1` lists the reasons to run the routing evals since a tag: a skill
+  that was added, removed or renamed, a skill description that changed, or a change to the routing
+  prompt set. When it finds none, it prints a line that the release can quote. Step 2 of the release
+  steps in the README now runs the routing evals locally only when the tool lists a reason. No gate
+  and no workflow job runs the evals (#149).
+- `powershell-conventions` has a new rule: no `*` or `?` in an argument to a native call that comes
+  from a variable or a splat. On Linux, PowerShell expands it into the files of the current folder
+  (#149).
+
 ## v2.4.0 - 2026-12-02
 
 This release raises Y, because it adds a test that shows one fault fails one shared gate.
