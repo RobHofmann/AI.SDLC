@@ -83,6 +83,10 @@ key must also set `tracker.keyPattern` to push without a prompt.
   was built on was squash-merged (#173). It asks gh for the commits of each pull request that main merged
   since the branch started. It then leaves out the leading commits of the branch that match one by hash
   or by subject, and replays only the rest.
+- A merged branch no longer stays behind (#176). `Set-BranchRuleset.ps1` (github pack) also turns on
+  `delete_branch_on_merge`, so GitHub deletes the head branch of a merged pull request, and reads it
+  back. The handbook page `orchestration.md` says how the agent removes the local branch and its worktree
+  after the merge, and when a branch stays.
 
 What a consumer does when it takes this release:
 
@@ -90,6 +94,9 @@ What a consumer does when it takes this release:
   and run `pwsh .claude/skills/ai-sdlc-gates/scripts/Sync-AllowRules.ps1`. Commit `.claude/settings.json`.
 - When you change `tracker.keyPattern` later, `Sync-AllowRules.ps1 -Check` reports the old push rule as one
   that no package wrote. Remove it from `.claude/settings.json` by hand.
+- With the github pack, run `Set-BranchRuleset.ps1` again with the same checks, so GitHub deletes the head
+  branch of a merged pull request:
+  `pwsh .claude/skills/github-pull-requests/scripts/Set-BranchRuleset.ps1 -RequiredCheck "<your checks>"`.
 
 ## v2.4.0 - 2026-12-02
 

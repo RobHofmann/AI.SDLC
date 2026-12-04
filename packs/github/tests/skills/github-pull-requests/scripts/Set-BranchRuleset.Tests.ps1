@@ -29,6 +29,8 @@ Describe 'Set-BranchRuleset' {
                 $index = [array]::IndexOf($ghArgs, '--input')
                 if ($index -ge 0) { $body = Get-Content -LiteralPath $ghArgs[$index + 1] -Raw | ConvertFrom-Json }
                 $State.Calls.Add([pscustomobject]@{ Line = $line; Body = $body })
+                if ($line -match '^api --method PATCH repos/contoso/portal ') { if (-not $State.BrokenMergeSetting) { $State.DeleteOnMerge = ($line -match 'delete_branch_on_merge=true') }; return '{}' }
+                if ($line -eq 'api repos/contoso/portal') { return (@{ delete_branch_on_merge = [bool]$State.DeleteOnMerge } | ConvertTo-Json) }
                 if ($line -match '--method (POST|PUT)') {
                     $checks = @(($body.rules | Where-Object type -EQ 'required_status_checks').parameters.required_status_checks.context)
                     $guards = @($body.rules | Where-Object { $_.type -in 'deletion', 'non_fast_forward' }).Count -eq 2
@@ -56,7 +58,7 @@ Describe 'Set-BranchRuleset' {
     }
 
     BeforeEach {
-        $script:State = @{ Calls = [System.Collections.Generic.List[object]]::new(); List = '[]'; Current = $null; BrokenReadBack = $false }
+        $script:State = @{ Calls = [System.Collections.Generic.List[object]]::new(); List = '[]'; Current = $null; BrokenReadBack = $false; DeleteOnMerge = $true; BrokenMergeSetting = $false }
     }
 
     It 'creates the ruleset on the default branch with zero approvals and the required checks, and reads it back' {
@@ -135,6 +137,46 @@ Describe 'Set-BranchRuleset' {
         $script:State.Current = New-RulesetJson -Checks @('build')
 
         { Invoke-Tool -State $script:State } | Should -Throw '*does not read back as written*'
+    }
+
+    Context 'the head branch of a merged pull request (#176)' {
+        It 'turns on the deletion of the head branch after a merge, and reads it back' -Tag '#176' {
+            $script:State.DeleteOnMerge = $false
+            $script:State.List = '[{ "id": 9, "name": "ai-sdlc default branch" }]'
+            $script:State.Current = New-RulesetJson -Checks @('ai-sdlc', 'build-and-test')
+
+            $out = Invoke-Tool -State $script:State
+
+            $writes = @(Get-Write -State $script:State)
+            $writes.Count | Should -Be 1 -Because 'the ruleset already matches, so only the repository setting changes'
+            $writes[0].Line | Should -Match '^api --method PATCH repos/contoso/portal -F delete_branch_on_merge=true$'
+            $script:State.DeleteOnMerge | Should -BeTrue
+            $out | Should -Match 'deletes the head branch of a merged pull request'
+        }
+
+        It 'changes nothing when the setting is already on' -Tag '#176' {
+            $script:State.List = '[{ "id": 9, "name": "ai-sdlc default branch" }]'
+            $script:State.Current = New-RulesetJson -Checks @('ai-sdlc', 'build-and-test')
+
+            Invoke-Tool -State $script:State | Out-Null
+
+            @(Get-Write -State $script:State | Where-Object { $_.Line -match 'PATCH' }) | Should -BeNullOrEmpty
+        }
+
+        It 'throws when the setting does not read back as on' -Tag '#176' {
+            $script:State.DeleteOnMerge = $false
+            $script:State.BrokenMergeSetting = $true
+
+            { Invoke-Tool -State $script:State } | Should -Throw '*delete_branch_on_merge*'
+        }
+
+        It 'writes nothing with -WhatIf, also when the setting is off' -Tag '#176' {
+            $script:State.DeleteOnMerge = $false
+
+            Invoke-Tool -State $script:State -Extra @{ WhatIf = $true } | Out-Null
+
+            (Get-Write -State $script:State).Count | Should -Be 0
+        }
     }
 
     It 'takes the checks as one comma list, the form pwsh -File passes' {

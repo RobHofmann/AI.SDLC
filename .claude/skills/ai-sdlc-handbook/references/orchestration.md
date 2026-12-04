@@ -287,6 +287,20 @@ request built on the branch of another one gets its rebase only after that base 
 conflict in the changelog, keep the lines of `main` first. Add the own lines under the same version
 heading, above the consumer steps of that version.
 
+### After a merge: remove the branch
+
+GitHub deletes the head branch of a merged pull request when the repository setting
+`delete_branch_on_merge` is on. `Set-BranchRuleset.ps1` of the github pack turns it on. The local side
+is the agent's step. When the person says a pull request is merged, the agent fetches with `--prune`.
+Then it removes the worktree it made for that branch, and deletes the local branch with `git branch -d`.
+After a squash merge, `git branch -d` refuses, because `main` holds a new commit and not the commits of
+the branch. Then the agent reads the pull request with `gh pr view <n> --json state,headRefOid`. Only
+when the state is `MERGED` and the branch tip is the `headRefOid` does it delete that one branch with
+`git branch -D`. A branch with other commits, or one that another session or worktree uses, stays. The
+agent then names the branch and says why it stays. A worktree with uncommitted changes stays too; the
+agent never forces its removal. The agent never deletes a remote branch on its own: GitHub does that on
+the merge, and the person decides about any other one (C09).
+
 ## Hand-offs to agents
 
 A workflow skill hands review and context work to one of the agents in `.claude/agents/`. Claude Code,
