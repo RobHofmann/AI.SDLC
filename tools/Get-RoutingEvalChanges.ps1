@@ -70,8 +70,9 @@ function Get-RoutingEvalReasons {
     foreach ($ref in @($From, $To)) {
         $null = Invoke-Git -GitArguments @('rev-parse', '--verify', '--quiet', "$ref^{commit}")
     }
-    $diff = Invoke-Git -GitArguments @('diff', '--name-status', '-M', $From, $To, '--',
-        'core/.apm/skills/*/SKILL.md', 'packs/*/.apm/skills/*/SKILL.md', $promptFile)
+    # Plain folders, no wildcard: PowerShell on Linux expands a wildcard argument of a native command
+    # against the working folder, so git would get the files of the wrong repository. $skillPattern filters.
+    $diff = Invoke-Git -GitArguments @('diff', '--name-status', '-M', $From, $To, '--', 'core', 'packs', $promptFile)
 
     $skills = [ordered]@{}
     $promptChanged = $false
