@@ -52,7 +52,7 @@ Describe 'GateAnnotation' {
         $r = Invoke-Annotation -Lines @('No token, so NOTHING WAS CHECKED.') -ExitCode 2
 
         $r.Outcome.Result | Should -Be 'Failed'
-        $r.Written | Should -Match '::error title=a test rule::C99: a test rule COULD NOT BE CHECKED'
+        $r.Written | Should -Match '::error title=a test rule::C99: COULD NOT BE CHECKED whether this rule holds: a test rule\.'
         $r.Written | Should -Match 'a blocking gate that could not check blocks the build'
     }
 
@@ -60,7 +60,7 @@ Describe 'GateAnnotation' {
         $r = Invoke-Annotation -Lines @('No token, so NOTHING WAS CHECKED.') -ExitCode 2 -Mode Advisory
 
         $r.Outcome.Result | Should -Be 'SucceededWithIssues'
-        $r.Written | Should -Match '::warning title=a test rule::C99: a test rule COULD NOT BE CHECKED'
+        $r.Written | Should -Match '::warning title=a test rule::C99: COULD NOT BE CHECKED whether this rule holds: a test rule\.'
         $r.Written | Should -Not -Match '::error'
     }
 
@@ -90,6 +90,28 @@ Describe 'GateAnnotation' {
         $advisory | Should -Match '(?m)^::warning title=Check-X\.ps1::'
         $advisory | Should -Not -Match '::error'
         $blocking | Should -Match '(?m)^::error title=Check-X\.ps1::'
+    }
+
+    It 'puts the result before the rule in the summary annotation of a <Mode> gate, so the text reads as a sentence' -Tag '#188' -ForEach @(
+        @{ Mode = 'Blocking'; Expected = '::error title=a test rule::C99: FAILED, this rule does not hold: a test rule\. Why: ' }
+        @{ Mode = 'Advisory'; Expected = '::warning title=a test rule::C99 advisory: this rule does not hold yet: a test rule\. Why: ' }
+    ) {
+        $r = Invoke-Annotation -Lines $script:Findings -ExitCode 1 -Mode $Mode
+
+        $r.Written | Should -Match $Expected
+        $r.Written | Should -Not -Match 'a test rule (found issues|FAILED|passed)'
+    }
+
+    It 'puts the result before the rule in the summary for exit <ExitCode> of a <Mode> gate' -Tag '#188' -ForEach @(
+        @{ ExitCode = 0; Mode = 'Blocking'; Expected = 'C99: passed: a test rule' }
+        @{ ExitCode = 3; Mode = 'Blocking'; Expected = 'C99: not applicable: a test rule' }
+        @{ ExitCode = 2; Mode = 'Blocking'; Expected = 'C99: could not check: a test rule' }
+        @{ ExitCode = 1; Mode = 'Blocking'; Expected = 'C99: failed: a test rule' }
+        @{ ExitCode = 1; Mode = 'Advisory'; Expected = 'C99 advisory: does not hold yet: a test rule' }
+    ) {
+        $r = Invoke-Annotation -Lines $script:Findings -ExitCode $ExitCode -Mode $Mode
+
+        $r.Outcome.Summary | Should -Be $Expected
     }
 
     It 'writes only GitHub workflow commands, no other logging command' {
