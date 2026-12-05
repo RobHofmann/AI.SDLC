@@ -269,7 +269,7 @@ dependencies:
     .claude/skills/ai-sdlc-gates/scripts/gitleaks-rules.json: sha256:6a8a75c5dbcf2378a1c52d046e34ce275aac7ce08a0ae61408d25c18e1e27014
     .claude/skills/ai-sdlc-gates/scripts/gitleaks-version.json: sha256:c54acb854f87a1bbdf0e90c670b72b5de3cd37f7e460d82eca599c3c7af23a84
     .claude/skills/ai-sdlc-gates/skill-catalog.json: sha256:6d550cc9d045d2f3fb2a65562b654c3c1312c65325147d172c76e309af5309e2
-    .claude/skills/ai-sdlc-gates/sync-manifest.json: sha256:89dc3e745e37bdf64663d148c6a841025b7d38f0c5fd0d325161d27176d499f5
+    .claude/skills/ai-sdlc-gates/sync-manifest.json: sha256:a7ce6227092467d5375967015ff7fb6f20528ecec37d7fdcac1d3f61bf11ad90
     .claude/skills/ai-sdlc-handbook/SKILL.md: sha256:6c837a132a83b06a42533324ce699e407ebcb8caea1dac41afde172534d1dae2
     .claude/skills/ai-sdlc-handbook/references/README.md: sha256:b6796dbc4eff0ddcabe3b909cbac330acdc622473e75892ed586f0f8ca52b05a
     .claude/skills/ai-sdlc-handbook/references/artifact-graph.md: sha256:3f1c1e809aaa0dc040bb9aa8bfd962d1c99322263b6189cca06b545d897289b3
@@ -300,7 +300,7 @@ dependencies:
     .claude/skills/ai-sdlc-hooks/githooks/pre-push: sha256:32312260137ffa8696c662df20af953ca022cfef94411d34f4f5f77ad4acaf6d
     .claude/skills/ai-sdlc-hooks/scripts/AiSdlcSetup.ps1: sha256:edbd1ffe9b6d6ea39248a12ec48113e7fd52fb1a9e9ffa427d62d744bd209bb3
     .claude/skills/ai-sdlc-hooks/scripts/Deny-AgentMerge.ps1: sha256:0c90455df83d405c24dd1f49035303f3d0d40b8c182dc9fa42bd4a67ca024c32
-    .claude/skills/ai-sdlc-hooks/scripts/Deny-IncompletePush.ps1: sha256:af28a32de6a32755ec272773ec6e4d9c2ef02f3d9b55880e82f718d8a19fdd43
+    .claude/skills/ai-sdlc-hooks/scripts/Deny-IncompletePush.ps1: sha256:463d49749bb11ba616ae9dcdef95317c6015bf30f99e7f7bc6ebcf74e5353d3d
     .claude/skills/ai-sdlc-hooks/scripts/Deny-SharedFileEdit.ps1: sha256:60b080539ab9b5b28ad87a6823fa4eb6805cfcd463bbb1dbdd4730530854e8f8
     .claude/skills/ai-sdlc-hooks/scripts/Find-RetiredSkillNames.ps1: sha256:7712deb163cb9b2b6c3e78823ea56d606ec8dd14d7159ec3093a2d985abeb51b
     .claude/skills/ai-sdlc-hooks/scripts/HookPayload.psm1: sha256:1b58423e24818c834fa6778b4b21b07daf8011a117f18fa3d20bbfe12250d04a
@@ -1207,7 +1207,7 @@ deployments:
   owners:
   - ./core
   active_owner: ./core
-  content_hash: sha256:89dc3e745e37bdf64663d148c6a841025b7d38f0c5fd0d325161d27176d499f5
+  content_hash: sha256:a7ce6227092467d5375967015ff7fb6f20528ecec37d7fdcac1d3f61bf11ad90
 - kind: project-relative
   target: claude
   value: .claude/skills/ai-sdlc-handbook
@@ -1504,7 +1504,7 @@ deployments:
   owners:
   - ./core
   active_owner: ./core
-  content_hash: sha256:af28a32de6a32755ec272773ec6e4d9c2ef02f3d9b55880e82f718d8a19fdd43
+  content_hash: sha256:463d49749bb11ba616ae9dcdef95317c6015bf30f99e7f7bc6ebcf74e5353d3d
 - kind: project-relative
   target: claude
   value: .claude/skills/ai-sdlc-hooks/scripts/Deny-SharedFileEdit.ps1

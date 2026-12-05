@@ -209,6 +209,7 @@ exit 0
             @{ Command = "Write-Output 'git push origin main' 2>&1 | Out-String" }
             @{ Command = "Write-Output 'git push origin main' 2>`$null" }
             @{ Command = "git commit -m @'`nAsk before git push origin main`n'@" }
+            @{ Command = "Get-Content notes.md | Select-String 'git push' | Sort-Object -Unique" }
         ) {
             $r = Invoke-Hook -Payload (@{ hook_event_name = 'PreToolUse'; tool_name = 'PowerShell'; tool_input = @{ command = $Command } } | ConvertTo-Json -Compress)
             $r.ExitCode | Should -Be 0
@@ -246,6 +247,9 @@ exit 0
             @{ Command = 'git -c core.editor=x commit -m "git push origin main"' }
             @{ Command = 'echo "git push origin main" `| sh' }
             @{ Command = 'grep "git push origin main f' }
+            @{ Command = 'sort --compress-program=./run.sh notes.md "git push origin main"' }
+            @{ Command = 'grep x notes.md | sort -o run.sh; echo "git push origin main" >> run.sh' }
+            @{ Command = 'uniq notes.md "git push origin main"' }
             @{ Command = 'echo "a\" ; git push --no-verify origin main #"' }
             @{ Command = "echo a #'`ngit push --no-verify origin main`necho b #'" }
             @{ Command = "echo `$'\'' ; git push --no-verify origin main #'" }

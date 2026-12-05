@@ -19,6 +19,9 @@ This release raises Y, because `Test-TreeTested.ps1` gets the new parameter `-St
 - The pull request build of AI.SDLC runs the tools tests in two shares and the gate overlap test in
   four, so it holds 20 jobs. `tools/pester-weights.json` now holds the time of every test file from a
   CI run, so the shares take about the same time (#183).
+- The push hook `Deny-IncompletePush.ps1` no longer counts `sort` and `uniq` as commands that only read.
+  The Unix `sort` can start a program or write a file, and `uniq` writes its second file name. So a
+  command with them that names a push now gets the normal push check. `Sort-Object` stays allowed (#185).
 ## v2.5.0 - 2026-12-04
 
 This release raises Y, because it adds a tool that says when a release needs the skill routing evals,
