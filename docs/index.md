@@ -38,6 +38,7 @@ One entry per page (relative link plus a one-sentence summary), grouped by area.
 - [ADR 0030: A hook signals, asks or refuses](./adrs/0030-a-hook-signals-asks-or-refuses.md) - Each superseded point is replaced only in the part that refuses a merge, a publish or a push.
 - [ADR 0031: A major version only for a complete overhaul](./adrs/0031-a-major-version-only-for-a-complete-overhaul.md) - Step 3 of "How a change moves" in `AGENTS.md` raised the major version (X) for any change a consumer must act on.
 - [ADR 0032: Every shared gate names a real clause](./adrs/0032-every-shared-gate-names-a-real-clause.md) - Every gate entry names a clause, which the run header shows next to a failure.
+- [ADR 0033: A test run is not repeated for the same change](./adrs/0033-a-test-run-is-not-repeated-for-the-same-change.md) - ADR 0020 made the local run check what the change touches, and the pull request build check everything.
 - [Architecture Decision Records](./adrs/README.md) - This folder records the key technical decisions for AI.SDLC itself.
 
 ## General
