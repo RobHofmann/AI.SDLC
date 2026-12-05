@@ -54,14 +54,15 @@ function Get-HighestPart {
 }
 
 function Test-ReleaseTag {
-    param([string]$Version)
-    $tag = @(& git -C $RepoRoot tag -l "v$Version")
-    if ($LASTEXITCODE -ne 0) { throw "git could not list the tags of $RepoRoot (exit $LASTEXITCODE)." }
+    param([string]$Root, [string]$Version)
+    $tag = @(& git -C $Root tag -l "v$Version")
+    if ($LASTEXITCODE -ne 0) { throw "git could not list the tags of $Root (exit $LASTEXITCODE)." }
     return [bool]($tag | Where-Object { $_ })
 }
 
 function Main {
-    $fragments = @(Get-ChangelogFragment -RepoRoot $RepoRoot)
+    param([string]$Root, [string]$Day)
+    $fragments = @(Get-ChangelogFragment -RepoRoot $Root)
     if (-not $fragments.Count) {
         Write-Host 'Nothing to release: changelog.d holds no fragment.' -ForegroundColor Yellow
         return 1
@@ -74,14 +75,14 @@ function Main {
         return 1
     }
 
-    $changelog = Join-Path $RepoRoot 'CHANGELOG.md'
+    $changelog = Join-Path $Root 'CHANGELOG.md'
     $lines = [System.Collections.Generic.List[string]]@(Get-Content -LiteralPath $changelog)
     $headings = @(for ($i = 0; $i -lt $lines.Count; $i++) {
             if ($lines[$i] -match '^## v(?<version>\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?)\b') { [pscustomobject]@{ At = $i; Version = $Matches.version } }
         })
     if (-not $headings.Count) { throw 'CHANGELOG.md has no heading such as "## v2.0.0 - <date>", so there is no version to start from.' }
 
-    $open = -not (Test-ReleaseTag -Version $headings[0].Version)
+    $open = -not (Test-ReleaseTag -Root $Root -Version $headings[0].Version)
     $items = [System.Collections.Generic.List[string]]::new()
     $steps = [System.Collections.Generic.List[string]]::new()
     $oldPart = ''
@@ -118,7 +119,7 @@ function Main {
     $version = Get-NextVersion -From $from -Part $part
 
     $new = [System.Collections.Generic.List[string]]::new()
-    $new.Add("## v$version - $Date")
+    $new.Add("## v$version - $Day")
     $new.Add('')
     $new.Add($reasonLine)
     $new.Add('')
@@ -135,7 +136,7 @@ function Main {
     $lines.InsertRange($headings[0].At, $new)
     [IO.File]::WriteAllText($changelog, (($lines -join "`n") + "`n"), [Text.UTF8Encoding]::new($false))
 
-    $manifests = @(@(Join-Path $RepoRoot 'core' 'apm.yml') + @(Get-ChildItem -LiteralPath (Join-Path $RepoRoot 'packs') -Directory -ErrorAction SilentlyContinue |
+    $manifests = @(@([IO.Path]::Combine($Root, 'core', 'apm.yml')) + @(Get-ChildItem -LiteralPath (Join-Path $Root 'packs') -Directory -ErrorAction SilentlyContinue |
             ForEach-Object { Join-Path $_.FullName 'apm.yml' }) | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf })
     foreach ($manifest in $manifests) {
         $text = [IO.File]::ReadAllText($manifest)
@@ -149,4 +150,4 @@ function Main {
     return 0
 }
 
-exit (Main)
+exit (Main -Root $RepoRoot -Day $Date)

@@ -115,9 +115,9 @@ step. That step runs every core, pack and repo gate once. `Test-Consumers.ps1` n
 2. Try it: run the commands above. To try it in a real consumer, point that consumer's `apm.yml` at
    this clone (`- ../AI.SDLC/core`) and run `apm install` there. Never commit that form.
 3. Write the release note to `changelog.d/<issue>.md`, not to `CHANGELOG.md`, and leave the version
-   alone (ADR 0034; `changelog.d/README.md` has the format). Its first line names the part it raises:
-   Z for a fix to what exists, also in `tools/`; Y for anything new, also in `tools/`, and also when a
-   consumer must act on it; X only for a complete overhaul that its own ADR names (ADR 0031). List a
+   alone (ADR 0034; `changelog.d/README.md` has the format). Its first line names the part it raises
+   (ADR 0031). Z is for a fix to what exists, also in `tools/`. Y is for anything new, also in `tools/`,
+   and also when a consumer must act on it. X is only for a complete overhaul that its own ADR names. List a
    step for a consumer under the exact line `What a consumer does when it takes this release:`, then a
    blank line and a list; the update pull request reads only that line. The pull request that ships a
    release runs `tools/Build-ReleaseEntry.ps1` last, then `apm install` twice: APM 0.31.0 writes the old

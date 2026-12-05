@@ -472,6 +472,7 @@ Describe 'Test-Consumers -Upgrade' {
         $root = New-SourceRepo
         git -C $root tag -d v0.9.0 v1.0.0 *> $null
         git -C $root tag v1.2.0
+        if ($LASTEXITCODE -ne 0) { throw 'git could not tag v1.2.0' }
         $r = Invoke-Upgrade -Root $root
 
         $r.Code | Should -Be 1
@@ -481,6 +482,7 @@ Describe 'Test-Consumers -Upgrade' {
     It 'upgrades from the newest version itself once it has a tag, because the change comes after that release' -Tag '#190' {
         $root = New-SourceRepo
         git -C $root tag v1.1.0
+        if ($LASTEXITCODE -ne 0) { throw 'git could not tag v1.1.0' }
         $r = Invoke-Upgrade -Root $root -Env @{ FAKE_OLD_REF = 'v1.1.0' }
 
         $r.Code | Should -Be 0 -Because $r.Output

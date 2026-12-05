@@ -84,7 +84,7 @@ function Split-ChangelogBlock {
         Split-ChangelogBlock -Lines @('', '- a note', '')
     #>
     [CmdletBinding()]
-    [OutputType([string[]])]
+    [OutputType([string])]
     param([AllowEmptyCollection()][string[]]$Lines = @())
     $start = 0
     $end = $Lines.Count - 1

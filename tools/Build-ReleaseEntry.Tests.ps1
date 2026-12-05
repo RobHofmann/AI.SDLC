@@ -3,9 +3,9 @@
 Describe 'Build-ReleaseEntry' -Tag '#190' {
     BeforeAll {
         $script:Tool = Join-Path $PSScriptRoot 'Build-ReleaseEntry.ps1'
-        Import-Module (Join-Path $PSScriptRoot '..' 'core' 'tests' 'skills' 'ai-sdlc-gates' 'scripts' 'DocToolTestHarness.psm1') -Force
+        Import-Module ([IO.Path]::Combine($PSScriptRoot, '..', 'core', 'tests', 'skills', 'ai-sdlc-gates', 'scripts', 'DocToolTestHarness.psm1')) -Force
 
-        function New-Repo {
+        function Initialize-ReleaseRepo {
             param(
                 [string]$Changelog,
                 [string[]]$Tags = @('v2.0.0'),
@@ -15,16 +15,20 @@ Describe 'Build-ReleaseEntry' -Tag '#190' {
             $root = Join-Path ([System.IO.Path]::GetTempPath()) ('release-entry-' + [guid]::NewGuid().ToString('n'))
             foreach ($package in 'core', 'packs/github') {
                 New-Item -ItemType Directory -Path (Join-Path $root $package) -Force | Out-Null
-                Set-Content -LiteralPath (Join-Path $root $package 'apm.yml') -Value @("name: ai-sdlc-$(Split-Path $package -Leaf)", "version: `"$Version`"", 'description: A package.')
+                Set-Content -LiteralPath ([IO.Path]::Combine($root, $package, 'apm.yml')) -Value @("name: ai-sdlc-$(Split-Path $package -Leaf)", "version: `"$Version`"", 'description: A package.')
             }
             New-Item -ItemType Directory -Path (Join-Path $root 'changelog.d') -Force | Out-Null
-            Set-Content -LiteralPath (Join-Path $root 'changelog.d' 'README.md') -Value 'How to write a fragment.'
-            foreach ($name in $Fragments.Keys) { [IO.File]::WriteAllText((Join-Path $root 'changelog.d' $name), $Fragments[$name]) }
+            Set-Content -LiteralPath ([IO.Path]::Combine($root, 'changelog.d', 'README.md')) -Value 'How to write a fragment.'
+            foreach ($name in $Fragments.Keys) { [IO.File]::WriteAllText([IO.Path]::Combine($root, 'changelog.d', $name), $Fragments[$name]) }
             [IO.File]::WriteAllText((Join-Path $root 'CHANGELOG.md'), $Changelog)
             & git -C $root init --quiet
+            if ($LASTEXITCODE -ne 0) { throw 'git could not start the test repository' }
             & git -C $root -c user.name=t -c user.email=t@example.org commit --quiet --allow-empty -m 'Start for #1'
-            foreach ($tag in $Tags) { & git -C $root tag $tag }
-            if ($LASTEXITCODE -ne 0) { throw 'git could not set up the test repository' }
+            if ($LASTEXITCODE -ne 0) { throw 'git could not commit in the test repository' }
+            foreach ($tag in $Tags) {
+                & git -C $root tag $tag
+                if ($LASTEXITCODE -ne 0) { throw "git could not tag $tag" }
+            }
             return $root
         }
 
@@ -35,7 +39,7 @@ Describe 'Build-ReleaseEntry' -Tag '#190' {
                 Code      = $run.ExitCode
                 Output    = $run.Output
                 Changelog = [IO.File]::ReadAllText((Join-Path $Root 'CHANGELOG.md')).Replace("`r`n", "`n")
-                Versions  = @('core', 'packs/github' | ForEach-Object { (Select-String -LiteralPath (Join-Path $Root $_ 'apm.yml') -Pattern '^version: "(.*)"$').Matches[0].Groups[1].Value })
+                Versions  = @('core', 'packs/github' | ForEach-Object { (Select-String -LiteralPath ([IO.Path]::Combine($Root, $_, 'apm.yml')) -Pattern '^version: "(.*)"$').Matches[0].Groups[1].Value })
                 Left      = @(Get-ChildItem -LiteralPath (Join-Path $Root 'changelog.d') -File | ForEach-Object Name)
             }
         }
@@ -50,7 +54,7 @@ Describe 'Build-ReleaseEntry' -Tag '#190' {
     }
 
     It 'writes a new entry after a released heading, with the highest part, every item in issue order and the steps' {
-        $root = New-Repo -Changelog $script:Released -Fragments @{ '43.md' = $script:Feature; '42.md' = $script:Fix }
+        $root = Initialize-ReleaseRepo -Changelog $script:Released -Fragments @{ '43.md' = $script:Feature; '42.md' = $script:Fix }
 
         $r = Invoke-Tool $root
 
@@ -66,7 +70,7 @@ Describe 'Build-ReleaseEntry' -Tag '#190' {
         @{ Part = 'Y'; Expected = '2.1.0' }
         @{ Part = 'X'; Expected = '3.0.0' }
     ) {
-        $root = New-Repo -Changelog $script:Released -Fragments @{ '42.md' = "Raises $Part, because of a reason.`n`n- A note (#42).`n" }
+        $root = Initialize-ReleaseRepo -Changelog $script:Released -Fragments @{ '42.md' = "Raises $Part, because of a reason.`n`n- A note (#42).`n" }
 
         $r = Invoke-Tool $root
 
@@ -77,7 +81,7 @@ Describe 'Build-ReleaseEntry' -Tag '#190' {
 
     It 'adds to the open entry when the newest heading has no tag, and raises its version for a higher part' {
         $open = "# Changelog`n`n## v2.0.1 - 2026-12-20`n`nThis release raises Z, because it fixes a gate.`n`n- A gate reads the right file (#42).`n`n## v2.0.0 - 2026-12-01`n`nThis release raises X, because it is a complete overhaul.`n"
-        $root = New-Repo -Changelog $open -Version '2.0.1' -Fragments @{ '43.md' = $script:Feature }
+        $root = Initialize-ReleaseRepo -Changelog $open -Version '2.0.1' -Fragments @{ '43.md' = $script:Feature }
 
         $r = Invoke-Tool $root
 
@@ -91,7 +95,7 @@ Describe 'Build-ReleaseEntry' -Tag '#190' {
     It 'keeps the version and the reason of the open entry when a fragment raises a lower part, and joins the steps' {
         $open = "# Changelog`n`n## v2.1.0 - 2026-12-20`n`nThis release raises Y, because it adds a tool.`n`n- A new tool (#43).`n`nWhat a consumer does when it takes this release:`n`n- Run the new tool once.`n`n## v2.0.0 - 2026-12-01`n`nThis release raises X, because it is a complete overhaul.`n"
         $fix = "Raises Z, because it fixes a gate.`n`n- A gate reads the right file (#44).`n`nWhat a consumer does when it takes this release:`n`n- Run the gate again.`n"
-        $root = New-Repo -Changelog $open -Version '2.1.0' -Fragments @{ '44.md' = $fix }
+        $root = Initialize-ReleaseRepo -Changelog $open -Version '2.1.0' -Fragments @{ '44.md' = $fix }
 
         $r = Invoke-Tool $root
 
@@ -101,7 +105,7 @@ Describe 'Build-ReleaseEntry' -Tag '#190' {
     }
 
     It 'stops and changes nothing when changelog.d holds no fragment' {
-        $root = New-Repo -Changelog $script:Released
+        $root = Initialize-ReleaseRepo -Changelog $script:Released
 
         $r = Invoke-Tool $root
 
@@ -112,7 +116,7 @@ Describe 'Build-ReleaseEntry' -Tag '#190' {
     }
 
     It 'stops and changes nothing when a fragment breaks the format' {
-        $root = New-Repo -Changelog $script:Released -Fragments @{ '42.md' = $script:Fix; '43.md' = "- A note with no reason (#43).`n" }
+        $root = Initialize-ReleaseRepo -Changelog $script:Released -Fragments @{ '42.md' = $script:Fix; '43.md' = "- A note with no reason (#43).`n" }
 
         $r = Invoke-Tool $root
 

@@ -276,7 +276,9 @@ function Invoke-PackageTest {
 function Get-PreviousRelease {
     $newest = [regex]::Match((Get-Content -LiteralPath (Join-Path $RepoRoot 'CHANGELOG.md') -Raw), '(?m)^## v(\d+\.\d+\.\d+) ').Groups[1].Value
     if (-not $newest) { return $null }
-    $older = @(git -C $RepoRoot tag -l 'v*' | Where-Object { $_ -match '^v\d+\.\d+\.\d+$' -and [version]$_.Substring(1) -le [version]$newest })
+    $tags = @(git -C $RepoRoot tag -l 'v*')
+    if ($LASTEXITCODE -ne 0) { throw "git could not list the tags of $RepoRoot (exit $LASTEXITCODE)." }
+    $older = @($tags | Where-Object { $_ -match '^v\d+\.\d+\.\d+$' -and [version]$_.Substring(1) -le [version]$newest })
     return ($older | Sort-Object { [version]$_.Substring(1) } | Select-Object -Last 1)
 }
 

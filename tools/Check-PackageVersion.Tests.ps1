@@ -160,21 +160,25 @@ Describe 'Check-PackageVersion' {
             function Add-Fragment {
                 param([string]$Root, [string]$Name, [string]$Text)
                 New-Item -ItemType Directory -Path (Join-Path $Root 'changelog.d') -Force | Out-Null
-                Set-Content -LiteralPath (Join-Path $Root 'changelog.d' $Name) -Value $Text
+                Set-Content -LiteralPath ([IO.Path]::Combine($Root, 'changelog.d', $Name)) -Value $Text
             }
 
-            function Set-Tag {
+            function Add-Tag {
                 param([string]$Root, [string[]]$Tags)
                 & git -C $Root init --quiet
+                if ($LASTEXITCODE -ne 0) { throw 'git could not start the test repository' }
                 & git -C $Root -c user.name=t -c user.email=t@example.org commit --quiet --allow-empty -m 'Start for #1'
-                foreach ($tag in $Tags) { & git -C $Root tag $tag }
-                if ($LASTEXITCODE -ne 0) { throw 'git could not tag the test repository' }
+                if ($LASTEXITCODE -ne 0) { throw 'git could not commit in the test repository' }
+                foreach ($tag in $Tags) {
+                    & git -C $Root tag $tag
+                    if ($LASTEXITCODE -ne 0) { throw "git could not tag $tag" }
+                }
             }
         }
 
         It 'passes a fragment in the format, after the newest heading got its tag' {
             $root = New-Repo
-            Set-Tag -Root $root -Tags 'v1.5.0', 'v2.0.0'
+            Add-Tag -Root $root -Tags 'v1.5.0', 'v2.0.0'
             Add-Fragment -Root $root -Name '42.md' -Text "Raises Z, because it fixes a gate.`n`n- A gate reads the right file (#42).`n"
             Add-Fragment -Root $root -Name 'README.md' -Text 'How to write a fragment.'
 
@@ -191,7 +195,7 @@ Describe 'Check-PackageVersion' {
             @{ Case = 'with a wrong consumer heading'; Name = '42.md'; Text = "Raises Y, because it adds a step.`n`n- A note.`n`nWhat a consumer does: run it.`n"; Expected = '42\.md:5  not the fixed heading' }
         ) {
             $root = New-Repo
-            Set-Tag -Root $root -Tags 'v2.0.0'
+            Add-Tag -Root $root -Tags 'v2.0.0'
             Add-Fragment -Root $root -Name $Name -Text $Text
 
             $r = Invoke-Gate $root
@@ -203,7 +207,7 @@ Describe 'Check-PackageVersion' {
 
         It 'fails a fragment that is left while the newest heading has no tag, because it would miss that release' {
             $root = New-Repo
-            Set-Tag -Root $root -Tags 'v1.5.0'
+            Add-Tag -Root $root -Tags 'v1.5.0'
             Add-Fragment -Root $root -Name '42.md' -Text "Raises Z, because it fixes a gate.`n`n- A note (#42).`n"
 
             $r = Invoke-Gate $root
