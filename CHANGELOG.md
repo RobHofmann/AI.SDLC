@@ -28,7 +28,7 @@ This release raises Y, because `Test-TreeTested.ps1` gets the new parameter `-St
   so a run no longer shows a Node.js 20 warning for them (#186).
 - The pull request build of AI.SDLC runs core in seven shares and the six test consumers in four jobs,
   so it still holds 20 jobs at a time. `Deny-IncompletePush.Tests.ps1` and `Invoke-Preflight.Tests.ps1`
-  split their top-level blocks over the core shares through the new test helper `TestShareHarness.psm1`.
+  split their top-level blocks over the core shares through the new test helper `ShareTestHarness.psm1`.
   The tests of `Test-TreeTested.ps1` no longer give PSScriptAnalyzer warnings (#186).
 
 What a consumer does when it takes this release:

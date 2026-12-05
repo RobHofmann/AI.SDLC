@@ -4,7 +4,7 @@ BeforeAll { $script:ScriptFolder = $PSScriptRoot -replace '(?<=[\\/])tests(?=[\\
 BeforeDiscovery {
     # The pull request build runs this slow file in every core share (-SplitFile) and sets AISDLC_TEST_SHARD.
     # Then each share runs only its own top-level blocks, so together the shares run each block once (#186).
-    Import-Module ([IO.Path]::Combine($PSScriptRoot, '..', '..', 'ai-sdlc-gates', 'scripts', 'TestShareHarness.psm1')) -Force
+    Import-Module ([IO.Path]::Combine($PSScriptRoot, '..', '..', 'ai-sdlc-gates', 'scripts', 'ShareTestHarness.psm1')) -Force
 }
 
 Describe 'Deny-IncompletePush' {

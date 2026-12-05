@@ -162,7 +162,7 @@ Describe 'the pull request workflow of AI.SDLC' -Skip:(-not (Get-Module -ListAva
         $run[0].run | Should -Match '-SplitFile Deny-IncompletePush\.Tests\.ps1,Invoke-Preflight\.Tests\.ps1 '
         foreach ($file in 'core/tests/skills/ai-sdlc-hooks/scripts/Deny-IncompletePush.Tests.ps1', 'core/tests/skills/ai-sdlc-gates/scripts/Invoke-Preflight.Tests.ps1') {
             $text = Get-Content -LiteralPath (Join-Path $script:Root $file) -Raw
-            $text | Should -Match 'TestShareHarness\.psm1' -Because "$file reads AISDLC_TEST_SHARD through the harness"
+            $text | Should -Match 'ShareTestHarness\.psm1' -Because "$file reads AISDLC_TEST_SHARD through the harness"
             $text | Should -Match 'Test-InTestShare' -Because "$file runs only the blocks of its share"
         }
     }

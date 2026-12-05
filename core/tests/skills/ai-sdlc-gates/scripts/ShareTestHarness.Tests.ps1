@@ -2,7 +2,7 @@
 
 Describe 'Test-InTestShare' {
     BeforeAll {
-        Import-Module (Join-Path $PSScriptRoot 'TestShareHarness.psm1') -Force
+        Import-Module (Join-Path $PSScriptRoot 'ShareTestHarness.psm1') -Force
     }
 
     It 'runs every part when no share is set, as in a local run' {
@@ -24,7 +24,7 @@ Describe 'Test-InTestShare' {
     }
 
     It 'numbers the parts in the order it is asked, when no part is given' -Tag '#186' {
-        Import-Module (Join-Path $PSScriptRoot 'TestShareHarness.psm1') -Force
+        Import-Module (Join-Path $PSScriptRoot 'ShareTestHarness.psm1') -Force
         @(1..4 | ForEach-Object { Test-InTestShare -Shard '2/2' }) | Should -Be @($false, $true, $false, $true)
     }
 

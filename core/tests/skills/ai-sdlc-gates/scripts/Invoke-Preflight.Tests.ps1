@@ -5,7 +5,7 @@ BeforeAll { $script:ScriptFolder = $PSScriptRoot -replace '(?<=[\\/])tests(?=[\\
 BeforeDiscovery {
     # The pull request build runs this slow file in every core share (-SplitFile) and sets AISDLC_TEST_SHARD.
     # Then each share runs only its own top-level blocks, so together the shares run each block once (#186).
-    Import-Module (Join-Path $PSScriptRoot 'TestShareHarness.psm1') -Force
+    Import-Module (Join-Path $PSScriptRoot 'ShareTestHarness.psm1') -Force
 }
 
 Describe 'Invoke-Preflight' {
