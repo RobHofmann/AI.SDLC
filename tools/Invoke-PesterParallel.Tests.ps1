@@ -271,6 +271,66 @@ Describe 'Invoke-PesterParallel' {
             $first.Order | Should -Be @('c', 'a') -Because 'share 1 holds the first and third file of the alphabetical list, slowest first'
             $second.Order | Should -Be @('b')
         }
+
+        Context 'a weight list that deals the files to the shares (#175)' {
+            BeforeAll {
+                function Set-Weights {
+                    param($Tree, [hashtable]$Seconds, [double]$Default = 10)
+                    $file = Join-Path $Tree.Root 'weights.json'
+                    @{ defaultSeconds = $Default; seconds = $Seconds } | ConvertTo-Json | Set-Content -LiteralPath $file
+                    return $file
+                }
+
+                function Get-Shares {
+                    param($Tree, [string]$WeightFile, [int]$Shards = 2)
+                    foreach ($share in 1..$Shards) {
+                        , @((Get-Plan -Tree $Tree -Extra @('-Shards', "$Shards", '-Shard', "$share", '-WeightFile', $WeightFile)).Order | Sort-Object)
+                    }
+                }
+            }
+
+            It 'puts the two heaviest files in different shares, where every n-th file would put them together' -Tag '#175' {
+                $tree = New-OrderTree
+                $weights = Set-Weights -Tree $tree -Seconds @{ 't/a.Tests.ps1' = 90; 't/c.Tests.ps1' = 80 } -Default 5
+
+                $shares = Get-Shares -Tree $tree -WeightFile $weights
+
+                $shares[0] | Should -Be @('a')
+                $shares[1] | Should -Be @('b', 'c')
+            }
+
+            It 'runs each file once over the shares, also when the list names a file that does not exist' -Tag '#175' {
+                $tree = New-OrderTree
+                $weights = Set-Weights -Tree $tree -Seconds @{ 't/b.Tests.ps1' = 50; 't/gone.Tests.ps1' = 99 }
+
+                $shares = Get-Shares -Tree $tree -WeightFile $weights -Shards 3
+
+                @($shares | ForEach-Object { $_ } | Sort-Object) | Should -Be @('a', 'b', 'c')
+                @($shares | Where-Object { $_.Count -eq 0 }) | Should -BeNullOrEmpty
+            }
+
+            It 'deals the same shares as every n-th file when no file has a weight' -Tag '#175' {
+                $tree = New-OrderTree
+                $weights = Set-Weights -Tree $tree -Seconds @{}
+
+                $shares = Get-Shares -Tree $tree -WeightFile $weights
+
+                $shares[0] | Should -Be @('a', 'c')
+                $shares[1] | Should -Be @('b')
+            }
+
+            It 'keeps the shares of every n-th file, with a note, when the weight list cannot be read' -Tag '#175' {
+                $tree = New-OrderTree
+                $weights = Join-Path $tree.Root 'weights.json'
+                Set-Content -LiteralPath $weights -Value 'not json {'
+
+                $plan = Get-Plan -Tree $tree -Extra @('-Shards', '2', '-Shard', '1', '-WeightFile', $weights)
+
+                $plan.Code | Should -Be 0 -Because $plan.Output
+                @($plan.Order | Sort-Object) | Should -Be @('a', 'c')
+                $plan.Output | Should -Match 'weights\.json'
+            }
+        }
     }
 
     It 'gives the test processes of one run their own temp folder, and removes it after the run' {

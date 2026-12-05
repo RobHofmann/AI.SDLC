@@ -74,6 +74,9 @@ key must also set `tracker.keyPattern` to push without a prompt.
 - The push hook tests take about half the time (#171). `Deny-IncompletePush.Tests.ps1` runs the
   completeness check in the test process instead of a new pwsh for each push, and one test still runs
   it in a real process. Three test runs that repeated another test are gone.
+- The core Pester shares of the pull request build take about the same time (#175). The runner deals the
+  test files by the weights in `tools/pester-weights.json`, the heaviest first, each to the lightest share.
+  Before, it took every n-th file of the alphabetical list, and one share held five of the slowest files.
 - A waiting pull request comes up to date with main in one command: `tools/Update-PullRequestBranch.ps1`
   (#166). `.gitattributes` merges `CHANGELOG.md` with the union driver, so two pull requests that add a
   line to the same version no longer conflict. The script takes the main side of a conflict in generated
