@@ -86,7 +86,7 @@
         ".claude/skills/ai-sdlc-handbook/references/language.md": "a130ee4aad2e0f32945b1f4d02a1d29f492a2019",
         ".claude/skills/ai-sdlc-handbook/references/layout.md": "009f0148456c3538da0508a1cac7a116d02c992a",
         ".claude/skills/ai-sdlc-handbook/references/node-templates.md": "580c9c92c470a6abbaa0145cc3060ff1a11d247c",
-        ".claude/skills/ai-sdlc-handbook/references/orchestration.md": "d77d03893bd806dd6ec520aa3c8247b7aefe262f",
+        ".claude/skills/ai-sdlc-handbook/references/orchestration.md": "bd9d9cc2042094b872e49391c1f7f7dbcf6ba88b",
         ".claude/skills/ai-sdlc-handbook/references/pattern.md": "a8d6601bc33f8964d0ac616fa13b74381cbd9ee9",
         ".claude/skills/ai-sdlc-handbook/references/personas.md": "40a114737db558ee68471895014cfbdd80d3c5b7",
         ".claude/skills/ai-sdlc-handbook/references/plan.md": "2d9b84ebe8a9c56d9cdbc069a345a3bc0fc11814",
@@ -359,7 +359,7 @@
     "github": {
       "files": {
         ".claude/skills/fix-pr-feedback/SKILL.md": "459a3dd59eb4e46ea20c6928de65bccc7d85a97e",
-        ".claude/skills/github-actions-conventions/SKILL.md": "e7fdb70bb5357e8e9e217e546608342831510a00",
+        ".claude/skills/github-actions-conventions/SKILL.md": "47d7b1c7a738b0adbcfa9943f3cb110d6b82822b",
         ".claude/skills/github-pull-requests/gates.json": "fe5fe0785ae3078b38c9a10ea12f9d290c2f01f8",
         ".claude/skills/github-pull-requests/references/delivery-metrics.md": "355038d329f6dc4e895912ecfc7c5698140a2851",
         ".claude/skills/github-pull-requests/references/pr-path-and-copilot.md": "a62a681ac39ad194dd665fb9251cb98cc2877f32",

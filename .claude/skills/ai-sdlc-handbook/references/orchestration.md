@@ -288,7 +288,7 @@ conflict in the changelog, keep the lines of `main` first. Add the own lines und
 heading, above the consumer steps of that version.
 
 Push one branch at a time. A run of the pull request workflow takes many runners, and an account runs only
-a few jobs at once, so two runs at the same time make each other wait. Push the next branch only after the
+a few jobs at once. So two runs at the same time make each other wait. Push the next branch only after the
 run of the last push has finished, and after the run that a merge to `main` starts. When the person asks
 for one combined change, put the work in one pull request instead of several small ones.
 

@@ -45,9 +45,9 @@ touches, and the pull request build check everything. Three cases still ran the 
 
 ## Decision
 
-- **The local run stays narrow.** When the test runner changes, a changed script has no test, or a change
-  reaches more than 25 test files, `tools/Invoke-PesterParallel.ps1 -Changed` runs the direct tests of
-  the changed files and a fixed sample, not every file. A deleted file no longer makes the tests run in full.
+- **The local run stays narrow.** `tools/Invoke-PesterParallel.ps1 -Changed` then runs the direct tests of
+  the changed files and a fixed sample, not every file. That happens when the test runner changes, when a
+  changed script has no test, or when a change reaches more than 25 test files. A deleted file no longer makes the tests run in full.
 - **A green pre-flight survives a rebase.** `Find-RebasedReceipt` finds a passing receipt whose change has
   the same `git patch-id` as HEAD, on an older main. `Invoke-Preflight.ps1` then leaves the tests out and
   writes the receipt; the gates still run. Main only changes through pull requests with green required
@@ -59,8 +59,9 @@ touches, and the pull request build check everything. Three cases still ran the 
 ## Consequences
 
 - A push waits about a minute on the pre-flight in nearly every case.
-- Some faults show up in the pull request build, about 4 minutes after the push, not before it: a fault
-  that only the full suite finds, and a fault that only shows when the rebased change meets the new main.
+- Some faults show up in the pull request build, about 4 minutes after the push, not before it. These are
+  a fault that only the full suite finds, and a fault that only shows when the rebased change meets the
+  new main.
 - The receipt of the push hook no longer always means that the tests ran on this exact commit. It means
   that they ran on this change, and the pull request build runs them on this commit.
 - A push to main that merged an up-to-date pull request uses about 4 runners instead of 17.
