@@ -51,7 +51,7 @@ jobs:
       tested: ${{ steps.check.outputs.tested }}
       overlap: ${{ steps.check.outputs.step }}
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 1
 
@@ -85,12 +85,12 @@ jobs:
           - { folder: tools, shards: 2, shard: 1 }
           - { folder: tools, shards: 2, shard: 2 }
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 1
 
       - name: "PowerShell modules: restore Pester and powershell-yaml"
-        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.local/share/powershell/Modules
           key: psmodules-${{ runner.os }}-pester-${{ env.PESTER_VERSION }}-yaml-${{ env.POWERSHELL_YAML_VERSION }}
@@ -122,7 +122,7 @@ jobs:
       - name: "Pester: upload the coverage of share ${{ matrix.shard }} of ${{ matrix.folder }}"
         if: ${{ !cancelled() }}
         continue-on-error: true
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-${{ matrix.folder }}-${{ matrix.shard }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/coverage
@@ -144,7 +144,7 @@ jobs:
         shard: [1, 2, 3, 4]
     steps:
       # The decision compares the change with the base branch, so this checkout has the full history.
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
@@ -167,7 +167,7 @@ jobs:
 
       - name: "PowerShell modules: restore Pester and powershell-yaml"
         if: ${{ steps.decide.outputs.run == 'true' }}
-        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.local/share/powershell/Modules
           key: psmodules-${{ runner.os }}-pester-${{ env.PESTER_VERSION }}-yaml-${{ env.POWERSHELL_YAML_VERSION }}
@@ -216,12 +216,12 @@ jobs:
           - { name: platform, fresh: platform, upgrade: platform }
     steps:
       # The upgrade pass needs the release tags, so this checkout has the full history and the tags.
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
       - name: "PowerShell modules: restore Pester and powershell-yaml"
-        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.local/share/powershell/Modules
           key: psmodules-${{ runner.os }}-pester-${{ env.PESTER_VERSION }}-yaml-${{ env.POWERSHELL_YAML_VERSION }}
@@ -264,12 +264,12 @@ jobs:
     if: ${{ !cancelled() && needs.tested-before.outputs.tested != 'true' }}
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
       - name: "PowerShell modules: restore Pester and powershell-yaml"
-        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.local/share/powershell/Modules
           key: psmodules-${{ runner.os }}-pester-${{ env.PESTER_VERSION }}-yaml-${{ env.POWERSHELL_YAML_VERSION }}
