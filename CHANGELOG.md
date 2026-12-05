@@ -74,6 +74,10 @@ key must also set `tracker.keyPattern` to push without a prompt.
 - The push hook tests take about half the time (#171). `Deny-IncompletePush.Tests.ps1` runs the
   completeness check in the test process instead of a new pwsh for each push, and one test still runs
   it in a real process. Three test runs that repeated another test are gone.
+- Three more slow test files spend their time on checks (#174). `Initialize-AiSdlc.Tests.ps1` stubs the
+  two child scripts where a test does not check them. `New-AiSdlcUpdatePullRequest.Tests.ps1` shares one
+  run between tests with the same input. `Check-SharedParts.Tests.ps1` runs the gate once per table,
+  with one folder per row. No assertion is gone.
 - A waiting pull request comes up to date with main in one command: `tools/Update-PullRequestBranch.ps1`
   (#166). `.gitattributes` merges `CHANGELOG.md` with the union driver, so two pull requests that add a
   line to the same version no longer conflict. The script takes the main side of a conflict in generated
