@@ -156,6 +156,17 @@ Describe 'the pull request workflow of AI.SDLC' -Skip:(-not (Get-Module -ListAva
         @($script:Config.repoGates | Where-Object { $_.script -eq 'tools/Invoke-PesterParallel.ps1' }) | Should -BeNullOrEmpty -Because 'the shared job runs the repoGates, so a Pester repoGate would run the tests twice'
     }
 
+    It 'runs core in seven shares, and lets its two slowest files split their blocks over the shares' -Tag '#186' {
+        @(Get-MatrixRow -Job 'pester' | Where-Object { $_.folder -eq 'core' }) | Should -HaveCount 7
+        $run = @(Get-Step 'pester' | Where-Object { $_.run -match 'Invoke-PesterParallel\.ps1' })
+        $run[0].run | Should -Match '-SplitFile Deny-IncompletePush\.Tests\.ps1,Invoke-Preflight\.Tests\.ps1 '
+        foreach ($file in 'core/tests/skills/ai-sdlc-hooks/scripts/Deny-IncompletePush.Tests.ps1', 'core/tests/skills/ai-sdlc-gates/scripts/Invoke-Preflight.Tests.ps1') {
+            $text = Get-Content -LiteralPath (Join-Path $script:Root $file) -Raw
+            $text | Should -Match 'ShareTestHarness\.psm1' -Because "$file reads AISDLC_TEST_SHARD through the harness"
+            $text | Should -Match 'Test-InTestShare' -Because "$file runs only the blocks of its share"
+        }
+    }
+
     It 'uploads the coverage of every Pester share, under a name per share and attempt' {
         $steps = Get-Step 'pester'
         $run = @($steps | Where-Object { $_.run -match 'Invoke-PesterParallel\.ps1' })
@@ -177,7 +188,7 @@ Describe 'the pull request workflow of AI.SDLC' -Skip:(-not (Get-Module -ListAva
         $runs[0].run | Should -Not -Match '-Upgrade'
         $runs[0].run | Should -Match '-Name \$\{\{ matrix\.fresh \}\} ' -Because 'an unquoted list such as bicep-only,setup-script reaches the script as an array'
         $runs[0].Contains('if') | Should -BeFalse
-        $runs[1].run | Should -Match '-Name "\$\{\{ matrix\.upgrade \}\}" -Upgrade '
+        $runs[1].run | Should -Match '-Name \$\{\{ matrix\.upgrade \}\} -Upgrade ' -Because 'a quoted list such as platform,bicep-only reaches the script as one name, which matches no consumer (#186)'
         $runs[1].if | Should -Be '${{ !cancelled() }}' -Because 'the upgrade still runs when the fresh pass fails, so one run shows both'
         foreach ($run in $runs) { $run.run | Should -Match '-PackageTests ConsumerFiles -Ci$' -Because 'the copied tests that only repeat the Pester shares do not run again (#169)' }
         @($steps | Where-Object { $_.run -match 'Install-Apm\.ps1' }) | Should -HaveCount 1
@@ -252,13 +263,13 @@ Describe 'the pull request workflow of AI.SDLC' -Skip:(-not (Get-Module -ListAva
             }
         }
         @($names | Where-Object { $_ -match ',' }) | Should -BeNullOrEmpty
-        @($names).Count | Should -BeLessOrEqual 20 -Because 'a free account runs 20 jobs at a time'
+        @($names | Where-Object { $_ -ne 'Tested before' }).Count | Should -BeLessOrEqual 20 -Because 'a free account runs 20 jobs at a time, and Tested before ends before the other jobs start (#186)'
     }
 
     It 'installs every test consumer under test-consumers/ and the setup script fresh, and upgrades each test consumer' {
         $rows = Get-MatrixRow -Job 'test-consumer'
         $consumers = @(Get-ChildItem -LiteralPath (Join-Path $script:Root 'test-consumers') -Directory | ForEach-Object Name | Sort-Object)
         @($rows | ForEach-Object { $_.fresh -split ',' } | Sort-Object) | Should -Be @(@($consumers) + 'setup-script' | Sort-Object)
-        @($rows | ForEach-Object { $_.upgrade } | Sort-Object) | Should -Be $consumers -Because 'the setup-script consumer has no old version to upgrade from'
+        @($rows | ForEach-Object { $_.upgrade -split ',' } | Sort-Object) | Should -Be $consumers -Because 'the setup-script consumer has no old version to upgrade from'
     }
 }

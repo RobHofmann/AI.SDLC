@@ -4,7 +4,8 @@
 # repository takes the tagged files as they are.
 #
 # The work runs as parallel jobs, because hosted runners start in parallel: the Pester tests split into
-# shares, one job per test consumer and pass, and the shared AI-SDLC job. The run takes as long as its
+# shares, the test consumers in four jobs, and the shared AI-SDLC job. A free account runs 20 jobs at a
+# time; "Tested before" runs alone before the others, so the other 20 fit. The run takes as long as its
 # slowest job. The shared AI-SDLC job runs every gate once: the gates of the core and of each pack, and
 # the repoGates of aisdlc.json. So no other job lists a gate step by hand.
 #
@@ -51,7 +52,7 @@ jobs:
       tested: ${{ steps.check.outputs.tested }}
       overlap: ${{ steps.check.outputs.step }}
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 1
 
@@ -70,27 +71,31 @@ jobs:
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
-      # core holds the most and the slowest test files, so it runs as four shares; packs and tools run
+      # core holds the most and the slowest test files, so it runs as seven shares; packs and tools run
       # as two each. Together the shares of a folder run each test file once (-Shards and -Shard
       # of the runner). GateOverlap.Tests.ps1 runs in its own job, gate-overlap, so the shares leave it
-      # out (#169).
+      # out (#169). The two slowest core files run in every core share and split their contexts over
+      # the shares (-SplitFile), so no single file sets the time of a share (#186).
       matrix:
         include:
-          - { folder: core, shards: 4, shard: 1 }
-          - { folder: core, shards: 4, shard: 2 }
-          - { folder: core, shards: 4, shard: 3 }
-          - { folder: core, shards: 4, shard: 4 }
+          - { folder: core, shards: 7, shard: 1 }
+          - { folder: core, shards: 7, shard: 2 }
+          - { folder: core, shards: 7, shard: 3 }
+          - { folder: core, shards: 7, shard: 4 }
+          - { folder: core, shards: 7, shard: 5 }
+          - { folder: core, shards: 7, shard: 6 }
+          - { folder: core, shards: 7, shard: 7 }
           - { folder: packs, shards: 2, shard: 1 }
           - { folder: packs, shards: 2, shard: 2 }
           - { folder: tools, shards: 2, shard: 1 }
           - { folder: tools, shards: 2, shard: 2 }
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 1
 
       - name: "PowerShell modules: restore Pester and powershell-yaml"
-        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.local/share/powershell/Modules
           key: psmodules-${{ runner.os }}-pester-${{ env.PESTER_VERSION }}-yaml-${{ env.POWERSHELL_YAML_VERSION }}
@@ -115,14 +120,14 @@ jobs:
 
       - name: "Pester: share ${{ matrix.shard }} of ${{ matrix.shards }} of the test files under ${{ matrix.folder }}, each in its own process"
         shell: pwsh
-        run: ./tools/Invoke-PesterParallel.ps1 -RepoRoot "$env:GITHUB_WORKSPACE" -Path "${{ matrix.folder }}" -Shards ${{ matrix.shards }} -Shard ${{ matrix.shard }} -ExcludeFile GateOverlap.Tests.ps1 -PesterVersion "$env:PESTER_VERSION" -CoverageFile "$env:RUNNER_TEMP/coverage/coverage.xml" -Ci
+        run: ./tools/Invoke-PesterParallel.ps1 -RepoRoot "$env:GITHUB_WORKSPACE" -Path "${{ matrix.folder }}" -Shards ${{ matrix.shards }} -Shard ${{ matrix.shard }} -ExcludeFile GateOverlap.Tests.ps1 -SplitFile Deny-IncompletePush.Tests.ps1,Invoke-Preflight.Tests.ps1 -PesterVersion "$env:PESTER_VERSION" -CoverageFile "$env:RUNNER_TEMP/coverage/coverage.xml" -Ci
 
       # The coverage of this share. The run attempt is in the name, because a second attempt cannot
       # upload an artifact name that the first one used.
       - name: "Pester: upload the coverage of share ${{ matrix.shard }} of ${{ matrix.folder }}"
         if: ${{ !cancelled() }}
         continue-on-error: true
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-${{ matrix.folder }}-${{ matrix.shard }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/coverage
@@ -144,7 +149,7 @@ jobs:
         shard: [1, 2, 3, 4]
     steps:
       # The decision compares the change with the base branch, so this checkout has the full history.
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
@@ -167,7 +172,7 @@ jobs:
 
       - name: "PowerShell modules: restore Pester and powershell-yaml"
         if: ${{ steps.decide.outputs.run == 'true' }}
-        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.local/share/powershell/Modules
           key: psmodules-${{ runner.os }}-pester-${{ env.PESTER_VERSION }}-yaml-${{ env.POWERSHELL_YAML_VERSION }}
@@ -204,24 +209,23 @@ jobs:
       fail-fast: false
       # The fresh install and the upgrade of a consumer run in one job: each takes about a minute now
       # that the copied tests run only where they read consumer files (-PackageTests ConsumerFiles,
-      # #169). The setup-script consumer runs in the bicep-only job. No name holds a comma, so the
-      # ruleset script takes the names as one list.
+      # #169). Test-Consumers.ps1 runs the consumers of a job one after the other, so the small ones
+      # share a job and the run keeps a slot for each core share: full and minimal run alone (#186).
+      # No name holds a comma, so the ruleset script takes the names as one list.
       matrix:
         include:
-          - { name: "bicep-only and setup-script", fresh: "bicep-only,setup-script", upgrade: bicep-only }
-          - { name: blazor-only, fresh: blazor-only, upgrade: blazor-only }
+          - { name: "blazor-only and javascript-only", fresh: "blazor-only,javascript-only", upgrade: "blazor-only,javascript-only" }
           - { name: full, fresh: full, upgrade: full }
-          - { name: javascript-only, fresh: javascript-only, upgrade: javascript-only }
           - { name: minimal, fresh: minimal, upgrade: minimal }
-          - { name: platform, fresh: platform, upgrade: platform }
+          - { name: "platform with bicep-only and setup-script", fresh: "platform,bicep-only,setup-script", upgrade: "platform,bicep-only" }
     steps:
       # The upgrade pass needs the release tags, so this checkout has the full history and the tags.
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
       - name: "PowerShell modules: restore Pester and powershell-yaml"
-        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.local/share/powershell/Modules
           key: psmodules-${{ runner.os }}-pester-${{ env.PESTER_VERSION }}-yaml-${{ env.POWERSHELL_YAML_VERSION }}
@@ -256,7 +260,7 @@ jobs:
       - name: "Test consumer ${{ matrix.name }}: upgrade from the previous release with its own Update-AiSdlc.ps1"
         if: ${{ !cancelled() }}
         shell: pwsh
-        run: ./tools/Test-Consumers.ps1 -RepoRoot "$env:GITHUB_WORKSPACE" -Name "${{ matrix.upgrade }}" -Upgrade -PackageTests ConsumerFiles -Ci
+        run: ./tools/Test-Consumers.ps1 -RepoRoot "$env:GITHUB_WORKSPACE" -Name ${{ matrix.upgrade }} -Upgrade -PackageTests ConsumerFiles -Ci
 
   ai-sdlc:
     name: "AI-SDLC gates"
@@ -264,12 +268,12 @@ jobs:
     if: ${{ !cancelled() && needs.tested-before.outputs.tested != 'true' }}
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
       - name: "PowerShell modules: restore Pester and powershell-yaml"
-        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.local/share/powershell/Modules
           key: psmodules-${{ runner.os }}-pester-${{ env.PESTER_VERSION }}-yaml-${{ env.POWERSHELL_YAML_VERSION }}

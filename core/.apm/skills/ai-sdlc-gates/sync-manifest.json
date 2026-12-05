@@ -571,6 +571,8 @@
     "Set-BranchRuleset.Tests.ps1",
     "Set-SonarMcpToken.Tests.ps1",
     "SharedWiring.Tests.ps1",
+    "ShareTestHarness.psm1",
+    "ShareTestHarness.Tests.ps1",
     "SonarMcpToken.Tests.ps1",
     "StoryMoveGh.Tests.ps1",
     "StoryTemplate.Tests.ps1",

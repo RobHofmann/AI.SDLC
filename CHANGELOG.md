@@ -22,6 +22,19 @@ This release raises Y, because `Test-TreeTested.ps1` gets the new parameter `-St
 - The push hook `Deny-IncompletePush.ps1` no longer counts `sort` and `uniq` as commands that only read.
   The Unix `sort` can start a program or write a file, and `uniq` writes its second file name. So a
   command with them that names a push now gets the normal push check. `Sort-Object` stays allowed (#185).
+- The workflow templates that `Add-AiSdlcConsumer.ps1` writes, and the pull request build of AI.SDLC,
+  pin `actions/checkout` v7.0.1, `actions/cache` v6.1.0, `actions/upload-artifact` v7.0.2,
+  `actions/setup-dotnet` v6.1.0 and `actions/create-github-app-token` v3.4.0. These run on Node.js 24,
+  so a run no longer shows a Node.js 20 warning for them (#186).
+- The pull request build of AI.SDLC runs core in seven shares and the six test consumers in four jobs,
+  so it still holds 20 jobs at a time. `Deny-IncompletePush.Tests.ps1` and `Invoke-Preflight.Tests.ps1`
+  split their top-level blocks over the core shares through the new test helper `ShareTestHarness.psm1`.
+  The tests of `Test-TreeTested.ps1` no longer give PSScriptAnalyzer warnings (#186).
+
+What a consumer does when it takes this release:
+
+- Optional: pin the same action versions in your own workflow files, to clear the Node.js 20 warnings.
+
 ## v2.5.0 - 2026-12-04
 
 This release raises Y, because it adds a tool that says when a release needs the skill routing evals,

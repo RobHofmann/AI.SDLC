@@ -2,6 +2,12 @@
 
 BeforeAll { $script:ScriptFolder = $PSScriptRoot -replace '(?<=[\\/])tests(?=[\\/]skills[\\/][^\\/]+[\\/]scripts$)', '.apm' }
 
+BeforeDiscovery {
+    # The pull request build runs this slow file in every core share (-SplitFile) and sets AISDLC_TEST_SHARD.
+    # Then each share runs only its own top-level blocks, so together the shares run each block once (#186).
+    Import-Module (Join-Path $PSScriptRoot 'ShareTestHarness.psm1') -Force
+}
+
 Describe 'Invoke-Preflight' {
     BeforeAll {
         # These tests describe a local run. The pull request workflow sets GITHUB_ACTIONS, which turns on the
@@ -89,7 +95,7 @@ Describe 'Invoke-Preflight' {
         foreach ($dir in $script:Made) { Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction SilentlyContinue }
     }
 
-    It 'runs the gates without the shared self-tests, passes, and writes a receipt for the tree of HEAD' {
+    It 'runs the gates without the shared self-tests, passes, and writes a receipt for the tree of HEAD' -Skip:(-not (Test-InTestShare)) {
         $root = New-PreflightRepo
 
         $r = Invoke-Preflight -Root $root
@@ -102,7 +108,7 @@ Describe 'Invoke-Preflight' {
         (Get-Content -LiteralPath $r.Receipts[0].FullName -Raw | ConvertFrom-Json).Status | Should -Be 'PASS'
     }
 
-    It 'fails and writes no receipt when a gate fails' {
+    It 'fails and writes no receipt when a gate fails' -Skip:(-not (Test-InTestShare)) {
         $root = New-PreflightRepo -GatesExit 1
 
         $r = Invoke-Preflight -Root $root
@@ -111,7 +117,7 @@ Describe 'Invoke-Preflight' {
         $r.Receipts | Should -HaveCount 0
     }
 
-    It 'passes but writes no receipt with -SkipTests' {
+    It 'passes but writes no receipt with -SkipTests' -Skip:(-not (Test-InTestShare)) {
         $root = New-PreflightRepo
 
         $r = Invoke-Preflight -Root $root -Options @{ SkipTests = $true }
@@ -120,7 +126,7 @@ Describe 'Invoke-Preflight' {
         $r.Receipts | Should -HaveCount 0
     }
 
-    It 'passes but writes no receipt when a tracked file has uncommitted changes' {
+    It 'passes but writes no receipt when a tracked file has uncommitted changes' -Skip:(-not (Test-InTestShare)) {
         $root = New-PreflightRepo
         Set-Content -LiteralPath (Join-Path $root 'aisdlc.json') -Value '{ "repository": "changed" }'
 
@@ -130,7 +136,7 @@ Describe 'Invoke-Preflight' {
         $r.Receipts | Should -HaveCount 0
     }
 
-    Context 'the preflight of a pack' {
+    Context 'the preflight of a pack' -Skip:(-not (Test-InTestShare)) {
         BeforeAll {
             $script:PackManifest = '{ "package": "demo", "preflight": "scripts/Invoke-DemoPreflight.ps1", "gates": [] }'
         }
@@ -215,7 +221,7 @@ Describe 'Invoke-Preflight' {
         }
     }
 
-    Context 'the test command of the repository' {
+    Context 'the test command of the repository' -Skip:(-not (Test-InTestShare)) {
         BeforeAll {
             function New-TestCommandRepo {
                 param([int]$Exit)
@@ -355,7 +361,7 @@ Describe 'Invoke-Preflight' {
         }
     }
 
-    Context 'the security scanners' {
+    Context 'the security scanners' -Skip:(-not (Test-InTestShare)) {
         It 'names no CI scanner job, because no shipped pipeline runs these scanners' {
             Mock Get-Command { $null } -ParameterFilter { $Name -in 'trivy', 'checkov', 'semgrep', 'docker' }
             $pattern = 'MicrosoftSecurityDevOps|main-only in CI|semgrep ci|SEMGREP_APP_TOKEN'
@@ -369,7 +375,7 @@ Describe 'Invoke-Preflight' {
         }
     }
 
-    Context 'the secret scan' {
+    Context 'the secret scan' -Skip:(-not (Test-InTestShare)) {
         It 'fails the run and writes no receipt when gitleaks finds a secret outside the baseline' {
             $global:PreflightTest.Findings = 2
             $global:PreflightTest.Exit = 1
