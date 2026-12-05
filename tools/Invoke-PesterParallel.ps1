@@ -64,13 +64,21 @@
     line is covered when a test file of this run ran it. A script that a test starts in a child pwsh is
     not measured.
 
+.PARAMETER WeightFile
+    The committed weight list that cuts the shares of -Shards: JSON with defaultSeconds and seconds, a map
+    of test file paths (relative to the repository root) to their seconds in a CI run. Defaults to
+    tools/pester-weights.json. The runner deals the heaviest file first, each to the share with the least
+    weight so far, so the shares take about the same time. A file the list does not name weighs
+    defaultSeconds, and a file the list names that does not exist is ignored. A stale list only costs
+    balance: the shares still run each file once.
+
 .PARAMETER TimingFile
     Where the run keeps the time each test file took, as JSON. Defaults to temp/pester-times.json under
     the repository root, which git ignores. The run starts the slowest files of the last run first, so
     a slow file does not start last and make the run longer. A file the timing file does not list
     starts before the known ones, in alphabetical order. Without the file, or with a file it cannot
-    read, the order is alphabetical. The shares of -Shards are cut from the alphabetical list first, so
-    the order never moves a file to another share.
+    read, the order is alphabetical. The shares of -Shards are cut by the committed weight list
+    (-WeightFile), never by the timing file, so the local order never moves a file to another share.
 
 .PARAMETER Changed
     Run only the test files that the change can reach, against -Base, with the working tree and new
@@ -130,6 +138,7 @@ param(
     [string[]]$ExcludeFile = @(),
     [string]$CoverageFile,
     [string]$TimingFile,
+    [string]$WeightFile = (Join-Path $PSScriptRoot 'pester-weights.json'),
     [switch]$Changed,
     [switch]$ChangedOutsideCi,
     [string]$Base,
@@ -249,7 +258,35 @@ if ($ExcludeFile) { $all = @($all | Where-Object { (Split-Path -Leaf $_) -notin 
 $isSplit = { param($f) (Split-Path -Leaf $f) -in $SplitFile }
 $split = @($all | Where-Object { & $isSplit $_ })
 $shared = @($all | Where-Object { -not (& $isSplit $_) })
-$files = @($split) + @(for ($i = $Shard - 1; $i -lt $shared.Count; $i += $Shards) { $shared[$i] })
+# The shares come from the weight list: the heaviest file first, each to the share with the least weight
+# so far, ties to the lower share. Every machine cuts the same shares, so together they run each file
+# once. A file the list does not name weighs defaultSeconds; with no usable list every file weighs the
+# same, which deals every n-th file of the alphabetical list, as before (#175).
+$weight = @{}
+$defaultWeight = 10.0
+if ($Shards -gt 1 -and $WeightFile -and (Test-Path -LiteralPath $WeightFile -PathType Leaf)) {
+    try {
+        $list = Get-Content -LiteralPath $WeightFile -Raw | ConvertFrom-Json -AsHashtable -ErrorAction Stop
+        if ($list['defaultSeconds']) { $defaultWeight = [double]$list['defaultSeconds'] }
+        if ($list['seconds'] -is [hashtable]) { foreach ($key in $list['seconds'].Keys) { $weight[$key.Replace('\', '/')] = [double]$list['seconds'][$key] } }
+    }
+    catch {
+        $weight = @{}
+        $defaultWeight = 10.0
+        Write-Host "The weight list $WeightFile cannot be read, so the shares take every n-th file." -ForegroundColor Yellow
+    }
+}
+$weightOf = { param($f) $key = [IO.Path]::GetRelativePath($RepoRoot, $f).Replace('\', '/'); if ($weight.ContainsKey($key)) { $weight[$key] } else { $defaultWeight } }
+$load = [double[]]::new($Shards)
+$dealt = @(for ($i = 0; $i -lt $Shards; $i++) { , [System.Collections.Generic.List[string]]::new() })
+$ordered = @($shared | ForEach-Object { [pscustomobject]@{ File = $_; Weight = (& $weightOf $_); Index = [array]::IndexOf($shared, $_) } } | Sort-Object -Property @{ Expression = 'Weight'; Descending = $true }, @{ Expression = 'Index' })
+foreach ($item in $ordered) {
+    $target = 0
+    for ($i = 1; $i -lt $Shards; $i++) { if ($load[$i] -lt $load[$target]) { $target = $i } }
+    $load[$target] += $item.Weight
+    $dealt[$target].Add($item.File)
+}
+$files = @($split) + @($shared | Where-Object { $dealt[$Shard - 1].Contains($_) })
 $shareValue = if ($Shards -gt 1) { "$Shard/$Shards" } else { '' }
 if ($files.Count -eq 0) {
     $message = "No test file found under $($Path -join ', ')."
