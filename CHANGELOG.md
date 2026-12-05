@@ -77,6 +77,10 @@ key must also set `tracker.keyPattern` to push without a prompt.
 - The core Pester shares of the pull request build take about the same time (#175). The runner deals the
   test files by the weights in `tools/pester-weights.json`, the heaviest first, each to the lightest share.
   Before, it took every n-th file of the alphabetical list, and one share held five of the slowest files.
+- Three more slow test files spend their time on checks (#174). `Initialize-AiSdlc.Tests.ps1` stubs the
+  two child scripts where a test does not check them. `New-AiSdlcUpdatePullRequest.Tests.ps1` shares one
+  run between tests with the same input. `Check-SharedParts.Tests.ps1` runs the gate once per table,
+  with one folder per row. No assertion is gone.
 - A waiting pull request comes up to date with main in one command: `tools/Update-PullRequestBranch.ps1`
   (#166). `.gitattributes` merges `CHANGELOG.md` with the union driver, so two pull requests that add a
   line to the same version no longer conflict. The script takes the main side of a conflict in generated
