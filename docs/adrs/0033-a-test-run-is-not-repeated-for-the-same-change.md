@@ -54,8 +54,8 @@ touches, and the pull request build check everything. Three cases still ran the 
   checks, so the commits a rebase brings in have passed CI.
 - **A push to main does not test a tested tree again.** `Test-TreeTested.ps1` (github pack) finds a passing
   pull request run of the same tree, and the workflow then skips its test and gate jobs. A run from a fork
-  does not count. The "Gate overlap" jobs skip only when that run also ran the overlap step and it passed
-  in every share (#183). A pull request that left the overlap test out still gets it on main, as #169 set.
+  does not count. The "Gate overlap" jobs skip only when that run also ran their test step, and it passed
+  in every share (#183). A pull request that left that test out still gets it on main, as #169 set.
 
 ## Consequences
 
