@@ -104,7 +104,7 @@
         ".claude/skills/ai-sdlc-hooks/githooks/pre-push": "767831e0f4824635f115053e62e19b9fe5b2c402",
         ".claude/skills/ai-sdlc-hooks/scripts/AiSdlcSetup.ps1": "7df90b47b7d85f064510734687cac1c52e8fc06d",
         ".claude/skills/ai-sdlc-hooks/scripts/Deny-AgentMerge.ps1": "2c6399ea8183749f1e75700ec5b5db13d86601a6",
-        ".claude/skills/ai-sdlc-hooks/scripts/Deny-IncompletePush.ps1": "8b6ee4b456985354e50d859e817562aaeba0e99d",
+        ".claude/skills/ai-sdlc-hooks/scripts/Deny-IncompletePush.ps1": "df60813a8ce3521d1c7cb09190cdf33e9cb754af",
         ".claude/skills/ai-sdlc-hooks/scripts/Deny-SharedFileEdit.ps1": "b0e195680d8ac7e42ede5467ef48d8b0da37c363",
         ".claude/skills/ai-sdlc-hooks/scripts/Find-RetiredSkillNames.ps1": "0fbee4d36100521520ebf37056a5f002e1f6e727",
         ".claude/skills/ai-sdlc-hooks/scripts/HookPayload.psm1": "f064219e5c4f7cc0820d5609e8abf883e332df80",
@@ -359,7 +359,7 @@
     "github": {
       "files": {
         ".claude/skills/fix-pr-feedback/SKILL.md": "459a3dd59eb4e46ea20c6928de65bccc7d85a97e",
-        ".claude/skills/github-actions-conventions/SKILL.md": "47d7b1c7a738b0adbcfa9943f3cb110d6b82822b",
+        ".claude/skills/github-actions-conventions/SKILL.md": "7eff58974b20273d7f16703b9dc54e2c95b4b86b",
         ".claude/skills/github-pull-requests/gates.json": "fe5fe0785ae3078b38c9a10ea12f9d290c2f01f8",
         ".claude/skills/github-pull-requests/references/delivery-metrics.md": "355038d329f6dc4e895912ecfc7c5698140a2851",
         ".claude/skills/github-pull-requests/references/pr-path-and-copilot.md": "a62a681ac39ad194dd665fb9251cb98cc2877f32",
@@ -372,7 +372,7 @@
         ".claude/skills/github-pull-requests/scripts/Reply-PullRequestThread.ps1": "f6d653263678cc816344bd20a3d932aa5b59994f",
         ".claude/skills/github-pull-requests/scripts/Request-CopilotReview.ps1": "78982555fab9204ce18564bfd5e36f3ecbba763b",
         ".claude/skills/github-pull-requests/scripts/Set-BranchRuleset.ps1": "1f88b0264f30c0bf31353c1ad686e3f8c1a80a4c",
-        ".claude/skills/github-pull-requests/scripts/Test-TreeTested.ps1": "9bc353bd918fe6f62b30520e8b3ec87b19ef9fc0",
+        ".claude/skills/github-pull-requests/scripts/Test-TreeTested.ps1": "bae7964b980639f162f4d4c83a15ec66726be2b3",
         ".claude/skills/github-pull-requests/scripts/Update-PullRequest.ps1": "71a437900fbe2aa93e637d03d8f1efdf3842dad2",
         ".claude/skills/github-pull-requests/scripts/Wait-WorkflowRun.ps1": "27fd4ca10468eb3fecd2580f2f1e493fd115ae9d",
         ".claude/skills/github-pull-requests/SKILL.md": "ccc29bb3ed01c681590879a74b9614c9f627dfe7",

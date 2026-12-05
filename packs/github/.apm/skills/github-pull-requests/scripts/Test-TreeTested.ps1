@@ -14,6 +14,10 @@
     always exits 0. A run from a fork does not count, because a fork runs its own copy of the workflow.
     When gh cannot read the runs, it writes tested=false, so the whole run goes ahead.
 
+    With -Step it also writes step=true or step=false. It says step=true only when such a run has a
+    step whose name starts with -Step, and that step passed in every job that has it. A job can pass
+    while it skips its main step, so a passing run alone does not prove that the step ran.
+
 .PARAMETER Workflow
     The workflow file name, such as pr.yml.
 
@@ -28,6 +32,10 @@
 
 .PARAMETER OutputFile
     The file that gets the tested=... line, usually GITHUB_OUTPUT. Without it the line is only printed.
+
+.PARAMETER Step
+    Optional. The start of a step name, such as "Gate overlap: share". The script then also writes
+    step=true when a passing run of the same tree ran that step and it passed in every job that has it.
 
 .PARAMETER Limit
     How many recent passing pull request runs to read. Defaults to 30.
@@ -45,6 +53,7 @@ param(
     [string]$Repository = $env:GITHUB_REPOSITORY,
     [string]$RepoRoot = (Get-Location).Path,
     [string]$OutputFile,
+    [string]$Step,
     [ValidateRange(1, 100)][int]$Limit = 30,
     [scriptblock]$Invoker
 )
@@ -53,32 +62,51 @@ $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot 'PullRequestDescription.psm1') -Force
 
 function Write-Answer {
-    param([bool]$Tested)
-    $line = "tested=$($Tested.ToString().ToLowerInvariant())"
-    Write-Host $line
-    if ($OutputFile) { Add-Content -LiteralPath $OutputFile -Value $line }
+    param([bool]$Tested, [bool]$StepRan)
+    $lines = @("tested=$($Tested.ToString().ToLowerInvariant())")
+    if ($Step) { $lines += "step=$($StepRan.ToString().ToLowerInvariant())" }
+    foreach ($line in $lines) {
+        Write-Host $line
+        if ($OutputFile) { Add-Content -LiteralPath $OutputFile -Value $line }
+    }
+}
+
+function Test-StepPassed {
+    param([object]$Run)
+    $jobs = @((Invoke-GitHubCli -Arguments @('api', "repos/$Repository/actions/runs/$($Run.id)/jobs?per_page=100") -Invoker $Invoker | ConvertFrom-Json).jobs)
+    $found = @(foreach ($job in $jobs) { @($job.steps) | Where-Object { [string]$_.name -like "$Step*" } })
+    $found.Count -gt 0 -and @($found | Where-Object { [string]$_.conclusion -ne 'success' }).Count -eq 0
 }
 
 if (-not $Tree) {
     $Tree = "$(git -C $RepoRoot rev-parse 'HEAD^{tree}' 2>$null)".Trim()
-    if ($LASTEXITCODE -ne 0 -or -not $Tree) { Write-Host 'git cannot read the tree of HEAD, so the whole run goes ahead.'; $global:LASTEXITCODE = 0; Write-Answer -Tested $false; exit 0 }
+    if ($LASTEXITCODE -ne 0 -or -not $Tree) { Write-Host 'git cannot read the tree of HEAD, so the whole run goes ahead.'; $global:LASTEXITCODE = 0; Write-Answer -Tested $false -StepRan $false; exit 0 }
 }
 
+$tested = $false
+$stepRan = $false
 try {
     $runs = @((Invoke-GitHubCli -Arguments @('api', "repos/$Repository/actions/workflows/$Workflow/runs?event=pull_request&status=success&per_page=$Limit") -Invoker $Invoker | ConvertFrom-Json).workflow_runs)
     foreach ($run in $runs) {
         if ([string]$run.head_repository.full_name -ne $Repository) { continue }
         $commit = Invoke-GitHubCli -Arguments @('api', "repos/$Repository/git/commits/$($run.head_sha)") -Invoker $Invoker | ConvertFrom-Json
-        if ([string]$commit.tree.sha -eq $Tree) {
-            Write-Host "Tree $Tree passed run $($run.id) of $Workflow on the pull request branch $($run.head_branch), so this run skips the jobs that would test it again."
-            Write-Answer -Tested $true
-            exit 0
+        if ([string]$commit.tree.sha -ne $Tree) { continue }
+        if (-not $tested) { Write-Host "Tree $Tree passed run $($run.id) of $Workflow on the pull request branch $($run.head_branch), so this run skips the jobs that would test it again." }
+        $tested = $true
+        if (-not $Step) { break }
+        if (Test-StepPassed -Run $run) {
+            Write-Host "Run $($run.id) ran the step '$Step' and it passed in every job, so this run skips it too."
+            $stepRan = $true
+            break
         }
+        Write-Host "Run $($run.id) did not run the step '$Step' in every job, so this run still runs it."
     }
-    Write-Host "No passing pull request run of $Workflow in the last $Limit tested tree $Tree, so the whole run goes ahead."
+    if (-not $tested) { Write-Host "No passing pull request run of $Workflow in the last $Limit tested tree $Tree, so the whole run goes ahead." }
 }
 catch {
     Write-Host "gh could not read the runs of $($Workflow): $($_.Exception.Message). The whole run goes ahead."
+    $tested = $false
+    $stepRan = $false
 }
-Write-Answer -Tested $false
+Write-Answer -Tested $tested -StepRan $stepRan
 exit 0

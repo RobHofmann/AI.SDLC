@@ -8,6 +8,20 @@ merge is ready to tag, and no second pull request is needed to name the version.
 
 Each entry names its issue, as `#42`, and says in one line which part of the version went up and why.
 
+## v2.6.0 - 2026-12-05
+
+This release raises Y, because `Test-TreeTested.ps1` gets the new parameter `-Step`.
+
+- A push to main no longer runs the gate overlap test again when a passing pull request run of the
+  same tree ran it in every share. `Test-TreeTested.ps1 -Step` (github pack) says whether such a run
+  ran a named step and it passed in every job. A pull request that left the test out still gets it on
+  main. The `github-actions-conventions` skill says how to use `-Step` (#183).
+- The pull request build of AI.SDLC runs the tools tests in two shares and the gate overlap test in
+  four, so it holds 20 jobs. `tools/pester-weights.json` now holds the time of every test file from a
+  CI run, so the shares take about the same time (#183).
+- The push hook `Deny-IncompletePush.ps1` no longer counts `sort` and `uniq` as commands that only read.
+  The Unix `sort` can start a program or write a file, and `uniq` writes its second file name. So a
+  command with them that names a push now gets the normal push check. `Sort-Object` stays allowed (#185).
 ## v2.5.0 - 2026-12-04
 
 This release raises Y, because it adds a tool that says when a release needs the skill routing evals,

@@ -40,14 +40,16 @@ env:
 
 jobs:
   # A push to main whose tree a passing pull request run already tested skips the jobs that would test
-  # it again, so the next pull request gets the runners (#181). The gate overlap jobs still run on every
-  # push to main, as #169 set. On a pull request this job is skipped, and every job runs.
+  # it again, so the next pull request gets the runners (#181). The gate overlap jobs skip only when that
+  # run also ran the overlap step in every share; a pull request that left the test out still gets it on
+  # main, as #169 set (#183). On a pull request this job is skipped, and every job runs.
   tested-before:
     name: "Tested before"
     if: ${{ github.event_name == 'push' }}
     runs-on: ubuntu-24.04
     outputs:
       tested: ${{ steps.check.outputs.tested }}
+      overlap: ${{ steps.check.outputs.step }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -58,7 +60,8 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-        run: ./.claude/skills/github-pull-requests/scripts/Test-TreeTested.ps1 -Workflow pr.yml -OutputFile "$env:GITHUB_OUTPUT"
+        run: |
+          ./.claude/skills/github-pull-requests/scripts/Test-TreeTested.ps1 -Workflow pr.yml -Step "Gate overlap: share" -OutputFile "$env:GITHUB_OUTPUT"
 
   pester:
     name: "Pester: ${{ matrix.folder }} ${{ matrix.shard }}/${{ matrix.shards }}"
@@ -67,8 +70,8 @@ jobs:
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
-      # core holds the most and the slowest test files, so it runs as four shares; packs runs as two
-      # and tools as one. Together the shares of a folder run each test file once (-Shards and -Shard
+      # core holds the most and the slowest test files, so it runs as four shares; packs and tools run
+      # as two each. Together the shares of a folder run each test file once (-Shards and -Shard
       # of the runner). GateOverlap.Tests.ps1 runs in its own job, gate-overlap, so the shares leave it
       # out (#169).
       matrix:
@@ -79,7 +82,8 @@ jobs:
           - { folder: core, shards: 4, shard: 4 }
           - { folder: packs, shards: 2, shard: 1 }
           - { folder: packs, shards: 2, shard: 2 }
-          - { folder: tools, shards: 1, shard: 1 }
+          - { folder: tools, shards: 2, shard: 1 }
+          - { folder: tools, shards: 2, shard: 2 }
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -125,16 +129,19 @@ jobs:
           if-no-files-found: warn
 
   # The gate overlap test runs every shared gate on every known fault, which takes minutes. It runs in
-  # its own job, in three shares (-SplitFile). On a pull request it runs only when the change can affect
+  # its own job, in four shares (-SplitFile). On a pull request it runs only when the change can affect
   # a gate (tools/Test-GateOverlapNeeded.ps1); otherwise the job passes and says why. On a push to main
-  # it always runs. The owner chose this trade-off for speed (#169).
+  # it runs unless a pull request run of the same tree ran it in every share. The owner chose this
+  # trade-off for speed (#169, #183).
   gate-overlap:
-    name: "Gate overlap ${{ matrix.shard }}/3"
+    name: "Gate overlap ${{ matrix.shard }}/4"
+    needs: tested-before
+    if: ${{ !cancelled() && needs.tested-before.outputs.overlap != 'true' }}
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
     steps:
       # The decision compares the change with the base branch, so this checkout has the full history.
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -149,7 +156,7 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
         run: |
           if ($env:EVENT_NAME -ne 'pull_request') {
-            Write-Host 'A push to main always runs the gate overlap test.'
+            Write-Host 'No pull request run of this tree ran the gate overlap test in every share, so this push runs it.'
             'run=true' >> $env:GITHUB_OUTPUT
             exit 0
           }
@@ -183,10 +190,10 @@ jobs:
         shell: pwsh
         run: ./core/.apm/skills/ai-sdlc-gates/scripts/Install-Gitleaks.ps1
 
-      - name: "Gate overlap: share ${{ matrix.shard }} of 3 of the faults"
+      - name: "Gate overlap: share ${{ matrix.shard }} of 4 of the faults"
         if: ${{ steps.decide.outputs.run == 'true' }}
         shell: pwsh
-        run: ./tools/Invoke-PesterParallel.ps1 -RepoRoot "$env:GITHUB_WORKSPACE" -Path core -IncludeFile GateOverlap.Tests.ps1 -SplitFile GateOverlap.Tests.ps1 -Shards 3 -Shard ${{ matrix.shard }} -PesterVersion "$env:PESTER_VERSION" -Ci
+        run: ./tools/Invoke-PesterParallel.ps1 -RepoRoot "$env:GITHUB_WORKSPACE" -Path core -IncludeFile GateOverlap.Tests.ps1 -SplitFile GateOverlap.Tests.ps1 -Shards 4 -Shard ${{ matrix.shard }} -PesterVersion "$env:PESTER_VERSION" -Ci
 
   test-consumer:
     name: "Test consumer: ${{ matrix.name }}"

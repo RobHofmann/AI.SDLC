@@ -348,11 +348,13 @@ function Get-TextWithoutSingleQuoted {
 }
 
 # The commands that cannot run another command or push, so git push in their text is data (#155).
-# A command that runs code, such as sed, awk, python, xargs, env or a shell, is never on the list.
+# A command that runs code, such as sed, awk, python, xargs, env or a shell, is never on the list. Nor is
+# a command that can write a file or start a program by an option: the Unix sort runs a program with
+# --compress-program and writes a file with -o, and uniq writes its second file name (#185).
 $dataCommand = @(
     'grep', 'egrep', 'fgrep', 'cat', 'echo', 'head', 'tail', 'wc', 'findstr', 'type',
     'select-string', 'sls', 'write-host', 'write-output', 'get-content', 'gc',
-    'out-string', 'select-object', 'select', 'sort-object', 'sort', 'uniq', 'measure-object', 'measure', 'out-null',
+    'out-string', 'select-object', 'select', 'sort-object', 'measure-object', 'measure', 'out-null',
     'format-table', 'ft', 'format-list', 'fl',
     'cd', 'set-location', 'sl', 'pushd', 'popd', 'push-location', 'pop-location', 'pwd', 'get-location',
     'ls', 'dir', 'get-childitem', 'gci')

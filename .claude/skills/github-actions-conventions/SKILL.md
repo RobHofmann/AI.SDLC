@@ -73,7 +73,9 @@ run name is `run-name: ${{ github.workflow }} ${{ github.ref_name }} ${{ github.
   Such a workflow starts with a job that runs `Test-TreeTested.ps1` of `github-pull-requests` on a push. The test and
   build jobs `needs` it and run only when it says `tested=false`, with
   `if: ${{ !cancelled() && needs.<job>.outputs.tested != 'true' }}`. A merged pull request that was up
-  to date with the main branch then uses no runners to test the same files again.
+  to date with the main branch then uses no runners to test the same files again. A job that can pass
+  while it skips its main step passes `-Step` with the start of that step name. It runs only when the
+  check says `step=false`, so a pull request that skipped the step still gets it on the main branch.
 - **Running a deploy is a human act.** The agent writes workflows and waits for runs; it never approves a
   deployment and never runs a production deploy.
 

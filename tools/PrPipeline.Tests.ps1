@@ -201,18 +201,18 @@ Describe 'the pull request workflow of AI.SDLC' -Skip:(-not (Get-Module -ListAva
         $install[0] | Should -BeLessThan $run
     }
 
-    It 'runs the gate overlap test in its own job in three shares, and leaves it out of the Pester shares' -Tag '#165', '#169' {
+    It 'runs the gate overlap test in its own job in four shares, and leaves it out of the Pester shares' -Tag '#165', '#169', '#183' {
         $pester = @(Get-Step 'pester' | Where-Object { $_.run -match 'Invoke-PesterParallel\.ps1' })
         $pester | Should -HaveCount 1
         $pester[0].run | Should -Match '-ExcludeFile GateOverlap\.Tests\.ps1(\s|$)'
-        @($script:Pr.jobs['gate-overlap'].strategy.matrix.shard) | Should -Be @(1, 2, 3)
+        @($script:Pr.jobs['gate-overlap'].strategy.matrix.shard) | Should -Be @(1, 2, 3, 4)
         $overlap = @(Get-Step 'gate-overlap' | Where-Object { $_.run -match 'Invoke-PesterParallel\.ps1' })
         $overlap | Should -HaveCount 1
-        $overlap[0].run | Should -Match '-IncludeFile GateOverlap\.Tests\.ps1 -SplitFile GateOverlap\.Tests\.ps1 -Shards 3 -Shard \$\{\{ matrix\.shard \}\}'
+        $overlap[0].run | Should -Match '-IncludeFile GateOverlap\.Tests\.ps1 -SplitFile GateOverlap\.Tests\.ps1 -Shards 4 -Shard \$\{\{ matrix\.shard \}\}'
         Test-Path -LiteralPath (Join-Path $script:Root 'core' 'tests' 'skills' 'ai-sdlc-gates' 'scripts' 'GateOverlap.Tests.ps1') | Should -BeTrue -Because 'the split names a file that exists'
     }
 
-    It 'runs the gate overlap test on a pull request only when a gate can change, and always on a push' -Tag '#169' {
+    It 'runs the gate overlap test on a pull request only when a gate can change, and on every push it reaches' -Tag '#169' {
         $steps = Get-Step 'gate-overlap'
         $steps[0].with['fetch-depth'] | Should -Be 0 -Because 'the decision compares the change with the base branch'
         $decide = @($steps | Where-Object { $_.id -eq 'decide' })
@@ -223,16 +223,19 @@ Describe 'the pull request workflow of AI.SDLC' -Skip:(-not (Get-Module -ListAva
         foreach ($step in @($steps | Select-Object -Skip 2)) { $step.if | Should -Be "`${{ steps.decide.outputs.run == 'true' }}" }
     }
 
-    It 'skips the jobs that test a tree again on a push to main that a pull request run already tested, but never the gate overlap' -Tag '#181' {
+    It 'skips the jobs that test a tree again on a push to main that a pull request run already tested' -Tag '#181', '#183' {
         $check = $script:Pr.jobs['tested-before']
         $check.if | Should -Be "`${{ github.event_name == 'push' }}" -Because 'a pull request always runs every job'
-        @($check.steps | Where-Object { $_.run -match 'Test-TreeTested\.ps1 -Workflow pr\.yml -OutputFile' }) | Should -HaveCount 1
+        @($check.steps | Where-Object { $_.run -match 'Test-TreeTested\.ps1 -Workflow pr\.yml -Step "Gate overlap: share" -OutputFile' }) | Should -HaveCount 1
         $check.outputs.tested | Should -Be '${{ steps.check.outputs.tested }}'
+        $check.outputs.overlap | Should -Be '${{ steps.check.outputs.step }}'
         foreach ($job in 'pester', 'test-consumer', 'ai-sdlc') {
             $script:Pr.jobs[$job].needs | Should -Be 'tested-before' -Because $job
             $script:Pr.jobs[$job].if | Should -Be "`${{ !cancelled() && needs.tested-before.outputs.tested != 'true' }}" -Because "$job still runs when the check is skipped on a pull request"
         }
-        $script:Pr.jobs['gate-overlap'].Contains('needs') | Should -BeFalse -Because 'a push to main always runs the gate overlap test (#169)'
+        $script:Pr.jobs['gate-overlap'].needs | Should -Be 'tested-before'
+        $script:Pr.jobs['gate-overlap'].if | Should -Be "`${{ !cancelled() && needs.tested-before.outputs.overlap != 'true' }}" -Because 'main skips the overlap test only when the pull request run of its tree ran it (#169)'
+        @(Get-Step 'gate-overlap' | Where-Object { $_.name -like 'Gate overlap: share*' }) | Should -HaveCount 1 -Because 'Test-TreeTested.ps1 looks for this step by the start of its name'
         Test-Path -LiteralPath (Join-Path $script:Root '.claude' 'skills' 'github-pull-requests' 'scripts' 'Test-TreeTested.ps1') | Should -BeTrue
     }
 
