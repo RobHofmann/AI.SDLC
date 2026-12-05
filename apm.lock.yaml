@@ -269,7 +269,7 @@ dependencies:
     .claude/skills/ai-sdlc-gates/scripts/gitleaks-rules.json: sha256:6a8a75c5dbcf2378a1c52d046e34ce275aac7ce08a0ae61408d25c18e1e27014
     .claude/skills/ai-sdlc-gates/scripts/gitleaks-version.json: sha256:c54acb854f87a1bbdf0e90c670b72b5de3cd37f7e460d82eca599c3c7af23a84
     .claude/skills/ai-sdlc-gates/skill-catalog.json: sha256:6d550cc9d045d2f3fb2a65562b654c3c1312c65325147d172c76e309af5309e2
-    .claude/skills/ai-sdlc-gates/sync-manifest.json: sha256:a7ce6227092467d5375967015ff7fb6f20528ecec37d7fdcac1d3f61bf11ad90
+    .claude/skills/ai-sdlc-gates/sync-manifest.json: sha256:3c00fcb2c25cf2f09ed5c6969a981cdb61dd40f63789c1662579d87f7c57c842
     .claude/skills/ai-sdlc-handbook/SKILL.md: sha256:6c837a132a83b06a42533324ce699e407ebcb8caea1dac41afde172534d1dae2
     .claude/skills/ai-sdlc-handbook/references/README.md: sha256:b6796dbc4eff0ddcabe3b909cbac330acdc622473e75892ed586f0f8ca52b05a
     .claude/skills/ai-sdlc-handbook/references/artifact-graph.md: sha256:3f1c1e809aaa0dc040bb9aa8bfd962d1c99322263b6189cca06b545d897289b3
@@ -1207,7 +1207,7 @@ deployments:
   owners:
   - ./core
   active_owner: ./core
-  content_hash: sha256:a7ce6227092467d5375967015ff7fb6f20528ecec37d7fdcac1d3f61bf11ad90
+  content_hash: sha256:3c00fcb2c25cf2f09ed5c6969a981cdb61dd40f63789c1662579d87f7c57c842
 - kind: project-relative
   target: claude
   value: .claude/skills/ai-sdlc-handbook

@@ -96,7 +96,7 @@ account allows:
 - eleven jobs run the Pester shares: seven for `core/`, two for `packs/` and two for `tools/`. Each
   uploads the coverage it measured. The two slowest core test files split their blocks over the core
   shares (#186);
-- four jobs run the gate overlap test, each on a share of the faults;
+- four jobs run `GateOverlap.Tests.ps1`, each on a share of the faults;
 - four jobs run the test consumers: each installs its consumers fresh, then updates them from the
   previous release. Each installs the pinned gitleaks first, because the gates of a test consumer
   include the C03 secret scan;
