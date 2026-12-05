@@ -70,8 +70,8 @@
     Run the upgrade pass, and not the fresh install or the setup-script consumer.
 
 .PARAMETER UpgradeFrom
-    The tag to upgrade from. Defaults to the newest release tag in this clone below the newest version
-    in CHANGELOG.md. The clone needs its tags.
+    The tag to upgrade from. Defaults to the newest release tag in this clone at or below the newest
+    version in CHANGELOG.md. The clone needs its tags.
 
 .PARAMETER UpgradeTo
     The ref to upgrade to: a pushed branch or tag. Defaults to the head branch of the pull request in
@@ -271,11 +271,12 @@ function Invoke-PackageTest {
     if ($LASTEXITCODE -ne 0) { Add-Failure $Consumer "the tests of the installed scripts failed (exit $LASTEXITCODE; see the log above)" }
 }
 
-# The newest release tag below the newest version in CHANGELOG.md: the version a consumer has before it takes this one.
+# The newest release tag at or below the newest version in CHANGELOG.md: the version a consumer has before it takes this one.
+# Between releases that version has its tag, and the change comes after it (ADR 0034).
 function Get-PreviousRelease {
     $newest = [regex]::Match((Get-Content -LiteralPath (Join-Path $RepoRoot 'CHANGELOG.md') -Raw), '(?m)^## v(\d+\.\d+\.\d+) ').Groups[1].Value
     if (-not $newest) { return $null }
-    $older = @(git -C $RepoRoot tag -l 'v*' | Where-Object { $_ -match '^v\d+\.\d+\.\d+$' -and [version]$_.Substring(1) -lt [version]$newest })
+    $older = @(git -C $RepoRoot tag -l 'v*' | Where-Object { $_ -match '^v\d+\.\d+\.\d+$' -and [version]$_.Substring(1) -le [version]$newest })
     return ($older | Sort-Object { [version]$_.Substring(1) } | Select-Object -Last 1)
 }
 
@@ -306,7 +307,7 @@ function Invoke-UpgradePass {
         Write-Host 'Upgrade pass: this clone has no release tag yet, so there is no older version to upgrade from. Nothing to check.' -ForegroundColor Yellow
         return
     }
-    if (-not $from) { Add-Failure 'upgrade' 'no release tag below the newest version of CHANGELOG.md in this clone; fetch the tags, or pass -UpgradeFrom'; return }
+    if (-not $from) { Add-Failure 'upgrade' 'no release tag at or below the newest version of CHANGELOG.md in this clone; fetch the tags, or pass -UpgradeFrom'; return }
     Write-Host "Upgrade pass: from $from to $to, from $url" -ForegroundColor Cyan
 
     $old = Join-Path $work '_old'

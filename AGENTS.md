@@ -114,17 +114,15 @@ step. That step runs every core, pack and repo gate once. `Test-Consumers.ps1` n
    `core/` or `packs/`, with its test.
 2. Try it: run the commands above. To try it in a real consumer, point that consumer's `apm.yml` at
    this clone (`- ../AI.SDLC/core`) and run `apm install` there. Never commit that form.
-3. Add a line to `CHANGELOG.md` under the version this pull request releases, never under
-   `Unreleased`. When the newest heading has no tag yet, add to it. Otherwise start a new heading
-   `## vX.Y.Z - <date>`. Raise Z for a fix to what exists, also in `tools/`. Raise Y for anything new,
-   also in `tools/`, and also when a consumer must act on it. Raise X only for a complete overhaul that
-   its own ADR names (ADR 0031). A new entry says why (`This release raises Y, because ...`).
-   List a step for a consumer under the exact
-   line `What a consumer does when it takes this release:`, then a blank line and a list; the update
-   pull request reads only that line. Set `version` in every `apm.yml` to the same version, then run
-   `apm install` twice: APM 0.31.0 writes the old version into `apm.lock.yaml` on the first run.
-   `tools/Check-PackageVersion.ps1` fails the build when one differs, or when the reason line is
-   missing. Then open a pull request with `Fixes #n`, so the merge closes the issue. `main` only changes
+3. Write the release note to `changelog.d/<issue>.md`, not to `CHANGELOG.md`, and leave the version
+   alone (ADR 0034; `changelog.d/README.md` has the format). Its first line names the part it raises:
+   Z for a fix to what exists, also in `tools/`; Y for anything new, also in `tools/`, and also when a
+   consumer must act on it; X only for a complete overhaul that its own ADR names (ADR 0031). List a
+   step for a consumer under the exact line `What a consumer does when it takes this release:`, then a
+   blank line and a list; the update pull request reads only that line. The pull request that ships a
+   release runs `tools/Build-ReleaseEntry.ps1` last, then `apm install` twice: APM 0.31.0 writes the old
+   version into `apm.lock.yaml` on the first run. `tools/Check-PackageVersion.ps1` fails a broken
+   fragment, a version that differs and a fragment that would miss the release. Then open a pull request with `Fixes #n`, so the merge closes the issue. `main` only changes
    through a pull request with green checks; the owner's merge is the approval. Rebase a waiting one with `tools/Update-PullRequestBranch.ps1`.
 4. A release is an annotated tag on `main` whose message names the issue, and a GitHub release on that
    tag. Write the message as `Release v1.2.0 for #42`, because git drops a line that starts with `#`. The

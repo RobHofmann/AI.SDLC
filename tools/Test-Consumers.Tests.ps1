@@ -410,7 +410,7 @@ Describe 'Test-Consumers -Upgrade' {
         $r = Invoke-Upgrade -Root (New-SourceRepo)
 
         $r.Code | Should -Be 0 -Because $r.Output
-        $r.ApmCalls[0] | Should -Be 'install ref=v1.0.0' -Because 'v1.0.0 is the newest tag below v1.1.0, the newest version in CHANGELOG.md'
+        $r.ApmCalls[0] | Should -Be 'install ref=v1.0.0' -Because 'v1.0.0 is the newest tag at or below v1.1.0, the newest version in CHANGELOG.md, which has no tag yet'
         Test-Path -LiteralPath (Join-Path $r.Work 'upgrade-alpha' 'old.txt') | Should -BeTrue -Because 'the consumer comes from the tag'
         Test-Path -LiteralPath (Join-Path $r.Work 'upgrade-alpha' 'new.txt') | Should -BeFalse
         $manifest = Get-Content -LiteralPath (Join-Path $r.Work 'upgrade-alpha' 'apm.yml') -Raw
@@ -468,14 +468,23 @@ Describe 'Test-Consumers -Upgrade' {
         Test-Path -LiteralPath (Join-Path $r.Work 'upgrade-alpha' 'old.txt') | Should -BeFalse -Because 'old.txt came after v0.9.0'
     }
 
-    It 'fails with a clear message when the clone has no release tag below the newest version' {
+    It 'fails with a clear message when the clone has no release tag at or below the newest version' {
         $root = New-SourceRepo
         git -C $root tag -d v0.9.0 v1.0.0 *> $null
-        git -C $root tag v1.1.0
+        git -C $root tag v1.2.0
         $r = Invoke-Upgrade -Root $root
 
         $r.Code | Should -Be 1
-        $r.Output | Should -Match 'no release tag below the newest version of CHANGELOG\.md'
+        $r.Output | Should -Match 'no release tag at or below the newest version of CHANGELOG\.md'
+    }
+
+    It 'upgrades from the newest version itself once it has a tag, because the change comes after that release' -Tag '#190' {
+        $root = New-SourceRepo
+        git -C $root tag v1.1.0
+        $r = Invoke-Upgrade -Root $root -Env @{ FAKE_OLD_REF = 'v1.1.0' }
+
+        $r.Code | Should -Be 0 -Because $r.Output
+        $r.ApmCalls[0] | Should -Be 'install ref=v1.1.0'
     }
 
     It 'passes and says so when the clone has no release tag at all, as before the first release' {

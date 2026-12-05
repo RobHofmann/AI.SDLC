@@ -21,8 +21,14 @@
     raises Y, because it adds a skill." The entry ends at the next release heading, and older entries
     are not checked. Whether the line names the right part stays a check in review (ADR 0031).
 
-    Exit codes follow the gate contract: 0 every version matches, 1 a version differs or is missing, or
-    the reason line is missing, 2 could not check (no CHANGELOG.md, no version
+    A pull request writes its note to changelog.d/<issue>.md and leaves the version alone (ADR 0034).
+    The gate fails a fragment that breaks the format of ChangelogFragment.psm1. It also fails when the
+    newest heading has no tag yet while fragments are left: the pull request that ships the release ran
+    Build-ReleaseEntry.ps1 before another note arrived, so that note would miss the release. This check
+    needs the tags; without any tag in the clone the gate prints a line that it skipped it.
+
+    Exit codes follow the gate contract: 0 every version matches, 1 a version differs or is missing, the
+    reason line is missing, or a fragment breaks the format or misses the release, 2 could not check (no CHANGELOG.md, no version
     heading, or no apm.yml).
 
 .PARAMETER RepoRoot
@@ -58,6 +64,20 @@ $entry = if ($headings[0].LineNumber -le $entryEnd - 1) { @($changelogLines[$hea
 $reasonFinding = $null
 if (-not ($entry | Where-Object { $_ -match '^This release raises [XYZ], because \S' })) {
     $reasonFinding = "CHANGELOG.md: the entry of v$release has no line such as `"This release raises Y, because ...`"."
+}
+
+Import-Module (Join-Path $PSScriptRoot 'ChangelogFragment.psm1') -Force
+$fragments = @(Get-ChangelogFragment -RepoRoot $RepoRoot)
+$fragmentFindings = @($fragments | ForEach-Object { $_.Problems })
+$leftFinding = $null
+if ($fragments.Count) {
+    $tags = @(& git -C $RepoRoot tag -l 'v*' 2>$null)
+    if ($LASTEXITCODE -ne 0 -or -not ($tags | Where-Object { $_ })) {
+        Write-Host 'Release check skipped: the clone has no release tag, so the gate cannot tell whether the newest heading is released.'
+    }
+    elseif ("v$release" -notin $tags) {
+        $leftFinding = "changelog.d: $($fragments.Count) fragment(s) are left, but v$release has no tag yet, so they would miss that release: $(($fragments | ForEach-Object Name) -join ', ')."
+    }
 }
 
 $manifests = @(@(Join-Path $RepoRoot 'core' 'apm.yml') + @(Get-ChildItem -LiteralPath (Join-Path $RepoRoot 'packs') -Directory -ErrorAction SilentlyContinue |
@@ -121,6 +141,15 @@ if ($reasonFinding) {
     Write-Host $reasonFinding -ForegroundColor Red
     Write-Host 'FIX: Add one line to the newest entry, such as "This release raises Y, because it adds a skill.": X for a complete overhaul, Y for anything new, Z for a fix (ADR 0031).' -ForegroundColor Red
 }
-if ($findings -or $lockFindings -or $reasonFinding) { exit 1 }
-Write-Host "Package versions OK: $($manifests.Count) package(s) at $release, the newest release in CHANGELOG.md."
+if ($fragmentFindings) {
+    Write-Host 'Release note fragments in changelog.d break the format:' -ForegroundColor Red
+    foreach ($finding in $fragmentFindings) { Write-Host "  $finding" }
+    Write-Host 'FIX: Start each fragment with "Raises Y, because ...", follow it with "- " items, and name the file after the issue, as changelog.d/README.md shows.' -ForegroundColor Red
+}
+if ($leftFinding) {
+    Write-Host $leftFinding -ForegroundColor Red
+    Write-Host 'FIX: Run pwsh tools/Build-ReleaseEntry.ps1 again, so the open release takes the fragments, or tag the release first.' -ForegroundColor Red
+}
+if ($findings -or $lockFindings -or $reasonFinding -or $fragmentFindings -or $leftFinding) { exit 1 }
+Write-Host "Package versions OK: $($manifests.Count) package(s) at $release, the newest release in CHANGELOG.md, and $($fragments.Count) release note fragment(s) in changelog.d."
 exit 0
