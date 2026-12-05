@@ -105,7 +105,7 @@ Describe 'the pull request workflow of AI.SDLC' -Skip:(-not (Get-Module -ListAva
         $emDash | Should -HaveCount 1
         $emDash[0].mode | Should -Be 'Blocking'
         $emDash[0].clause | Should -Be 'C06'
-        @($emDash[0].args.Path | Sort-Object) | Should -Be @('AGENTS.md', 'CHANGELOG.md', 'core', 'docs', 'docs-functional', 'packs', 'README.md', 'test-consumers', 'tools' | Sort-Object)
+        @($emDash[0].args.Path | Sort-Object) | Should -Be @('AGENTS.md', 'CHANGELOG.md', 'changelog.d', 'core', 'docs', 'docs-functional', 'packs', 'README.md', 'test-consumers', 'tools' | Sort-Object)
         $lines = @($script:Config.repoGates | Where-Object { $_.script -eq 'core/.apm/skills/ai-sdlc-gates/scripts/Check-DocLineCitations.ps1' })
         $lines | Should -HaveCount 1
         $lines[0].mode | Should -Be 'Blocking'

@@ -1,22 +1,16 @@
 #requires -Version 7.4
 
 # The update pull request of a consumer reads the steps of a release only under one fixed heading
-# (Get-ConsumerStep in New-AiSdlcUpdatePullRequest.ps1). This test keeps the AI.SDLC CHANGELOG in that
-# form, so no release loses its steps (#92). It lives in tools/, because it reads this repository only.
+# (Get-ConsumerStep in New-AiSdlcUpdatePullRequest.ps1). This test keeps the AI.SDLC CHANGELOG and the
+# release note fragments in changelog.d in that form, so no release loses its steps (#92, #190). The rule
+# lives in ChangelogFragment.psm1. It lives in tools/, because it reads this repository only.
 Describe 'The consumer steps in CHANGELOG.md' {
     BeforeAll {
-        $script:Heading = 'What a consumer does when it takes this release:'
+        Import-Module (Join-Path $PSScriptRoot 'ChangelogFragment.psm1') -Force
 
         function Get-HeadingProblem {
             param([string]$Path)
-            $lines = @(Get-Content -LiteralPath $Path)
-            for ($i = 0; $i -lt $lines.Count; $i++) {
-                if ($lines[$i] -notmatch '^What a consumer') { continue }
-                if ($lines[$i] -cne $script:Heading) { "CHANGELOG.md:$($i + 1)  not the fixed heading: $($lines[$i])"; continue }
-                $blank = $i + 1 -lt $lines.Count -and $lines[$i + 1] -eq ''
-                $item = $i + 2 -lt $lines.Count -and $lines[$i + 2] -match '^[-*] '
-                if (-not ($blank -and $item)) { "CHANGELOG.md:$($i + 1)  no blank line and list item below the heading" }
-            }
+            Get-ConsumerStepProblem -Lines @(Get-Content -LiteralPath $Path) -Name 'CHANGELOG.md'
         }
 
         function New-Changelog([string]$Text) {
@@ -28,6 +22,10 @@ Describe 'The consumer steps in CHANGELOG.md' {
 
     It 'writes every consumer heading of this repository as the fixed heading, with a list below it' -Tag '92' {
         Get-HeadingProblem -Path (Join-Path $PSScriptRoot '..' 'CHANGELOG.md') | Should -BeNullOrEmpty
+    }
+
+    It 'writes every consumer heading of the fragments in changelog.d as the fixed heading, with a list below it' -Tag '#190' {
+        @(Get-ChangelogFragment -RepoRoot (Join-Path $PSScriptRoot '..') | ForEach-Object { $_.Problems }) | Should -BeNullOrEmpty
     }
 
     It 'fails a line that starts with What a consumer but is not the fixed heading' -Tag '92' {

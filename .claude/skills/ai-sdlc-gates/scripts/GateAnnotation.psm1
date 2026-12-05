@@ -178,9 +178,9 @@ function Write-GateAnnotation {
 
     $text = @($Lines | ForEach-Object { "$_" })
 
-    if ($ExitCode -eq 0) { return [pscustomobject]@{ Result = 'Succeeded'; Summary = "${Clause}: $What passed" } }
+    if ($ExitCode -eq 0) { return [pscustomobject]@{ Result = 'Succeeded'; Summary = "${Clause}: passed: $What" } }
 
-    if ($ExitCode -eq 3) { return [pscustomobject]@{ Result = 'Succeeded'; Summary = "${Clause}: $What is not applicable" } }
+    if ($ExitCode -eq 3) { return [pscustomobject]@{ Result = 'Succeeded'; Summary = "${Clause}: not applicable: $What" } }
 
     if ($ExitCode -eq 2) {
         $why = Get-GateRuleLine -Lines $text
@@ -189,8 +189,8 @@ function Write-GateAnnotation {
         $blocking = $Mode -eq 'Blocking'
         $type = if ($blocking) { 'error' } else { 'warning' }
         $effect = if ($blocking) { ' This gate is blocking, and a blocking gate that could not check blocks the build.' } else { ' This gate is advisory, so it does not block the build.' }
-        Write-GateCommand -Type $type -Title $What -Message ("{0}: {1} COULD NOT BE CHECKED, so this is neither a pass nor a violation. Why: {2}{3}{4} Repeat it locally with: {5}" -f $Clause, $What, $why, $howToFix, $effect, $HowToRepeat)
-        return [pscustomobject]@{ Result = $(if ($blocking) { 'Failed' } else { 'SucceededWithIssues' }); Summary = "${Clause}: $What could not be checked" }
+        Write-GateCommand -Type $type -Title $What -Message ("{0}: COULD NOT BE CHECKED whether this rule holds: {1}. So this is neither a pass nor a violation. Why: {2}{3}{4} Repeat it locally with: {5}" -f $Clause, $What, $why, $howToFix, $effect, $HowToRepeat)
+        return [pscustomobject]@{ Result = $(if ($blocking) { 'Failed' } else { 'SucceededWithIssues' }); Summary = "${Clause}: could not check: $What" }
     }
 
     $nonEmpty = @(Remove-GateFixLine -Lines $text | Where-Object { $_.Trim() })
@@ -210,11 +210,11 @@ function Write-GateAnnotation {
     else { '' }
 
     if ($Mode -eq 'Blocking') {
-        Write-GateCommand -Type error -Title $What -Message ("{0}: {1} FAILED. Why: {2} {3}{4}{5} This gate blocks the build. Repeat it locally with: {6}" -f $Clause, $What, $rule, $summary, $rest, $howToFix, $HowToRepeat)
-        return [pscustomobject]@{ Result = 'Failed'; Summary = "${Clause}: $What failed" }
+        Write-GateCommand -Type error -Title $What -Message ("{0}: FAILED, this rule does not hold: {1}. Why: {2} {3}{4}{5} This gate blocks the build. Repeat it locally with: {6}" -f $Clause, $What, $rule, $summary, $rest, $howToFix, $HowToRepeat)
+        return [pscustomobject]@{ Result = 'Failed'; Summary = "${Clause}: failed: $What" }
     }
-    Write-GateCommand -Type warning -Title $What -Message ("{0} advisory: {1} found issues. Why: {2} {3}{4}{5} Not blocking yet; this is tracked debt to clear before the gate turns blocking. Repeat it locally with: {6}" -f $Clause, $What, $rule, $summary, $rest, $howToFix, $HowToRepeat)
-    return [pscustomobject]@{ Result = 'SucceededWithIssues'; Summary = "$Clause advisory: issues found" }
+    Write-GateCommand -Type warning -Title $What -Message ("{0} advisory: this rule does not hold yet: {1}. Why: {2} {3}{4}{5} Not blocking yet; this is tracked debt to clear before the gate turns blocking. Repeat it locally with: {6}" -f $Clause, $What, $rule, $summary, $rest, $howToFix, $HowToRepeat)
+    return [pscustomobject]@{ Result = 'SucceededWithIssues'; Summary = "$Clause advisory: does not hold yet: $What" }
 }
 
 function Write-GateCrashAnnotation {

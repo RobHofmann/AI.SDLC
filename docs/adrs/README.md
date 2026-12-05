@@ -76,6 +76,7 @@ clear. The `adr-conventions` skill holds the full rules, and the `write-adr` ski
 | [0031](0031-a-major-version-only-for-a-complete-overhaul.md) | A major version only for a complete overhaul | Accepted |
 | [0032](0032-every-shared-gate-names-a-real-clause.md) | Every shared gate names a real clause | Accepted |
 | [0033](0033-a-test-run-is-not-repeated-for-the-same-change.md) | A test run is not repeated for the same change | Accepted |
+| [0034](0034-release-notes-and-the-version-are-written-at-release-time.md) | Release notes and the version are written at release time | Accepted |
 
 ## Related
 

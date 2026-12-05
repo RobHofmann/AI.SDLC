@@ -155,6 +155,79 @@ Describe 'Check-PackageVersion' {
         $r.Output | Should -Match '(?m)^FIX: \S'
     }
 
+    Context 'release note fragments in changelog.d' -Tag '#190' {
+        BeforeAll {
+            function Add-Fragment {
+                param([string]$Root, [string]$Name, [string]$Text)
+                New-Item -ItemType Directory -Path (Join-Path $Root 'changelog.d') -Force | Out-Null
+                Set-Content -LiteralPath ([IO.Path]::Combine($Root, 'changelog.d', $Name)) -Value $Text
+            }
+
+            function Add-Tag {
+                param([string]$Root, [string[]]$Tags)
+                & git -C $Root init --quiet
+                if ($LASTEXITCODE -ne 0) { throw 'git could not start the test repository' }
+                & git -C $Root -c user.name=t -c user.email=t@example.org commit --quiet --allow-empty -m 'Start for #1'
+                if ($LASTEXITCODE -ne 0) { throw 'git could not commit in the test repository' }
+                foreach ($tag in $Tags) {
+                    & git -C $Root tag $tag
+                    if ($LASTEXITCODE -ne 0) { throw "git could not tag $tag" }
+                }
+            }
+        }
+
+        It 'passes a fragment in the format, after the newest heading got its tag' {
+            $root = New-Repo
+            Add-Tag -Root $root -Tags 'v1.5.0', 'v2.0.0'
+            Add-Fragment -Root $root -Name '42.md' -Text "Raises Z, because it fixes a gate.`n`n- A gate reads the right file (#42).`n"
+            Add-Fragment -Root $root -Name 'README.md' -Text 'How to write a fragment.'
+
+            $r = Invoke-Gate $root
+
+            $r.Code | Should -Be 0 -Because $r.Output
+            $r.Output | Should -Match '1 release note fragment\(s\)'
+        }
+
+        It 'fails a fragment <Case>, and names the file' -ForEach @(
+            @{ Case = 'with no reason line'; Name = '42.md'; Text = "- A gate reads the right file (#42).`n"; Expected = '42\.md: the first line is not' }
+            @{ Case = 'with no list item'; Name = '42.md'; Text = "Raises Z, because it fixes a gate.`n`nA gate reads the right file.`n"; Expected = '42\.md: no list item' }
+            @{ Case = 'that is not named after an issue'; Name = 'gate.md'; Text = "Raises Z, because it fixes a gate.`n`n- A note.`n"; Expected = 'gate\.md: the file name is not the issue number' }
+            @{ Case = 'with a wrong consumer heading'; Name = '42.md'; Text = "Raises Y, because it adds a step.`n`n- A note.`n`nWhat a consumer does: run it.`n"; Expected = '42\.md:5  not the fixed heading' }
+        ) {
+            $root = New-Repo
+            Add-Tag -Root $root -Tags 'v2.0.0'
+            Add-Fragment -Root $root -Name $Name -Text $Text
+
+            $r = Invoke-Gate $root
+
+            $r.Code | Should -Be 1
+            $r.Output | Should -Match $Expected
+            $r.Output | Should -Match '(?m)^FIX: \S'
+        }
+
+        It 'fails a fragment that is left while the newest heading has no tag, because it would miss that release' {
+            $root = New-Repo
+            Add-Tag -Root $root -Tags 'v1.5.0'
+            Add-Fragment -Root $root -Name '42.md' -Text "Raises Z, because it fixes a gate.`n`n- A note (#42).`n"
+
+            $r = Invoke-Gate $root
+
+            $r.Code | Should -Be 1
+            $r.Output | Should -Match 'v2\.0\.0 has no tag yet, so they would miss that release: 42\.md'
+            $r.Output | Should -Match 'Build-ReleaseEntry\.ps1'
+        }
+
+        It 'says it skipped the release check in a clone without tags' {
+            $root = New-Repo
+            Add-Fragment -Root $root -Name '42.md' -Text "Raises Z, because it fixes a gate.`n`n- A note (#42).`n"
+
+            $r = Invoke-Gate $root
+
+            $r.Code | Should -Be 0 -Because $r.Output
+            $r.Output | Should -Match 'Release check skipped'
+        }
+    }
+
     It 'passes on this repository' {
         $r = Invoke-Gate (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
         $r.Code | Should -Be 0 -Because $r.Output

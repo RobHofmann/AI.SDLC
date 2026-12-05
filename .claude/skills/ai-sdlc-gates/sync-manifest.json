@@ -56,7 +56,7 @@
         ".claude/skills/ai-sdlc-gates/scripts/data/reading-level-allowlist.txt": "2ca7669fe0a07e467ef0b20f316eab0d481aea0a",
         ".claude/skills/ai-sdlc-gates/scripts/data/README.md": "5594aa4e7c50727e500cbd49f8581ecdd45c64a3",
         ".claude/skills/ai-sdlc-gates/scripts/DocCoverage.psm1": "c244df54881a49e8238d15b233a54411445b086b",
-        ".claude/skills/ai-sdlc-gates/scripts/GateAnnotation.psm1": "f65a427de349ed62e3a20d63bdc91b9315bc3e5c",
+        ".claude/skills/ai-sdlc-gates/scripts/GateAnnotation.psm1": "8c86d3f5dfa7ccff0686657eddc49e01ab34f289",
         ".claude/skills/ai-sdlc-gates/scripts/gitleaks-rules.json": "27587aa74bfdd86b48ad9c50309b2b8521289c78",
         ".claude/skills/ai-sdlc-gates/scripts/gitleaks-version.json": "e77769fb5c7760c211010a6b48c01280b4ed7e44",
         ".claude/skills/ai-sdlc-gates/scripts/GitleaksConfig.psm1": "4ade0e52616bea818365f5625a00e29c90f5114b",
