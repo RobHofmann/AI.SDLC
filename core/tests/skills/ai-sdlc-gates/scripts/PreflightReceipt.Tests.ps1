@@ -81,6 +81,61 @@ Describe 'The pre-flight receipt' {
         }
     }
 
+    Context 'Find-RebasedReceipt (#181)' {
+        BeforeAll {
+            # main with a file, a branch 2-change that changes it, a green receipt for that branch tip,
+            # and then a new commit on main that the branch is rebased on.
+            function New-RebasedRepo {
+                param([switch]$OtherChange)
+                $repo = Join-Path $TestDrive ([guid]::NewGuid().ToString('n'))
+                New-Item -ItemType Directory -Path $repo -Force | Out-Null
+                git -C $repo init --quiet -b main
+                git -C $repo config user.email probe@example.invalid
+                git -C $repo config user.name probe
+                Set-Content -LiteralPath (Join-Path $repo 'a.txt') -Value 'one'
+                Set-Content -LiteralPath (Join-Path $repo 'b.txt') -Value 'one'
+                git -C $repo add -A; git -C $repo commit --quiet -m base --no-verify
+                git -C $repo checkout --quiet -b 2-change
+                Set-Content -LiteralPath (Join-Path $repo 'a.txt') -Value 'two'
+                git -C $repo commit --quiet -am change --no-verify
+                $old = (git -C $repo rev-parse HEAD).Trim()
+                $receipts = Join-Path $repo 'receipts'
+                Write-PreflightReceipt -ReceiptRoot $receipts -Tree (git -C $repo rev-parse 'HEAD^{tree}').Trim() -Status PASS -Commit $old | Out-Null
+                git -C $repo checkout --quiet main
+                Set-Content -LiteralPath (Join-Path $repo 'b.txt') -Value 'main'
+                git -C $repo commit --quiet -am 'main moves' --no-verify
+                git -C $repo update-ref refs/remotes/origin/main HEAD
+                git -C $repo checkout --quiet 2-change
+                git -C $repo rebase --quiet origin/main 2>$null
+                if ($OtherChange) {
+                    Set-Content -LiteralPath (Join-Path $repo 'a.txt') -Value 'three'
+                    git -C $repo commit --quiet -am 'another change' --no-verify
+                }
+                return [pscustomobject]@{ Repo = $repo; Receipts = $receipts; Old = $old }
+            }
+        }
+
+        It 'gives the green receipt of the same change before a rebase on a newer main' -Tag '#181' {
+            $r = New-RebasedRepo
+
+            Find-RebasedReceipt -ReceiptRoot $r.Receipts -RepoRoot $r.Repo -MainRef origin/main | Should -Be $r.Old
+        }
+
+        It 'gives nothing when the branch changed more after the rebase' -Tag '#181' {
+            $r = New-RebasedRepo -OtherChange
+
+            Find-RebasedReceipt -ReceiptRoot $r.Receipts -RepoRoot $r.Repo -MainRef origin/main | Should -BeNullOrEmpty
+        }
+
+        It 'gives nothing for a receipt that failed' -Tag '#181' {
+            $r = New-RebasedRepo
+            Get-ChildItem -LiteralPath $r.Receipts -Filter '*.json' | Remove-Item
+            Write-PreflightReceipt -ReceiptRoot $r.Receipts -Tree (git -C $r.Repo rev-parse "$($r.Old)^{tree}").Trim() -Status FAIL -Commit $r.Old | Out-Null
+
+            Find-RebasedReceipt -ReceiptRoot $r.Receipts -RepoRoot $r.Repo -MainRef origin/main | Should -BeNullOrEmpty
+        }
+    }
+
     It 'is written by the pre-flight and read by the push hook' {
         (Get-Content -LiteralPath (Join-Path $script:ScriptFolder 'Invoke-Preflight.ps1') -Raw) | Should -Match 'Write-PreflightReceipt'
         (Get-Content -LiteralPath (Join-Path $script:ScriptFolder '..' '..' 'ai-sdlc-hooks' 'scripts' 'Deny-IncompletePush.ps1') -Raw) | Should -Match 'Test-PreflightReceipt'
