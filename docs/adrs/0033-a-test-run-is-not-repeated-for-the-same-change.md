@@ -53,8 +53,9 @@ touches, and the pull request build check everything. Three cases still ran the 
   writes the receipt; the gates still run. Main only changes through pull requests with green required
   checks, so the commits a rebase brings in have passed CI.
 - **A push to main does not test a tested tree again.** `Test-TreeTested.ps1` (github pack) finds a passing
-  pull request run of the same tree, and the workflow then skips its test and gate jobs. The "Gate overlap"
-  jobs still run on every push to main, as #169 set. A run from a fork does not count.
+  pull request run of the same tree, and the workflow then skips its test and gate jobs. A run from a fork
+  does not count. The "Gate overlap" jobs skip only when that run also ran the overlap step and it passed
+  in every share (#183). A pull request that left the overlap test out still gets it on main, as #169 set.
 
 ## Consequences
 
@@ -64,7 +65,7 @@ touches, and the pull request build check everything. Three cases still ran the 
   new main.
 - The receipt of the push hook no longer always means that the tests ran on this exact commit. It means
   that they ran on this change, and the pull request build runs them on this commit.
-- A push to main that merged an up-to-date pull request uses about 4 runners instead of 17.
+- A push to main that merged an up-to-date pull request uses 1 runner for a few seconds instead of 17.
 
 ## Alternatives considered
 

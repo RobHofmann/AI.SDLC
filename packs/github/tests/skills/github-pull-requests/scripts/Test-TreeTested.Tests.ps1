@@ -8,13 +8,14 @@ Describe 'Test-TreeTested' {
 
         # A fake gh: the runs of the workflow, and the tree of each head commit.
         function New-Invoker {
-            param([object[]]$Runs, [hashtable]$Trees, [switch]$Fail)
+            param([object[]]$Runs, [hashtable]$Trees, [hashtable]$Jobs = @{}, [switch]$Fail)
             {
                 param($ghArgs)
                 if ($Fail) { throw 'gh: HTTP 401' }
                 $line = $ghArgs -join ' '
                 if ($line -match 'actions/workflows/pr\.yml/runs') { return (@{ workflow_runs = $Runs } | ConvertTo-Json -Depth 5) }
                 if ($line -match 'git/commits/(\w+)$') { return (@{ tree = @{ sha = $Trees[$Matches[1]] } } | ConvertTo-Json) }
+                if ($line -match 'actions/runs/(\d+)/jobs') { return (@{ jobs = @($Jobs[[int]$Matches[1]]) } | ConvertTo-Json -Depth 6) }
                 throw "unexpected gh call: $line"
             }.GetNewClosure()
         }
@@ -24,10 +25,20 @@ Describe 'Test-TreeTested' {
             @{ id = $Id; head_sha = $Sha; head_branch = "branch-$Id"; conclusion = 'success'; head_repository = @{ full_name = $Repository } }
         }
 
+        # A job of a run, with the conclusion of its share step: success when it ran, skipped when the
+        # decide step said the test was not needed.
+        function New-ShareJob {
+            param([int]$Shard, [string]$Conclusion = 'success')
+            @{ name = "Gate overlap $Shard/4"; conclusion = 'success'; steps = @(
+                    @{ name = 'Gate overlap: decide whether the change can affect a gate'; conclusion = 'success' },
+                    @{ name = "Gate overlap: share $Shard of 4 of the faults"; conclusion = $Conclusion }) }
+        }
+
         function Invoke-Tool {
-            param([scriptblock]$Invoker, [string]$Tree = ('a' * 40))
+            param([scriptblock]$Invoker, [string]$Tree = ('a' * 40), [string]$Step)
             $output = Join-Path $TestDrive ([guid]::NewGuid().ToString('n') + '.txt')
-            $text = & $script:Tool -Repository 'contoso/portal' -Workflow 'pr.yml' -Tree $Tree -OutputFile $output -Invoker $Invoker *>&1 | Out-String
+            $stepArgs = if ($Step) { @{ Step = $Step } } else { @{} }
+            $text = & $script:Tool -Repository 'contoso/portal' -Workflow 'pr.yml' -Tree $Tree -OutputFile $output -Invoker $Invoker @stepArgs *>&1 | Out-String
             [pscustomobject]@{ Code = $LASTEXITCODE; Output = $text; Lines = @(Get-Content -LiteralPath $output -ErrorAction SilentlyContinue) }
         }
     }
@@ -57,6 +68,57 @@ Describe 'Test-TreeTested' {
         $r = Invoke-Tool -Invoker $invoker
 
         $r.Lines | Should -Be @('tested=false')
+    }
+
+    It 'says step=true when the run of the same tree ran the step and it passed in every job' -Tag '#183' {
+        $jobs = @{ 2 = @((New-ShareJob 1), (New-ShareJob 2), @{ name = 'AI-SDLC gates'; conclusion = 'success'; steps = @(@{ name = 'Run gates'; conclusion = 'success' }) }) }
+        $invoker = New-Invoker -Runs @(New-Run -Sha ('2' * 40) -Id 2) -Trees @{ ('2' * 40) = ('a' * 40) } -Jobs $jobs
+
+        $r = Invoke-Tool -Invoker $invoker -Step 'Gate overlap: share'
+
+        $r.Lines | Should -Be @('tested=true', 'step=true')
+    }
+
+    It 'says step=false when the run passed but skipped the step in a job, so main still runs it' -Tag '#183' {
+        $jobs = @{ 2 = @((New-ShareJob 1), (New-ShareJob 2 -Conclusion 'skipped')) }
+        $invoker = New-Invoker -Runs @(New-Run -Sha ('2' * 40) -Id 2) -Trees @{ ('2' * 40) = ('a' * 40) } -Jobs $jobs
+
+        $r = Invoke-Tool -Invoker $invoker -Step 'Gate overlap: share'
+
+        $r.Lines | Should -Be @('tested=true', 'step=false')
+        $r.Output | Should -Match 'still runs it'
+    }
+
+    It 'looks at an older run of the same tree when the newest one skipped the step' -Tag '#183' {
+        $jobs = @{ 3 = @(New-ShareJob 1 -Conclusion 'skipped'); 2 = @(New-ShareJob 1) }
+        $invoker = New-Invoker -Runs @((New-Run -Sha ('3' * 40) -Id 3), (New-Run -Sha ('2' * 40) -Id 2)) -Trees @{ ('3' * 40) = ('a' * 40); ('2' * 40) = ('a' * 40) } -Jobs $jobs
+
+        $r = Invoke-Tool -Invoker $invoker -Step 'Gate overlap: share'
+
+        $r.Lines | Should -Be @('tested=true', 'step=true')
+        $r.Output | Should -Match 'Run 2 ran the step'
+    }
+
+    It 'says step=false when no job has the step, so a renamed step cannot skip the test' -Tag '#183' {
+        $invoker = New-Invoker -Runs @(New-Run -Sha ('2' * 40) -Id 2) -Trees @{ ('2' * 40) = ('a' * 40) } -Jobs @{ 2 = @(New-ShareJob 1) }
+
+        $r = Invoke-Tool -Invoker $invoker -Step 'Overlap share'
+
+        $r.Lines | Should -Be @('tested=true', 'step=false')
+    }
+
+    It 'says step=false when no run tested the tree' -Tag '#183' {
+        $invoker = New-Invoker -Runs @(New-Run -Sha ('1' * 40)) -Trees @{ ('1' * 40) = ('b' * 40) }
+
+        $r = Invoke-Tool -Invoker $invoker -Step 'Gate overlap: share'
+
+        $r.Lines | Should -Be @('tested=false', 'step=false')
+    }
+
+    It 'says tested=false and step=false when gh fails, so the whole run goes ahead' -Tag '#183' {
+        $r = Invoke-Tool -Invoker (New-Invoker -Fail) -Step 'Gate overlap: share'
+
+        $r.Lines | Should -Be @('tested=false', 'step=false')
     }
 
     It 'says tested=false, and why, when gh fails, so the whole run goes ahead' -Tag '#181' {
