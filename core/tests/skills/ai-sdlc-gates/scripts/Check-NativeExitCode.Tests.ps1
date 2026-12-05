@@ -19,20 +19,31 @@ BeforeAll {
         [pscustomobject]@{ Output = $out; ExitCode = $LASTEXITCODE }
     }
 
+    # The git calls that build a repository cost more than the check. So each repository with the same
+    # body and lock file is built once, and each test gets a copy (#181).
+    $script:TemplateRoot = Join-Path ([System.IO.Path]::GetTempPath()) ('nec-template-' + [guid]::NewGuid().ToString('n'))
+    $script:Templates = @{}
+
     function New-GitRepo {
         param([string[]]$Body, [string[]]$Lock)
         $PSNativeCommandUseErrorActionPreference = $true
+        $key = (@($Body) + '|' + @($Lock)) -join "`n"
+        if (-not $script:Templates.ContainsKey($key)) {
+            $template = Join-Path $script:TemplateRoot ([guid]::NewGuid().ToString('n'))
+            New-Item -ItemType Directory -Path (Join-Path $template 'tools') -Force | Out-Null
+            git -C $template init --quiet -b work
+            git -C $template config user.email probe@example.invalid
+            git -C $template config user.name probe
+            git -C $template config core.autocrlf false
+            Set-Content -LiteralPath (Join-Path $template 'tools/Run.ps1') -Value $Body
+            if ($Lock) { Set-LockFile -Repo $template -Deployed $Lock }
+            git -C $template add -A
+            git -C $template commit --quiet --no-verify -m base
+            git -C $template update-ref refs/remotes/origin/main HEAD
+            $script:Templates[$key] = $template
+        }
         $repo = Join-Path $TestDrive ('repo-' + [guid]::NewGuid().ToString('n'))
-        New-Item -ItemType Directory -Path (Join-Path $repo 'tools') -Force | Out-Null
-        git -C $repo init --quiet -b work
-        git -C $repo config user.email probe@example.invalid
-        git -C $repo config user.name probe
-        git -C $repo config core.autocrlf false
-        Set-Content -LiteralPath (Join-Path $repo 'tools/Run.ps1') -Value $Body
-        if ($Lock) { Set-LockFile -Repo $repo -Deployed $Lock }
-        git -C $repo add -A
-        git -C $repo commit --quiet --no-verify -m base
-        git -C $repo update-ref refs/remotes/origin/main HEAD
+        Copy-Item -LiteralPath $script:Templates[$key] -Destination $repo -Recurse -Force
         return $repo
     }
 
@@ -51,21 +62,72 @@ BeforeAll {
 }
 
 AfterAll {
+    Remove-Item -LiteralPath $script:TemplateRoot -Recurse -Force -ErrorAction SilentlyContinue
     foreach ($name in $script:SavedEnvironment.Keys) { [Environment]::SetEnvironmentVariable($name, $script:SavedEnvironment[$name]) }
 }
 
 Describe 'Check-NativeExitCode' {
-    Context 'a native call with no exit-code check is a finding (AC-1)' {
-        It 'reports a call to <Tool> and names the file and the line' -Tag '#71' -ForEach @(
+    BeforeDiscovery {
+        # Each row of a finding table gets its own file, tools/Row<Index>.ps1, in one shared folder, and the
+        # check runs once per table. The check names each finding with its file, so each row still proves
+        # its own finding (#181).
+        $script:ToolCalls = @(
             @{ Tool = 'az'; Call = 'az group list --output json' }
             @{ Tool = 'git'; Call = 'git fetch origin' }
             @{ Tool = 'dotnet'; Call = 'dotnet build --configuration Release' }
             @{ Tool = 'bicep'; Call = 'bicep build main.bicep' }
-        ) {
-            $r = Invoke-Check @('$a = 1', $Call, 'Write-Output $a')
+        )
+        foreach ($row in $script:ToolCalls) { $row.Body = @('$a = 1', $row.Call, 'Write-Output $a') }
+        $script:UntestedReads = @(
+            @{ Case = 'only printed'; Body = @('git fetch origin', 'Write-Output $LASTEXITCODE') }
+            @{ Case = 'only inside a loop body'; Body = @('git fetch origin', 'foreach ($i in 1..2) { if ($LASTEXITCODE -ne 0) { throw "x" } }') }
+            @{ Case = 'only inside the body of an if'; Body = @('git fetch origin', 'if ($a) { $code = $LASTEXITCODE }') }
+            @{ Case = 'only inside a function definition'; Body = @('git fetch origin', 'function Test-Code { if ($LASTEXITCODE -ne 0) { throw "x" } }') }
+            @{ Case = 'only inside a script block on the right side'; Body = @('git fetch origin', '$later = { $LASTEXITCODE }') }
+        )
+        $script:WeakPreferences = @(
+            @{ Case = 'false'; Body = @('$PSNativeCommandUseErrorActionPreference = $false', 'git fetch origin', '$a = 1') }
+            @{ Case = 'only in a string'; Body = @('$note = ''$PSNativeCommandUseErrorActionPreference = $true''', 'git fetch origin', '$a = 1') }
+            @{ Case = 'set after the call'; Body = @('git fetch origin', '$PSNativeCommandUseErrorActionPreference = $true') }
+            @{ Case = 'set inside an if'; Body = @('if ($ci) { $PSNativeCommandUseErrorActionPreference = $true }', 'git fetch origin', '$a = 1') }
+            @{ Case = 'set inside a loop'; Body = @('foreach ($i in 1) { $PSNativeCommandUseErrorActionPreference = $true }', 'git fetch origin', '$a = 1') }
+            @{ Case = 'set inside a try'; Body = @('try { $PSNativeCommandUseErrorActionPreference = $true } catch { }', 'git fetch origin', '$a = 1') }
+            @{ Case = 'set inside a switch'; Body = @('switch ($mode) { ''ci'' { $PSNativeCommandUseErrorActionPreference = $true } }', 'git fetch origin', '$a = 1') }
+            @{ Case = 'set inside another function'; Body = @('function Set-Strict { $PSNativeCommandUseErrorActionPreference = $true }', 'git fetch origin', '$a = 1') }
+            @{ Case = 'set back to false after true'; Body = @('$PSNativeCommandUseErrorActionPreference = $true', '$PSNativeCommandUseErrorActionPreference = $false', 'git fetch origin', '$a = 1') }
+        )
+        foreach ($table in $script:ToolCalls, $script:UntestedReads, $script:WeakPreferences) {
+            for ($i = 0; $i -lt $table.Count; $i++) { $table[$i].Index = $i }
+        }
+    }
+
+    BeforeAll {
+        # Writes each row of a table to tools/Row<Index>.ps1 in a new folder and runs the check once on all of them.
+        function Invoke-CheckOnTable {
+            param([Parameter(Mandatory)][object[]]$Rows)
+            $repo = Join-Path $TestDrive ('table-' + [guid]::NewGuid().ToString('n'))
+            New-Item -ItemType Directory -Path (Join-Path $repo 'tools') -Force | Out-Null
+            $paths = foreach ($row in $Rows) {
+                $path = "tools/Row$($row.Index).ps1"
+                Set-Content -LiteralPath (Join-Path $repo $path) -Value $row.Body
+                $path
+            }
+            $out = & $script:ScriptUnderTest -RepoRoot $repo -ChangedFiles $paths *>&1 | Out-String
+            [pscustomobject]@{ Output = $out; ExitCode = $LASTEXITCODE }
+        }
+    }
+
+    Context 'a native call with no exit-code check is a finding (AC-1)' -ForEach @{ Tables = @{ ToolCalls = $script:ToolCalls; UntestedReads = $script:UntestedReads } } {
+        BeforeAll {
+            $script:ToolCallRun = Invoke-CheckOnTable -Rows $Tables.ToolCalls
+            $script:UntestedReadRun = Invoke-CheckOnTable -Rows $Tables.UntestedReads
+        }
+
+        It 'reports a call to <Tool> and names the file and the line' -Tag '#71' -ForEach $script:ToolCalls {
+            $r = $script:ToolCallRun
 
             $r.ExitCode | Should -Be 1 -Because $r.Output
-            $r.Output | Should -Match ("tools/Run\.ps1:2  " + [regex]::Escape($Call))
+            $r.Output | Should -Match ("tools/Row$Index\.ps1:2  " + [regex]::Escape($Call))
             $r.Output | Should -Match 'FIX: '
         }
 
@@ -100,17 +162,11 @@ Describe 'Check-NativeExitCode' {
             $r.Output | Should -Match 'Run\.ps1:3  dotnet build'
         }
 
-        It 'reports a call whose next statement reads $LASTEXITCODE but does not test it: <Case>' -Tag '#71' -ForEach @(
-            @{ Case = 'only printed'; Body = @('git fetch origin', 'Write-Output $LASTEXITCODE') }
-            @{ Case = 'only inside a loop body'; Body = @('git fetch origin', 'foreach ($i in 1..2) { if ($LASTEXITCODE -ne 0) { throw "x" } }') }
-            @{ Case = 'only inside the body of an if'; Body = @('git fetch origin', 'if ($a) { $code = $LASTEXITCODE }') }
-            @{ Case = 'only inside a function definition'; Body = @('git fetch origin', 'function Test-Code { if ($LASTEXITCODE -ne 0) { throw "x" } }') }
-            @{ Case = 'only inside a script block on the right side'; Body = @('git fetch origin', '$later = { $LASTEXITCODE }') }
-        ) {
-            $r = Invoke-Check $Body
+        It 'reports a call whose next statement reads $LASTEXITCODE but does not test it: <Case>' -Tag '#71' -ForEach $script:UntestedReads {
+            $r = $script:UntestedReadRun
 
             $r.ExitCode | Should -Be 1 -Because $r.Output
-            $r.Output | Should -Match 'Run\.ps1:1  git fetch origin'
+            $r.Output | Should -Match "tools/Row$Index\.ps1:1  git fetch origin"
         }
     }
 
@@ -131,28 +187,22 @@ Describe 'Check-NativeExitCode' {
         }
     }
 
-    Context 'a script that stops on a failed native call is not a finding (AC-3)' {
+    Context 'a script that stops on a failed native call is not a finding (AC-3)' -ForEach @{ Tables = @{ WeakPreferences = $script:WeakPreferences } } {
+        BeforeAll {
+            $script:WeakPreferenceRun = Invoke-CheckOnTable -Rows $Tables.WeakPreferences
+        }
+
         It 'passes the calls after $PSNativeCommandUseErrorActionPreference = $true, also inside a function' -Tag '#71' {
             $r = Invoke-Check @('$PSNativeCommandUseErrorActionPreference = $true', 'git fetch origin', 'function Get-Head {', '    git rev-parse HEAD', '}', 'Get-Head')
 
             $r.ExitCode | Should -Be 0 -Because $r.Output
         }
 
-        It 'reports the calls when the preference is <Case>' -Tag '#71' -ForEach @(
-            @{ Case = 'false'; Body = @('$PSNativeCommandUseErrorActionPreference = $false', 'git fetch origin', '$a = 1') }
-            @{ Case = 'only in a string'; Body = @('$note = ''$PSNativeCommandUseErrorActionPreference = $true''', 'git fetch origin', '$a = 1') }
-            @{ Case = 'set after the call'; Body = @('git fetch origin', '$PSNativeCommandUseErrorActionPreference = $true') }
-            @{ Case = 'set inside an if'; Body = @('if ($ci) { $PSNativeCommandUseErrorActionPreference = $true }', 'git fetch origin', '$a = 1') }
-            @{ Case = 'set inside a loop'; Body = @('foreach ($i in 1) { $PSNativeCommandUseErrorActionPreference = $true }', 'git fetch origin', '$a = 1') }
-            @{ Case = 'set inside a try'; Body = @('try { $PSNativeCommandUseErrorActionPreference = $true } catch { }', 'git fetch origin', '$a = 1') }
-            @{ Case = 'set inside a switch'; Body = @('switch ($mode) { ''ci'' { $PSNativeCommandUseErrorActionPreference = $true } }', 'git fetch origin', '$a = 1') }
-            @{ Case = 'set inside another function'; Body = @('function Set-Strict { $PSNativeCommandUseErrorActionPreference = $true }', 'git fetch origin', '$a = 1') }
-            @{ Case = 'set back to false after true'; Body = @('$PSNativeCommandUseErrorActionPreference = $true', '$PSNativeCommandUseErrorActionPreference = $false', 'git fetch origin', '$a = 1') }
-        ) {
-            $r = Invoke-Check $Body
+        It 'reports the calls when the preference is <Case>' -Tag '#71' -ForEach $script:WeakPreferences {
+            $r = $script:WeakPreferenceRun
 
             $r.ExitCode | Should -Be 1 -Because $r.Output
-            $r.Output | Should -Match 'git fetch origin'
+            $r.Output | Should -Match "tools/Row$Index\.ps1:\d+  git fetch origin"
         }
     }
 

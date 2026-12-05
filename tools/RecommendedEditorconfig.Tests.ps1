@@ -106,12 +106,6 @@ Describe 'The recommended .editorconfig block of csharp-conventions' {
                 return $folder
             }
 
-            function Invoke-Build {
-                param([string]$Folder)
-                $output = @(& dotnet build $Folder -nologo 2>&1)
-                return [pscustomobject]@{ ExitCode = $LASTEXITCODE; Output = ($output -join "`n") }
-            }
-
             $breaks = @'
 using System.Collections.Generic;
 
@@ -220,17 +214,29 @@ public class Order(IClock clock)
     }
 }
 '@
-            $script:BreakBuild = Invoke-Build -Folder (New-Project -Name 'Breaks' -Files @{ 'Order.cs' = $breaks })
-            $script:CleanBuild = Invoke-Build -Folder (New-Project -Name 'Clean' -Files @{ 'Order.cs' = $clean })
-            $script:NamespacesBuild = Invoke-Build -Folder (New-Project -Name 'Namespaces' -Files @{
+            $projects = [ordered]@{
+                BreakBuild      = New-Project -Name 'Breaks' -Files @{ 'Order.cs' = $breaks }
+                CleanBuild      = New-Project -Name 'Clean' -Files @{ 'Order.cs' = $clean }
+                NamespacesBuild = New-Project -Name 'Namespaces' -Files @{
                     'Services/Good.cs' = "namespace Namespaces.Services;`n`npublic class Good;"
                     'Services/Bad.cs' = "namespace Namespaces.Other;`n`npublic class Bad;"
                     'Services/Loose.cs' = 'public class Loose;'
-                })
-            $script:RootedBuild = Invoke-Build -Folder (New-Project -Name 'Rooted' -RootNamespace 'Company.Rooted' -Files @{
+                }
+                RootedBuild     = New-Project -Name 'Rooted' -RootNamespace 'Company.Rooted' -Files @{
                     'Services/WithRoot.cs' = "namespace Company.Rooted.Services;`n`npublic class WithRoot;"
                     'Services/WithName.cs' = "namespace Rooted.Services;`n`npublic class WithName;"
+                }
+            }
+            # The four builds run side by side, each in its own dotnet process. One after the other, they
+            # took most of the time of this file (#181).
+            $builds = @($projects.GetEnumerator() | ForEach-Object -ThrottleLimit 4 -Parallel {
+                    $output = @(& dotnet build $_.Value -nologo 2>&1)
+                    $code = $LASTEXITCODE
+                    [pscustomobject]@{ Name = $_.Key; ExitCode = $code; Output = ($output -join "`n") }
                 })
+            foreach ($build in $builds) {
+                Set-Variable -Scope Script -Name $build.Name -Value ([pscustomobject]@{ ExitCode = $build.ExitCode; Output = $build.Output })
+            }
         }
 
         It 'reports a style break as a warning with rule id <_>' -ForEach @(
