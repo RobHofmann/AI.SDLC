@@ -16,6 +16,10 @@
     the ruleset back and throws when the result does not match. It uses `gh api` and the REST
     rulesets endpoints of the repository.
 
+    It also turns on the repository setting delete_branch_on_merge, so GitHub deletes the head branch
+    of a pull request when it merges, and reads it back. The handbook page orchestration.md says how the
+    agent removes the local branch and its worktree after the merge.
+
     Running it is the confirmation for this change on GitHub, and it needs the admin right on the
     repository; -WhatIf shows the change and writes nothing.
 
@@ -72,7 +76,8 @@ if (-not $Repository) {
         if ($github) { $Repository = [string]$github.repository }
     }
 }
-$base = (Get-RepositoryPart -Repository $Repository).Path + '/rulesets'
+$repoPath = (Get-RepositoryPart -Repository $Repository).Path
+$base = $repoPath + '/rulesets'
 
 function Invoke-Gh {
     param([string[]]$Arguments)
@@ -141,6 +146,18 @@ function Write-Ruleset {
     }
 }
 
+# GitHub deletes the head branch of a merged pull request when this setting is on, so a merged branch
+# does not stay on the remote (#176).
+function Set-DeleteBranchOnMerge {
+    $repo = Invoke-Gh -Arguments @('api', $repoPath)
+    if ($repo -and [bool]$repo.delete_branch_on_merge) { return 'already on' }
+    if (-not $PSCmdlet.ShouldProcess($repoPath, 'turn on delete_branch_on_merge, so GitHub deletes the head branch of a merged pull request')) { return 'not changed (-WhatIf)' }
+    Invoke-Gh -Arguments @('api', '--method', 'PATCH', $repoPath, '-F', 'delete_branch_on_merge=true') | Out-Null
+    $readBack = Invoke-Gh -Arguments @('api', $repoPath)
+    if (-not ($readBack -and [bool]$readBack.delete_branch_on_merge)) { throw "The repository setting delete_branch_on_merge does not read back as on for $Repository. Turn it on under Settings, General, Pull Requests." }
+    return 'turned on'
+}
+
 $existing = @(Invoke-Gh -Arguments @('api', $base) | Where-Object { $_ -and [string]$_.name -eq $Name }) | Select-Object -First 1
 $checkText = $RequiredCheck -join ', '
 
@@ -148,6 +165,7 @@ if ($existing) {
     $current = Invoke-Gh -Arguments @('api', "$base/$($existing.id)")
     if (Test-RulesetMatch -Ruleset $current) {
         Write-Host "Ruleset '$Name' (id $($existing.id)) already asks for a pull request with zero approvals and the checks $checkText, and blocks a force push and a deletion. Nothing changed."
+        Write-Host "GitHub deletes the head branch of a merged pull request: $(Set-DeleteBranchOnMerge)."
         exit 0
     }
     if (-not $PSCmdlet.ShouldProcess("ruleset '$Name' (id $($existing.id))", "update: pull request with zero approvals, required checks $checkText, no force push or deletion, on the default branch")) { exit 0 }
@@ -168,4 +186,5 @@ if (-not (Test-RulesetMatch -Ruleset $readBack)) {
     throw "Ruleset '$Name' (id $id) does not read back as written. Check it under Settings, Rules, Rulesets."
 }
 Write-Host "$verb ruleset '$Name' (id $id): the default branch needs a pull request with zero approvals and the checks $checkText, and blocks a force push and a deletion. Read back and verified."
+Write-Host "GitHub deletes the head branch of a merged pull request: $(Set-DeleteBranchOnMerge)."
 exit 0
