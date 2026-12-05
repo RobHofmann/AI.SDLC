@@ -158,6 +158,11 @@ exit 0
             '  CLAUDE.md:3  generate-code -> implement'
             '  docs/guide.md:12  run-sdlc -> guide-me'
         )
+
+        # Tests with the same input share one run, because a run clones the consumer and starts the script
+        # in a child pwsh (#174). Each test keeps its own assertions on the shared result.
+        $script:PlainConsumer = New-Consumer
+        $script:PlainRun = Invoke-Update -Consumer $script:PlainConsumer -Source (New-Source)
     }
 
     AfterAll {
@@ -165,8 +170,8 @@ exit 0
     }
 
     It 'pushes a branch named for the tag, committed under the release issue with Refs, never Fixes' {
-        $consumer = New-Consumer
-        $r = Invoke-Update -Consumer $consumer -Source (New-Source)
+        $consumer = $script:PlainConsumer
+        $r = $script:PlainRun
 
         $r.Code | Should -Be 0 -Because $r.Output
         $r.Branch | Should -Not -BeNullOrEmpty
@@ -269,8 +274,12 @@ exit 0
     }
 
     Context 'the description tells the reviewer what to fix' {
+        BeforeAll {
+            $script:FindingRun = Invoke-Update -Consumer (New-Consumer -FindOutput $script:Finding) -Source (New-Source)
+        }
+
         It 'holds the findings of the newly installed Find-RetiredSkillNames.ps1' {
-            $r = Invoke-Update -Consumer (New-Consumer -FindOutput $script:Finding) -Source (New-Source)
+            $r = $script:FindingRun
 
             $r.Code | Should -Be 0 -Because $r.Output
             $r.Body | Should -Match '2 line\(s\) in 2 file\(s\)'
@@ -280,7 +289,7 @@ exit 0
         }
 
         It 'holds the consumer steps of each release after the pinned version, up to the tag' {
-            $r = Invoke-Update -Consumer (New-Consumer -FindOutput $script:Finding) -Source (New-Source)
+            $r = $script:FindingRun
 
             $r.Body | Should -Match ([regex]::Escape('* Type the new names.'))
             $r.Body | Should -Match ([regex]::Escape("* Fix the text that names an old skill,`n  such as your part of AGENTS.md."))
@@ -289,7 +298,7 @@ exit 0
         }
 
         It 'reads the steps only under the fixed heading, What a consumer does when it takes this release' -Tag '92' {
-            $r = Invoke-Update -Consumer (New-Consumer -FindOutput $script:Finding) -Source (New-Source)
+            $r = $script:FindingRun
 
             $r.Body | Should -Match ([regex]::Escape('* Run the new step once.'))
             $r.Body | Should -Not -Match 'not the fixed one|for one pack'
@@ -333,7 +342,7 @@ exit 0
         }
 
         It 'keeps the steps in the description, under their release line, when they fit (#115)' -Tag '115' {
-            $r = Invoke-Update -Consumer (New-Consumer -FindOutput $script:Finding) -Source (New-Source)
+            $r = $script:FindingRun
 
             $r.Body | Should -Match ([regex]::Escape("## What the release asks of this repository`n`nFrom the AI.SDLC changelog, v1.1.0:"))
             $r.Body | Should -Match '\* Run the new step once\.'
@@ -382,7 +391,7 @@ exit 0
         }
 
         It 'tells the reviewer that the files under .claude/ are a generated copy, reviewed and tested in AI.SDLC (#45)' {
-            $r = Invoke-Update -Consumer (New-Consumer) -Source (New-Source)
+            $r = $script:PlainRun
 
             $r.Code | Should -Be 0 -Because $r.Output
             $r.Body | Should -Match ([regex]::Escape('The files under `.claude/` are a generated copy of the AI-SDLC packages.'))
@@ -390,7 +399,7 @@ exit 0
         }
 
         It 'says the names were not checked when the new version has no Find-RetiredSkillNames.ps1' {
-            $r = Invoke-Update -Consumer (New-Consumer) -Source (New-Source)
+            $r = $script:PlainRun
 
             $r.Code | Should -Be 0 -Because $r.Output
             $r.Body | Should -Match 'Old skill names were not checked: v1\.1\.0 installed no Find-RetiredSkillNames\.ps1'

@@ -364,9 +364,14 @@ Describe 'Check-CommentHygiene for YAML and PowerShell' {
 
     Context 'a change read through git' {
         BeforeAll {
-            function New-ScriptRepo {
+            # The git calls that build the repository cost more than the check. So the repository is built
+            # once, and each test gets a copy (#181).
+            $script:TemplateRoot = Join-Path ([System.IO.Path]::GetTempPath()) ('ch-template-' + [guid]::NewGuid().ToString('n'))
+            $script:TemplateRepo = Join-Path $script:TemplateRoot 'repo'
+            & {
+                # Inside its own scope, so the preference does not reach the script under test.
                 $PSNativeCommandUseErrorActionPreference = $true
-                $repo = Join-Path $TestDrive ('repo-' + [guid]::NewGuid().ToString('n'))
+                $repo = $script:TemplateRepo
                 New-Item -ItemType Directory -Path (Join-Path $repo 'tools') -Force | Out-Null
                 git -C $repo init --quiet -b work
                 git -C $repo config user.email probe@example.invalid
@@ -377,6 +382,11 @@ Describe 'Check-CommentHygiene for YAML and PowerShell' {
                 git -C $repo add -A
                 git -C $repo commit --quiet --no-verify -m base
                 git -C $repo update-ref refs/remotes/origin/main HEAD
+            }
+
+            function New-ScriptRepo {
+                $repo = Join-Path $TestDrive ('repo-' + [guid]::NewGuid().ToString('n'))
+                Copy-Item -LiteralPath $script:TemplateRepo -Destination $repo -Recurse -Force
                 return $repo
             }
 
@@ -385,6 +395,10 @@ Describe 'Check-CommentHygiene for YAML and PowerShell' {
                 $out = & $script:ScriptUnderTest -Language YamlPowerShell -RepoRoot $Repo -BaseRef origin/main *>&1 | Out-String
                 [pscustomobject]@{ Output = $out; ExitCode = $LASTEXITCODE }
             }
+        }
+
+        AfterAll {
+            Remove-Item -LiteralPath $script:TemplateRoot -Recurse -Force -ErrorAction SilentlyContinue
         }
 
         BeforeEach {

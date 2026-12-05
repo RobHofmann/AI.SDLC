@@ -74,6 +74,19 @@ key must also set `tracker.keyPattern` to push without a prompt.
 - The push hook tests take about half the time (#171). `Deny-IncompletePush.Tests.ps1` runs the
   completeness check in the test process instead of a new pwsh for each push, and one test still runs
   it in a real process. Three test runs that repeated another test are gone.
+- The core Pester shares of the pull request build take about the same time (#175). The runner deals the
+  test files by the weights in `tools/pester-weights.json`, the heaviest first, each to the lightest share.
+  Before, it took every n-th file of the alphabetical list, and one share held five of the slowest files.
+- Three more slow test files spend their time on checks (#174). `Initialize-AiSdlc.Tests.ps1` stubs the
+  two child scripts where a test does not check them. `New-AiSdlcUpdatePullRequest.Tests.ps1` shares one
+  run between tests with the same input. `Check-SharedParts.Tests.ps1` runs the gate once per table,
+  with one folder per row. No assertion is gone.
+- The same tests no longer run twice for the same change (#181, ADR 0033). The pre-flight leaves the tests
+  out after a rebase when a green receipt holds the same change (`Find-RebasedReceipt`, core). A deleted
+  file no longer makes the tests run in full. The local test run of AI.SDLC stays narrow for a change to
+  the runner or one that reaches more than 25 test files. A push to main skips its test jobs when a
+  pull request run already tested the same tree (`Test-TreeTested.ps1`, github pack). The handbook asks
+  for one push at a time, and `github-actions-conventions` for testing a tree once.
 - A waiting pull request comes up to date with main in one command: `tools/Update-PullRequestBranch.ps1`
   (#166). `.gitattributes` merges `CHANGELOG.md` with the union driver, so two pull requests that add a
   line to the same version no longer conflict. The script takes the main side of a conflict in generated

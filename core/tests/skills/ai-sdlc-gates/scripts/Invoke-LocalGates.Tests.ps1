@@ -62,6 +62,14 @@ Describe 'Invoke-LocalGates' {
             $run = Invoke-ScriptInProcess -Path $script:Runner -Arguments (@('-RepoRoot', $Root) + $Extra)
             return [pscustomobject]@{ Code = $run.ExitCode; Output = $run.Output }
         }
+
+        # The runner starts a pwsh process for each gate. So the tests that read a local run of the
+        # standard repository with no option share one run (#181).
+        $script:DefaultRun = $null
+        function Get-DefaultRun {
+            if (-not $script:DefaultRun) { $script:DefaultRun = Invoke-Runner -Root (New-StandardRepo) }
+            return $script:DefaultRun
+        }
     }
 
 
@@ -70,9 +78,7 @@ Describe 'Invoke-LocalGates' {
     }
 
     It 'runs the core gates and skips the gates of a pack that apm.yml does not list' {
-        $root = New-StandardRepo
-
-        $result = Invoke-Runner -Root $root
+        $result = Get-DefaultRun
 
         $result.Code | Should -Be 0
         $result.Output | Should -Match 'ran Check-Core\.ps1'
@@ -96,9 +102,7 @@ Describe 'Invoke-LocalGates' {
     }
 
     It 'passes the arguments from gates.json to the gate' {
-        $root = New-StandardRepo
-
-        $result = Invoke-Runner -Root $root
+        $result = Get-DefaultRun
 
         $result.Output | Should -Match 'strict=True'
     }
@@ -252,17 +256,27 @@ Describe 'Invoke-LocalGates' {
 
     Context 'a local run checks only the gates the change touches (#48)' {
         BeforeAll {
-            function New-ScopedRepo {
-                $root = New-StandardRepo -RepoGates '[ { "name": "repo gate", "script": "tools/Check-Repo.ps1", "mode": "Blocking", "inputs": [ "**/*.md" ] } ]'
-                New-Item -ItemType Directory -Path (Join-Path $root 'src') -Force | Out-Null
-                Set-Content -LiteralPath (Join-Path $root 'src' 'app.cs') -Value 'class A {}'
-                Set-Content -LiteralPath (Join-Path $root 'README.md') -Value '# Readme'
+            # The git calls that build the repository cost more than the runner, so it is built once and
+            # each test gets its own copy (#181).
+            $script:ScopedTemplate = New-StandardRepo -RepoGates '[ { "name": "repo gate", "script": "tools/Check-Repo.ps1", "mode": "Blocking", "inputs": [ "**/*.md" ] } ]'
+            New-Item -ItemType Directory -Path (Join-Path $script:ScopedTemplate 'src') -Force | Out-Null
+            Set-Content -LiteralPath (Join-Path $script:ScopedTemplate 'src' 'app.cs') -Value 'class A {}'
+            Set-Content -LiteralPath (Join-Path $script:ScopedTemplate 'README.md') -Value '# Readme'
+            & {
+                # Inside its own scope, so the preference does not reach the runner under test.
+                $PSNativeCommandUseErrorActionPreference = $true
+                $root = $script:ScopedTemplate
                 git -C $root init --quiet -b main
                 git -C $root config user.email probe@example.invalid
                 git -C $root config user.name probe
                 git -C $root add -A
                 git -C $root commit --quiet -m base --no-verify
                 git -C $root update-ref refs/remotes/origin/main HEAD
+            }
+
+            function New-ScopedRepo {
+                $root = Join-Path ([System.IO.Path]::GetTempPath()) ('ilg-' + [guid]::NewGuid().ToString('n'))
+                Copy-Item -LiteralPath $script:ScopedTemplate -Destination $root -Recurse -Force
                 return $root
             }
         }
@@ -623,9 +637,7 @@ Describe 'Invoke-LocalGates' {
         }
 
         It 'shows the time of each gate that ran in the summary, in seconds, and the total time of the run' -Tag '#171' {
-            $root = New-StandardRepo
-
-            $result = Invoke-Runner -Root $root
+            $result = Get-DefaultRun
 
             $result.Code | Should -Be 0
             $result.Output | Should -Match '(?m)^core gate\s+Blocking\s+PASS\s+package\s+\d+\.\d s'

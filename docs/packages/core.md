@@ -174,6 +174,9 @@ A gate may name its `inputs`, a list of path globs. A local run then starts it o
 touches one of them, and shows it as `NOT TOUCHED` otherwise; GitHub Actions and `-All` run every gate.
 `Invoke-Preflight.ps1` measures a scoped run from the last green pre-flight (`Find-PreflightBase` in
 `PreflightReceipt.psm1`) and runs `commands.testChanged` when it is set; `-Full` runs everything.
+After a rebase on a newer main, `Find-RebasedReceipt` finds the green receipt of the same change by its
+`git patch-id`. The pre-flight then leaves the tests out, and still runs the gates. A deleted file no longer
+makes the tests run in full ([ADR 0033](../adrs/0033-a-test-run-is-not-repeated-for-the-same-change.md)).
 [ADR 0020](../adrs/0020-a-local-run-checks-what-the-change-touches.md) records the choice.
 
 `Invoke-LocalGates.ps1 -SkipScript <file name>` leaves out the gates of that script and lists them as `SKIP`.

@@ -270,6 +270,45 @@ Describe 'Invoke-Preflight' {
             $full.Output | Should -Match 'the full tests ran'
         }
 
+        It 'runs commands.testChanged, not commands.test, when the change deletes a file' -Tag '#181' {
+            $root = New-PreflightRepo -Config (@{ commands = @{ test = "Write-Host 'the full tests ran'; exit 0"; testChanged = "Write-Host 'the changed tests ran'; exit 0" } } | ConvertTo-Json -Depth 3)
+            Set-Content -LiteralPath (Join-Path $root 'gone.txt') -Value 'x'
+            git -C $root add gone.txt; git -C $root commit --quiet -m 'add a file' --no-verify
+            git -C $root update-ref refs/remotes/origin/main HEAD
+            git -C $root rm --quiet gone.txt; git -C $root commit --quiet -m 'delete the file' --no-verify
+
+            $r = Invoke-Preflight -Root $root
+
+            $r.Output | Should -Match 'the changed tests ran'
+            $r.Output | Should -Not -Match 'the full tests ran'
+        }
+
+        It 'leaves the tests out after a rebase when the same change passed the pre-flight on an older main' -Tag '#181' {
+            $marker = (Join-Path $TestDrive ('ran-' + [guid]::NewGuid().ToString('n') + '.txt')).Replace('\', '/')
+            $root = New-PreflightRepo -Config (@{ commands = @{ test = 'exit 0'; testChanged = "Add-Content -LiteralPath '$marker' -Value ran; exit 0" } } | ConvertTo-Json -Depth 3)
+            $start = (git -C $root rev-parse HEAD).Trim()
+            git -C $root update-ref refs/remotes/origin/main HEAD
+            git -C $root checkout --quiet -b 2-change
+            Set-Content -LiteralPath (Join-Path $root 'change.txt') -Value 'change'
+            git -C $root add change.txt; git -C $root commit --quiet -m change --no-verify
+            $first = Invoke-Preflight -Root $root
+            git -C $root checkout --quiet $start
+            Set-Content -LiteralPath (Join-Path $root 'other.txt') -Value 'main'
+            git -C $root add other.txt; git -C $root commit --quiet -m 'main moves' --no-verify
+            git -C $root update-ref refs/remotes/origin/main HEAD
+            git -C $root checkout --quiet 2-change
+            git -C $root rebase --quiet origin/main
+
+            $second = Invoke-Preflight -Root $root
+
+            $first.Output | Should -Match 'Tests \(commands\.testChanged\)\s+PASS'
+            $second.Code | Should -Be 0 -Because $second.Output
+            $second.Output | Should -Match 'Tests \(commands\.testChanged\)\s+N/A'
+            $second.Output | Should -Match 'the same change passed the pre-flight'
+            @(Get-Content -LiteralPath $marker) | Should -HaveCount 1 -Because 'the tests ran once, before the rebase'
+            $second.Receipts | Should -HaveCount 2
+        }
+
         It 'runs commands.test at the same time as the gates, and prints its output after them' {
             $flag = (Join-Path $TestDrive ('flag-' + [guid]::NewGuid().ToString('n'))).Replace('\', '/')
             $root = New-PreflightRepo -GatesWaitFor $flag -Config (@{ commands = @{ test = "Set-Content -LiteralPath '$flag' -Value x; Write-Host 'the tests ran'; exit 0" } } | ConvertTo-Json -Depth 3)

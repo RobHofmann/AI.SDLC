@@ -69,6 +69,11 @@ run name is `run-name: ${{ github.workflow }} ${{ github.ref_name }} ${{ github.
   the shared action and a local run both run it. For the C04 coverage ratchet, the test job uploads the merged coverage file as an artifact. The
   `ai-sdlc` job `needs` the test job, downloads the artifact, and passes its path in the `coverage-file`
   input. The ruleset makes both jobs required: `Set-BranchRuleset.ps1 -RequiredCheck` in `github-pull-requests`.
+- **Test a tree once.** Some workflows run on a pull request and again on a push to the main branch.
+  Such a workflow starts with a job that runs `Test-TreeTested.ps1` of `github-pull-requests` on a push. The test and
+  build jobs `needs` it and run only when it says `tested=false`, with
+  `if: ${{ !cancelled() && needs.<job>.outputs.tested != 'true' }}`. A merged pull request that was up
+  to date with the main branch then uses no runners to test the same files again.
 - **Running a deploy is a human act.** The agent writes workflows and waits for runs; it never approves a
   deployment and never runs a production deploy.
 

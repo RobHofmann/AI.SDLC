@@ -50,8 +50,11 @@
     receipt exists for an earlier commit of this branch, the change starts at that commit, not at the
     merge base: a fix commit checks only what changed since the last green run. The script then sets
     AISDLC_CHANGE_BASE to that commit for the gates and the test command, and restores it at the end.
-    The run is full anyway when the change deletes or moves a file, when git cannot read it, and in
-    GitHub Actions (GITHUB_ACTIONS is true). The pull request action always runs everything.
+    The run is full anyway when git cannot read the change, and in GitHub Actions (GITHUB_ACTIONS is
+    true). A change that deletes or moves a file gives the packs no ScopeFiles, so they check
+    everything, while commands.testChanged still picks the tests. After a rebase on a newer main, when a
+    passing receipt holds the same change as the same patch (Find-RebasedReceipt), the tests do not run
+    again and their row is N/A; the gates still run. The pull request action always runs everything.
 
 .PARAMETER SkipTests
     Skip the tests: commands.test and the test step of each pack (they are on by default).
@@ -116,12 +119,18 @@ try {
     $scopeFiles = $null
     $fullWhy = if ($Full) { '-Full' } elseif ($env:GITHUB_ACTIONS -eq 'true') { 'a GitHub Actions run' } else { $null }
     $since = $null
+    $rebasedFrom = $null
     if (-not $fullWhy) {
         $since = Find-PreflightBase -ReceiptRoot $ReceiptRoot -RepoRoot $RepoRoot -MainRef $TargetBranch
         $change = Get-AiSdlcChange -RepoRoot $RepoRoot -BaseRef $(if ($since) { $since } else { $TargetBranch }) -IncludeWorkingTree
         if (-not $change.Readable) { $fullWhy = "the change cannot be read ($($change.Reason))" }
-        elseif (@($change.Deleted).Count -gt 0) { $fullWhy = 'the change deletes or moves a file' }
+        # A deleted or moved file: the packs check everything (no ScopeFiles), but commands.testChanged
+        # still picks the tests, because it reads deleted paths itself (#181).
+        elseif (@($change.Deleted).Count -gt 0) { $scopeFiles = $null }
         else { $scopeFiles = @($change.Files) }
+        # After a rebase on a newer main, a green receipt of the same change is no longer an ancestor.
+        # When the change is the same patch, the tests are left out: the pull request build runs them (#181).
+        if (-not $fullWhy -and -not $since -and (Test-CleanTree -RepoRoot $RepoRoot)) { $rebasedFrom = Find-RebasedReceipt -ReceiptRoot $ReceiptRoot -RepoRoot $RepoRoot -MainRef $TargetBranch }
     }
     if ($fullWhy) { $since = $null }
     $env:AISDLC_CHANGE_BASE = $since
@@ -132,7 +141,12 @@ try {
     elseif ($since) { Write-Host "Scope: only the gates and tests that the change since the last green pre-flight touches (commit $($since.Substring(0, 8))). -Full runs them all, and the pull request action always does." -ForegroundColor Cyan }
     else { Write-Host 'Scope: only the gates and tests that this change touches. -Full runs them all, and the pull request action always does.' -ForegroundColor Cyan }
     $testJob = $null
-    if ($testCommand.Trim() -and -not $SkipTests -and $pagesOnly -and $testName -eq 'commands.test' -and $packTests.Count -eq 0) {
+    if ($rebasedFrom -and $testCommand.Trim() -and -not $SkipTests) {
+        $reason = "the same change passed the pre-flight at commit $($rebasedFrom.Substring(0, 8)) before a rebase on a newer main; the pull request build runs the tests"
+        Write-Host "`nTests: $testName does not run, because $reason." -ForegroundColor Cyan
+        Add-Result "Tests ($testName)" 'N/A' $reason
+    }
+    elseif ($testCommand.Trim() -and -not $SkipTests -and $pagesOnly -and $testName -eq 'commands.test' -and $packTests.Count -eq 0) {
         Write-Host "`nTests: commands.test does not run, because the change touches only pages. -Full runs it." -ForegroundColor Cyan
         Add-Result 'Tests (commands.test)' 'N/A' 'the change touches only pages, so no test ran; -Full and the pull request action run them'
     }
@@ -173,7 +187,7 @@ try {
         RepoRoot     = $RepoRoot
         TargetBranch = $TargetBranch
         ChangedFiles = $changed
-        SkipTests    = [bool]$SkipTests
+        SkipTests    = [bool]$SkipTests -or [bool]$rebasedFrom
         IncludeSonar = [bool]$IncludeSonar
         SkipScanners = [bool]$SkipScanners
         Full         = [bool]$Full

@@ -21,6 +21,7 @@ on:
       - main
 
 permissions:
+  actions: read
   contents: read
   issues: read
   pull-requests: read
@@ -38,8 +39,31 @@ env:
   DOTNET_MultiCoreJitMinNumCpus: "65535"
 
 jobs:
+  # A push to main whose tree a passing pull request run already tested skips the jobs that would test
+  # it again, so the next pull request gets the runners (#181). The gate overlap jobs still run on every
+  # push to main, as #169 set. On a pull request this job is skipped, and every job runs.
+  tested-before:
+    name: "Tested before"
+    if: ${{ github.event_name == 'push' }}
+    runs-on: ubuntu-24.04
+    outputs:
+      tested: ${{ steps.check.outputs.tested }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 1
+
+      - name: "Tested before: look for a passing pull request run of this tree"
+        id: check
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./.claude/skills/github-pull-requests/scripts/Test-TreeTested.ps1 -Workflow pr.yml -OutputFile "$env:GITHUB_OUTPUT"
+
   pester:
     name: "Pester: ${{ matrix.folder }} ${{ matrix.shard }}/${{ matrix.shards }}"
+    needs: tested-before
+    if: ${{ !cancelled() && needs.tested-before.outputs.tested != 'true' }}
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -166,6 +190,8 @@ jobs:
 
   test-consumer:
     name: "Test consumer: ${{ matrix.name }}"
+    needs: tested-before
+    if: ${{ !cancelled() && needs.tested-before.outputs.tested != 'true' }}
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -227,6 +253,8 @@ jobs:
 
   ai-sdlc:
     name: "AI-SDLC gates"
+    needs: tested-before
+    if: ${{ !cancelled() && needs.tested-before.outputs.tested != 'true' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2

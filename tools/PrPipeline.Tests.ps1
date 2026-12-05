@@ -69,8 +69,8 @@ Describe 'the pull request workflow of AI.SDLC' -Skip:(-not (Get-Module -ListAva
         }
     }
 
-    It 'has the four jobs of AI.SDLC and no SonarCloud job, because AI.SDLC does not install the sonarcloud pack' {
-        @($script:Pr.jobs.Keys | Sort-Object) | Should -Be @('ai-sdlc', 'gate-overlap', 'pester', 'test-consumer')
+    It 'has the five jobs of AI.SDLC and no SonarCloud job, because AI.SDLC does not install the sonarcloud pack' {
+        @($script:Pr.jobs.Keys | Sort-Object) | Should -Be @('ai-sdlc', 'gate-overlap', 'pester', 'test-consumer', 'tested-before')
         $script:PrText | Should -Not -Match '(?i)sonar'
     }
 
@@ -221,6 +221,19 @@ Describe 'the pull request workflow of AI.SDLC' -Skip:(-not (Get-Module -ListAva
         $decide[0].run | Should -Match "EVENT_NAME -ne 'pull_request'"
         $decide[0].run | Should -Not -Match '\$\{\{' -Because 'event values reach the script as environment variables, never pasted into it'
         foreach ($step in @($steps | Select-Object -Skip 2)) { $step.if | Should -Be "`${{ steps.decide.outputs.run == 'true' }}" }
+    }
+
+    It 'skips the jobs that test a tree again on a push to main that a pull request run already tested, but never the gate overlap' -Tag '#181' {
+        $check = $script:Pr.jobs['tested-before']
+        $check.if | Should -Be "`${{ github.event_name == 'push' }}" -Because 'a pull request always runs every job'
+        @($check.steps | Where-Object { $_.run -match 'Test-TreeTested\.ps1 -Workflow pr\.yml -OutputFile' }) | Should -HaveCount 1
+        $check.outputs.tested | Should -Be '${{ steps.check.outputs.tested }}'
+        foreach ($job in 'pester', 'test-consumer', 'ai-sdlc') {
+            $script:Pr.jobs[$job].needs | Should -Be 'tested-before' -Because $job
+            $script:Pr.jobs[$job].if | Should -Be "`${{ !cancelled() && needs.tested-before.outputs.tested != 'true' }}" -Because "$job still runs when the check is skipped on a pull request"
+        }
+        $script:Pr.jobs['gate-overlap'].Contains('needs') | Should -BeFalse -Because 'a push to main always runs the gate overlap test (#169)'
+        Test-Path -LiteralPath (Join-Path $script:Root '.claude' 'skills' 'github-pull-requests' 'scripts' 'Test-TreeTested.ps1') | Should -BeTrue
     }
 
     It 'gives every job a name without a comma, so the ruleset script takes the required checks as one list' -Tag '#169' {
