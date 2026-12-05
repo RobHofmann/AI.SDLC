@@ -3,7 +3,7 @@ apm_version: 0.31.0
 dependencies:
 - repo_url: _local/core
   name: ai-sdlc-core
-  version: 2.6.0
+  version: 2.7.0
   package_type: apm_package
   deployed_files:
   - .claude/agents/architect.md
@@ -360,7 +360,7 @@ dependencies:
   local_path: ./core
 - repo_url: _local/discovery
   name: ai-sdlc-discovery
-  version: 2.6.0
+  version: 2.7.0
   package_type: apm_package
   deployed_files:
   - .claude/skills/draw-customer-journey
@@ -377,7 +377,7 @@ dependencies:
   local_path: ./packs/discovery
 - repo_url: _local/github
   name: ai-sdlc-github
-  version: 2.6.0
+  version: 2.7.0
   package_type: apm_package
   deployed_files:
   - .claude/skills/fix-pr-feedback
@@ -453,7 +453,7 @@ dependencies:
   local_path: ./packs/github
 - repo_url: _local/github-issues
   name: ai-sdlc-github-issues
-  version: 2.6.0
+  version: 2.7.0
   package_type: apm_package
   deployed_files:
   - .claude/agents/draft-reviewer.md

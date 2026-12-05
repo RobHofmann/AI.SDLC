@@ -9,6 +9,20 @@ the version (ADR 0034). So the merge is ready to tag, and no second pull request
 
 Each entry names its issue, as `#42`, and says in one line which part of the version went up and why.
 
+## v2.7.0 - 2026-12-05
+
+This release raises Y, because it adds the tool `tools/Build-ReleaseEntry.ps1`.
+
+- A gate annotation now puts its result before the rule, so it reads as a sentence. An advisory finding
+  says "this rule does not hold yet:" and then the gate name, instead of the gate name and "found
+  issues". A blocking finding, a gate that could not check and the short summaries follow the same order
+  (#188).
+- A pull request of AI.SDLC writes its release note to `changelog.d/<issue>.md` and leaves the version
+  alone, so two waiting pull requests no longer conflict on them. The pull request that ships a release
+  runs `tools/Build-ReleaseEntry.ps1`, which joins the notes into one entry of `CHANGELOG.md` and sets
+  the version in every `apm.yml`. `tools/Check-PackageVersion.ps1` fails a fragment that breaks the
+  format, and one that would miss the release. ADR 0034 records the change (#190).
+
 ## v2.6.0 - 2026-12-05
 
 This release raises Y, because `Test-TreeTested.ps1` gets the new parameter `-Step`.
