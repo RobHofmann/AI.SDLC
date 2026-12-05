@@ -133,4 +133,65 @@ function Find-PreflightBase {
     return $best
 }
 
-Export-ModuleMember -Function Get-HeadTree, Test-CleanTree, Get-ReceiptPath, Write-PreflightReceipt, Test-PreflightReceipt, Test-PushSendsNothingNew, Find-PreflightBase
+function Get-BranchPatchId {
+    # The stable patch id of the change of a commit since its merge base with MainRef: the same change
+    # gives the same id after a rebase, whatever its line numbers.
+    param([string]$RepoRoot, [string]$Commit, [string]$MainRef)
+    $base = "$(git -C $RepoRoot merge-base $MainRef $Commit 2>$null)".Trim()
+    if ($LASTEXITCODE -ne 0 -or -not $base) { $global:LASTEXITCODE = 0; return $null }
+    $diff = @(git -C $RepoRoot diff --no-color --no-ext-diff $base $Commit 2>$null)
+    if ($LASTEXITCODE -ne 0 -or $diff.Count -eq 0) { $global:LASTEXITCODE = 0; return $null }
+    $id = "$($diff | git -C $RepoRoot patch-id --stable 2>$null)".Trim() -split '\s+' | Select-Object -First 1
+    $global:LASTEXITCODE = 0
+    return $id
+}
+
+function Find-RebasedReceipt {
+    <#
+    .SYNOPSIS
+        The commit of a passing receipt for the same change before a rebase on a newer main, or nothing.
+    .DESCRIPTION
+        After a rebase, the green receipt of the branch is no longer in the history of HEAD, so
+        Find-PreflightBase finds nothing and the pre-flight checks the whole branch again. This finds a
+        passing receipt whose commit holds the same change: the stable patch id of its change since its
+        merge base with MainRef equals that of HEAD, and its merge base is an ancestor of the merge base
+        of HEAD. The commits in between are on MainRef, which only changes through pull requests with
+        green required checks. Invoke-Preflight.ps1 then leaves the tests out; the pull request build
+        runs them on the rebased branch (#181).
+    .PARAMETER ReceiptRoot
+        Where the receipts live.
+    .PARAMETER RepoRoot
+        The repository root.
+    .PARAMETER MainRef
+        The main branch ref, such as origin/main.
+    #>
+    param(
+        [Parameter(Mandatory)][string]$ReceiptRoot,
+        [string]$RepoRoot = (Get-Location).Path,
+        [Parameter(Mandatory)][string]$MainRef
+    )
+
+    if (-not (Test-Path -LiteralPath $ReceiptRoot -PathType Container)) { return $null }
+    $headBase = "$(git -C $RepoRoot merge-base $MainRef HEAD 2>$null)".Trim()
+    if ($LASTEXITCODE -ne 0 -or -not $headBase) { $global:LASTEXITCODE = 0; return $null }
+    $headId = Get-BranchPatchId -RepoRoot $RepoRoot -Commit 'HEAD' -MainRef $MainRef
+    if (-not $headId) { return $null }
+    $files = @(Get-ChildItem -LiteralPath $ReceiptRoot -Filter '*.json' -File | Sort-Object LastWriteTime -Descending | Select-Object -First 20)
+    foreach ($file in $files) {
+        try { $receipt = Get-Content -LiteralPath $file.FullName -Raw | ConvertFrom-Json } catch { continue }
+        $commit = [string]$receipt.Commit
+        if ([string]$receipt.Status -ne 'PASS' -or $commit -notmatch '^[0-9a-f]{40}$') { continue }
+        if ("$(git -C $RepoRoot rev-parse --verify --quiet "$commit^{tree}" 2>$null)".Trim() -ne [string]$receipt.Tree) { continue }
+        git -C $RepoRoot merge-base --is-ancestor $commit HEAD 2>$null
+        if ($LASTEXITCODE -eq 0) { continue }
+        $oldBase = "$(git -C $RepoRoot merge-base $MainRef $commit 2>$null)".Trim()
+        if (-not $oldBase) { continue }
+        git -C $RepoRoot merge-base --is-ancestor $oldBase $headBase 2>$null
+        if ($LASTEXITCODE -ne 0) { continue }
+        if ((Get-BranchPatchId -RepoRoot $RepoRoot -Commit $commit -MainRef $MainRef) -eq $headId) { $global:LASTEXITCODE = 0; return $commit }
+    }
+    $global:LASTEXITCODE = 0
+    return $null
+}
+
+Export-ModuleMember -Function Get-HeadTree, Test-CleanTree, Get-ReceiptPath, Write-PreflightReceipt, Test-PreflightReceipt, Test-PushSendsNothingNew, Find-PreflightBase, Find-RebasedReceipt
