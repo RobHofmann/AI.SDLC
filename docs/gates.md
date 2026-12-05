@@ -66,8 +66,8 @@ The gates of the core and of the packs are on the [shared gate list](../core/.ap
 - Mode: Blocking
 - Runs in: pre-push hook, pull request action, local run
 - Script: `tools/Check-PackageVersion.ps1`
-- Checks: It reads the first release heading of `CHANGELOG.md` and compares it with the version in each `apm.yml` and in `apm.lock.yaml`. It also needs a line in the newest entry that names the part that went up, and why. It fails a release note fragment in `changelog.d` that breaks its format, and a fragment that is left while the newest heading has no tag yet. It does not check which part is right. Exit 2 means `CHANGELOG.md`, its version heading or the `apm.yml` files are missing, and it never exits 3.
-- Fix: Run `tools/Build-ReleaseEntry.ps1` to join the fragments and set `version` in each `apm.yml`, or set it to the newest release of `CHANGELOG.md` by hand. Then run `apm install` until the lock file matches.
+- Checks: It compares the first release heading of `CHANGELOG.md` with each `apm.yml` and `apm.lock.yaml`, and needs a line that says why that part went up. It also fails a broken fragment in `changelog.d`, and fragments left while the newest heading has no tag. It does not check which part is right. Exit 2 means `CHANGELOG.md`, its version heading or the `apm.yml` files are missing, and it never exits 3.
+- Fix: Run `tools/Build-ReleaseEntry.ps1` or fix the named fragment, then run `apm install` until the lock file matches.
 
 ### Shared files and docs hold no em-dash characters
 
