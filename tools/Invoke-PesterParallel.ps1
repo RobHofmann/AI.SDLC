@@ -91,7 +91,14 @@
     under core/ or packs/ also runs SharedWiring.Tests.ps1. A page, a file a tool writes (apm.lock.yaml,
     sync-manifest.json, skill-catalog.json, gate-catalog.md), a copy under .claude/ and an apm.yml that
     changes only its version map to no test. When nothing maps, no test runs and the run exits 3 (not
-    applicable). Every test file runs when this runner changed or git cannot read the change.
+    applicable). Every test file runs when git cannot read the change.
+    The local run stays narrow, because the pull request build runs every file (#181). When this runner
+    changes, when a changed script has no test file, or when the change reaches more than -MaxReach test
+    files, it runs the direct tests of the changed files and the "sample" list of -WeightFile.
+
+.PARAMETER MaxReach
+    With -Changed, the most test files that the readers of a change may add. Above it, the run takes
+    only the direct tests of the changed files and the sample. Defaults to 25.
 
 .PARAMETER ChangedOutsideCi
     Act as -Changed outside GitHub Actions, and run every test file inside it (GITHUB_ACTIONS is true).
@@ -139,6 +146,7 @@ param(
     [string]$CoverageFile,
     [string]$TimingFile,
     [string]$WeightFile = (Join-Path $PSScriptRoot 'pester-weights.json'),
+    [ValidateRange(1, 1000)][int]$MaxReach = 25,
     [switch]$Changed,
     [switch]$ChangedOutsideCi,
     [string]$Base,
@@ -150,6 +158,14 @@ $ErrorActionPreference = 'Stop'
 if ($ChangedOutsideCi -and $env:GITHUB_ACTIONS -ne 'true') { $Changed = [switch]$true }
 if (-not $Path) { $Path = @('core', 'packs', 'tools') }
 $coverageModule = Join-Path $PSScriptRoot 'PesterCoverage.psm1'
+
+# The fixed sample that a narrow local run adds: the "sample" list of the weight file, as full paths.
+function Get-PesterSample {
+    param([string]$WeightFile, [string]$RepoRoot)
+    if (-not $WeightFile -or -not (Test-Path -LiteralPath $WeightFile -PathType Leaf)) { return @() }
+    try { $list = Get-Content -LiteralPath $WeightFile -Raw | ConvertFrom-Json -AsHashtable -ErrorAction Stop } catch { return @() }
+    return @(@($list['sample']) | Where-Object { $_ } | ForEach-Object { [IO.Path]::GetFullPath((Join-Path $RepoRoot $_)) } | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf })
+}
 Import-Module $coverageModule -Force
 $folders = foreach ($p in $Path) { if ([IO.Path]::IsPathRooted($p)) { $p } else { Join-Path $RepoRoot $p } }
 $missing = @($folders | Where-Object { -not (Test-Path -LiteralPath $_ -PathType Container) })
@@ -170,6 +186,10 @@ if ($Changed) {
     }
     $runAll = $null
     $picked = [System.Collections.Generic.List[string]]::new()
+    # The tests of the changed files themselves. When the change reaches too many files, or touches the
+    # runner, or a script with no test, the local run takes these and the sample, and CI runs every file (#181).
+    $direct = [System.Collections.Generic.List[string]]::new()
+    $sampleWhy = [System.Collections.Generic.List[string]]::new()
     $wiringTest = [IO.Path]::GetFullPath((Join-Path $RepoRoot 'core/tests/skills/ai-sdlc-gates/scripts/SharedWiring.Tests.ps1'))
     $packageScope = (Test-Path -LiteralPath $wiringTest) -and [bool]@($folders | Where-Object { (Split-Path -Leaf ([IO.Path]::GetFullPath($_).TrimEnd([char]92, [char]47))) -in 'core', 'packs' })
     $mergeBase = [string](git -C $RepoRoot merge-base $Base HEAD 2>$null)
@@ -207,20 +227,31 @@ if ($Changed) {
         $seenModules = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
         $generated = @('apm.lock.yaml', 'sync-manifest.json', 'skill-catalog.json', 'gate-catalog.md')
         foreach ($rel in ($changedPaths | Where-Object { $_ } | Sort-Object -Unique)) {
-            if ($rel -match '^(core|packs)/' -and $packageScope) { $picked.Add($wiringTest) }
+            if ($rel -match '^(core|packs)/' -and $packageScope) { $picked.Add($wiringTest); $direct.Add($wiringTest) }
             $full = [IO.Path]::GetFullPath((Join-Path $RepoRoot $rel))
             $name = Split-Path -Leaf $full
             $inRoot = [bool]@($roots | Where-Object { $full.StartsWith($_, [StringComparison]::OrdinalIgnoreCase) })
-            if ($name -in 'Invoke-PesterParallel.ps1', 'PesterCoverage.psm1') { $runAll = "$rel is the test runner"; break }
+            if ($name -in 'Invoke-PesterParallel.ps1', 'PesterCoverage.psm1') {
+                foreach ($own in 'Invoke-PesterParallel.Tests.ps1', 'PesterCoverage.Tests.ps1') {
+                    $ownTest = Join-Path $PSScriptRoot $own
+                    if (Test-Path -LiteralPath $ownTest) { $picked.Add($ownTest); $direct.Add($ownTest) }
+                }
+                $sampleWhy.Add("$rel is the test runner")
+                continue
+            }
             if ($name -like '*.psm1') {
-                if (-not $rel.StartsWith('.claude/')) { & $addReader $full }
+                if (-not $rel.StartsWith('.claude/')) {
+                    $ownTest = Get-TestFileOfScript -ScriptFile ($full -replace '\.psm1$', '.ps1')
+                    if (Test-Path -LiteralPath $ownTest) { $direct.Add($ownTest) }
+                    & $addReader $full
+                }
                 continue
             }
             if ($name -like '*.ps1') {
                 if (-not $inRoot) { continue }
-                if ($name -like '*.Tests.ps1') { if (Test-Path -LiteralPath $full) { $picked.Add($full) }; continue }
+                if ($name -like '*.Tests.ps1') { if (Test-Path -LiteralPath $full) { $picked.Add($full); $direct.Add($full) }; continue }
                 $test = Get-TestFileOfScript -ScriptFile $full
-                if (Test-Path -LiteralPath $test) { $picked.Add($test) } else { $runAll = "$rel has no test file next to it"; break }
+                if (Test-Path -LiteralPath $test) { $picked.Add($test); $direct.Add($test) } else { $sampleWhy.Add("$rel has no test file next to it") }
                 continue
             }
             if ($name -like '*.md' -or $name -in $generated -or $rel.StartsWith('.claude/')) { continue }
@@ -249,8 +280,22 @@ if ($Changed) {
     }
     else {
         $all = @($picked | ForEach-Object { [IO.Path]::GetFullPath($_) } | Sort-Object -Unique)
-        if ($all.Count -eq 0) { Write-Host "Not applicable: no changed script maps to a test file against $Base, so no test runs."; exit 3 }
-        Write-Host "Running the $($all.Count) test file(s) of the changed scripts against $Base."
+        if ($all.Count -gt $MaxReach) { $sampleWhy.Add("the change reaches $($all.Count) test files, more than -MaxReach $MaxReach") }
+        if ($sampleWhy.Count -gt 0) {
+            $sample = @(Get-PesterSample -WeightFile $WeightFile -RepoRoot $RepoRoot)
+            $all = @(@($direct) + @($sample) | Where-Object { $_ } | ForEach-Object { [IO.Path]::GetFullPath($_) } | Where-Object { (& $inScope $_) -or $_ -eq $wiringTest } | Sort-Object -Unique)
+            if ($all.Count -eq 0) {
+                # No direct test and no sample file here: run every file, as a run with nothing to narrow to must still test.
+                Write-Host "Running every test file, because $($sampleWhy -join '; '), and there is no direct test or sample file."
+                $all = @($folders | ForEach-Object { Get-ChildItem -LiteralPath $_ -Recurse -Force -File -Filter '*.Tests.ps1' } | ForEach-Object FullName | Sort-Object -Unique)
+                if ($packageScope) { $all = @(@($all) + $wiringTest | Sort-Object -Unique) }
+            }
+            else { Write-Host "Running the direct tests and the sample ($($all.Count) file(s)), because $($sampleWhy -join '; '). The pull request build runs every test file." }
+        }
+        else {
+            if ($all.Count -eq 0) { Write-Host "Not applicable: no changed script maps to a test file against $Base, so no test runs."; exit 3 }
+            Write-Host "Running the $($all.Count) test file(s) of the changed scripts against $Base."
+        }
     }
 }
 if ($IncludeFile) { $all = @($all | Where-Object { (Split-Path -Leaf $_) -in $IncludeFile }) }
@@ -428,6 +473,11 @@ foreach ($r in ($results | Where-Object { $_.Failed -gt 0 -or $_.Broken })) {
 }
 foreach ($r in $empty) { Write-Host "No test in $(& $relative $r.File)" -ForegroundColor Yellow }
 
+# In CI every file time goes to the log, so the weight list can be checked against a real run (#181).
+if ($Ci) {
+    Write-Host 'File times:'
+    $results | Sort-Object Seconds -Descending | ForEach-Object { Write-Host ("  {0,6:n1}s  {1}" -f $_.Seconds, (& $relative $_.File)) }
+}
 Write-Host 'Slowest files:'
 $results | Sort-Object Seconds -Descending | Select-Object -First 5 | ForEach-Object { Write-Host ("  {0,6:n1}s  {1}" -f $_.Seconds, (& $relative $_.File)) }
 Write-Host ("Pester: {0} passed, {1} failed, {2} skipped, in {3} file(s), {4} of them could not run; {5:n0}s." -f $passed, $failed, $skipped, $files.Count, $broken.Count, $started.Elapsed.TotalSeconds)

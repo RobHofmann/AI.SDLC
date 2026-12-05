@@ -383,15 +383,59 @@ Describe 'Invoke-PesterParallel' {
             $r.Files | Should -Be @('a/Get-One.Tests.ps1')
         }
 
-        It 'runs every test file when a changed script has no test file next to it' {
-            $root = New-ChangedTree
-            Add-Content -LiteralPath (Join-Path $root 'a' 'No-Test.ps1') -Value "'more'"
+        Context 'a change that the local run does not follow in full (#181)' {
+            BeforeAll {
+                # A weight file whose sample is a/Get-Two.Tests.ps1, so a narrow run shows which files it adds.
+                function Invoke-Narrow {
+                    param([string]$Root, [string[]]$Extra = @())
+                    $weights = Join-Path $Root 'weights.json'
+                    Set-Content -LiteralPath $weights -Value '{ "defaultSeconds": 10, "seconds": {}, "sample": [ "a/Get-Two.Tests.ps1", "a/gone.Tests.ps1" ] }'
+                    $run = Invoke-ScriptInProcess -Path $script:Tool -Arguments (@('-RepoRoot', $Root, '-Path', 'a', '-Changed', '-Base', 'HEAD', '-ListOnly', '-WeightFile', $weights) + $Extra)
+                    [pscustomobject]@{ Code = $run.ExitCode; Output = $run.Output; Files = @([regex]::Matches($run.Output, '(?m)^Would run: (\S+)') | ForEach-Object { $_.Groups[1].Value }) }
+                }
+            }
 
-            $r = Invoke-Changed -Root $root
+            It 'runs the sample, not every file, when a changed script has no test file next to it' -Tag '#181' {
+                $root = New-ChangedTree
+                Add-Content -LiteralPath (Join-Path $root 'a' 'No-Test.ps1') -Value "'more'"
 
-            $r.Code | Should -Be 0 -Because $r.Output
-            $r.Output | Should -Match 'a/No-Test\.ps1 has no test file next to it'
-            $r.Files | Should -HaveCount 2
+                $r = Invoke-Narrow -Root $root
+
+                $r.Code | Should -Be 0 -Because $r.Output
+                $r.Output | Should -Match 'a/No-Test\.ps1 has no test file next to it'
+                $r.Output | Should -Match 'The pull request build runs every test file'
+                $r.Files | Should -Be @('a/Get-Two.Tests.ps1') -Because 'a sample file that does not exist is left out'
+            }
+
+            It 'runs the direct tests and the sample, not every file, when the test runner changes' -Tag '#181' {
+                $root = New-ChangedTree
+                Set-Content -LiteralPath (Join-Path $root 'a' 'Invoke-PesterParallel.ps1') -Value "'runner'"
+                Add-Content -LiteralPath (Join-Path $root 'a' 'Get-One.ps1') -Value "'more'"
+
+                $r = Invoke-Narrow -Root $root
+
+                $r.Code | Should -Be 0 -Because $r.Output
+                $r.Output | Should -Match 'Invoke-PesterParallel\.ps1 is the test runner'
+                $r.Files | Should -Be @('a/Get-One.Tests.ps1', 'a/Get-Two.Tests.ps1')
+            }
+
+            It 'runs the direct tests and the sample when a change reaches more files than -MaxReach' -Tag '#181' {
+                $root = New-ChangedTree
+                Set-Content -LiteralPath (Join-Path $root 'a' 'Shared.psm1') -Value "function Get-Shared { 'x' }"
+                Set-Content -LiteralPath (Join-Path $root 'a' 'Get-One.ps1') -Value "Import-Module (Join-Path `$PSScriptRoot 'Shared.psm1')"
+                Set-Content -LiteralPath (Join-Path $root 'a' 'Get-Three.ps1') -Value "Import-Module (Join-Path `$PSScriptRoot 'Shared.psm1')"
+                Set-Content -LiteralPath (Join-Path $root 'a' 'Get-Three.Tests.ps1') -Value "Describe 'three' { It 'three' { 1 | Should -Be 1 } }"
+                git -C $root add -A
+                git -C $root commit --quiet -m readers --no-verify
+                Add-Content -LiteralPath (Join-Path $root 'a' 'Shared.psm1') -Value "# changed"
+
+                $wide = Invoke-Narrow -Root $root -Extra @('-MaxReach', '1')
+                $narrow = Invoke-Narrow -Root $root
+
+                $wide.Output | Should -Match 'the change reaches 2 test files, more than -MaxReach 1'
+                $wide.Files | Should -Be @('a/Get-Two.Tests.ps1')
+                $narrow.Files | Should -Be @('a/Get-One.Tests.ps1', 'a/Get-Three.Tests.ps1') -Because 'below the limit the readers still run'
+            }
         }
 
         It 'compares with origin/<github.trunk> from aisdlc.json when -Base is not given' -Tag '#90' {
@@ -569,6 +613,8 @@ Describe 'Invoke-PesterParallel' {
 
         $r.Code | Should -Be 1
         $r.Output | Should -Match '::error file=a/bad\.Tests\.ps1,title=Pester::a/bad\.Tests\.ps1: f\.fails on purpose'
+        $r.Output | Should -Match '(?m)^File times:\s*$' -Because 'CI lists every file time, so the weight list can be checked (#181)'
+        $r.Output | Should -Match '(?m)^\s+\d+[.,]\ds  a/bad\.Tests\.ps1'
     }
 
     It 'writes the coverage of the scripts next to each test file with -CoverageFile, merged over the test files' {
