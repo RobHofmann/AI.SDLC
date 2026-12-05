@@ -90,14 +90,21 @@ It lives in `.github/workflows/pr.yml`. `tools/PrPipeline.Tests.ps1` checks its 
 SHA pins of its actions, and that every script and action it names exists. It runs on every pull
 request to `main` and on every push to `main`, with read rights only.
 
-It runs three kinds of parallel jobs on GitHub-hosted runners:
+It runs four kinds of parallel jobs on GitHub-hosted runners, 20 at a time, which is what a free
+account allows:
 
-- seven jobs run the Pester shares: four for `core/`, two for `packs/` and one for `tools/`. Each
-  uploads the coverage it measured;
-- two jobs per test consumer run the fresh install and the update from the previous release. Each
-  installs the pinned gitleaks first, because the gates of a test consumer include the C03 secret scan;
+- eleven jobs run the Pester shares: seven for `core/`, two for `packs/` and two for `tools/`. Each
+  uploads the coverage it measured. The two slowest core test files split their blocks over the core
+  shares (#186);
+- four jobs run the gate overlap test, each on a share of the faults;
+- four jobs run the test consumers: each installs its consumers fresh, then updates them from the
+  previous release. Each installs the pinned gitleaks first, because the gates of a test consumer
+  include the C03 secret scan;
 - one job runs the shared AI-SDLC step through the composite action of the core, as in a consumer. It
   gets the private term list from the secret `AISDLC_PRIVATE_TERMS`.
+
+On a push to `main`, the job "Tested before" runs first, alone. When a passing pull request run
+already tested the same tree, the other jobs skip ([ADR 0033](adrs/0033-a-test-run-is-not-repeated-for-the-same-change.md)).
 
 The shared AI-SDLC step runs every gate once: the core gates, the pack gates and the `repoGates` of
 `aisdlc.json`. So no job lists a gate step by hand. The `repoGates` hold the checks of this repository

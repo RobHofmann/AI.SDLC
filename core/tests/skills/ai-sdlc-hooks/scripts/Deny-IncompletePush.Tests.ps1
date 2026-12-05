@@ -1,6 +1,12 @@
 #requires -Version 7.4
 BeforeAll { $script:ScriptFolder = $PSScriptRoot -replace '(?<=[\\/])tests(?=[\\/]skills[\\/][^\\/]+[\\/]scripts$)', '.apm' }
 
+BeforeDiscovery {
+    # The pull request build runs this slow file in every core share (-SplitFile) and sets AISDLC_TEST_SHARD.
+    # Then each share runs only its own top-level blocks, so together the shares run each block once (#186).
+    Import-Module (Join-Path $PSScriptRoot '..' '..' 'ai-sdlc-gates' 'scripts' 'TestShareHarness.psm1') -Force
+}
+
 Describe 'Deny-IncompletePush' {
     BeforeAll {
         $script:ScriptUnderTest = Join-Path -Path $script:ScriptFolder -ChildPath 'Deny-IncompletePush.ps1'
@@ -70,7 +76,7 @@ exit 0
         }
     }
 
-    Context 'the completeness check in a real process' {
+    Context 'the completeness check in a real process' -Skip:(-not (Test-InTestShare)) {
         It 'starts the check as its own pwsh process, with -Strict and the repository root' -Tag '#171' {
             $real = (Get-Command -Name pwsh -CommandType Application | Select-Object -First 1).Source
             function pwsh { & $real @args }
@@ -89,7 +95,7 @@ exit 0
         }
     }
 
-    Context 'the git push filter, which the configuration cannot be trusted to apply' {
+    Context 'the git push filter, which the configuration cannot be trusted to apply' -Skip:(-not (Test-InTestShare)) {
         It 'allows a shell command that is not a push' {
             $r = Invoke-Hook -Payload (New-Payload -Command 'echo hello')
             $r.ExitCode | Should -Be 0
@@ -122,7 +128,7 @@ exit 0
         }
     }
 
-    Context 'a push that the filter does not read as a plain push (#157)' {
+    Context 'a push that the filter does not read as a plain push (#157)' -Skip:(-not (Test-InTestShare)) {
         It 'refuses a push by a path to git or after a backtick, and asks for the plain form: <Command>' -Tag '#157' -ForEach @(
             @{ Command = 'echo `git push origin main`' }
             @{ Command = 'git commit -m "Run `git push origin main`"' }
@@ -184,7 +190,7 @@ exit 0
         }
     }
 
-    Context 'a read-only command that only mentions git push as text (#155)' {
+    Context 'a read-only command that only mentions git push as text (#155)' -Skip:(-not (Test-InTestShare)) {
         It 'allows a command whose every part only reads or prints: <Command>' -Tag '#155' -ForEach @(
             @{ Command = 'grep -rn "git push origin main" core' }
             @{ Command = 'grep -rn "git push origin 1\*\|push origin" --include=*.json core packs' }
@@ -273,7 +279,7 @@ exit 0
         }
     }
 
-    Context 'a push through the PowerShell tool' {
+    Context 'a push through the PowerShell tool' -Skip:(-not (Test-InTestShare)) {
         BeforeAll {
             function New-PowerShellPayload {
                 param([string]$Command)
@@ -320,7 +326,7 @@ exit 0
         }
     }
 
-    Context 'payloads it cannot read' {
+    Context 'payloads it cannot read' -Skip:(-not (Test-InTestShare)) {
         It 'allows a payload that is not JSON' {
             $r = Invoke-Hook -Payload 'not json at all'
             $r.ExitCode | Should -Be 0
@@ -349,7 +355,7 @@ exit 0
         }
     }
 
-    Context 'the decision it reports' {
+    Context 'the decision it reports' -Skip:(-not (Test-InTestShare)) {
         It 'stays silent when the check reports nothing' {
             $r = Invoke-Hook -Payload (New-Payload -Command 'git push') -CheckScript $script:CleanCheck
             $r.ExitCode | Should -Be 0
@@ -389,7 +395,7 @@ exit 0
         }
     }
 
-    Context 'a push to main or master, which only a merged pull request may change' {
+    Context 'a push to main or master, which only a merged pull request may change' -Skip:(-not (Test-InTestShare)) {
         It 'asks before the plain push <Command>, even when the change is complete' -Tag '#120' -ForEach @(
             @{ Command = 'git push origin main' }
             @{ Command = 'git push origin HEAD:main' }
@@ -515,7 +521,7 @@ exit 0
         }
     }
 
-    Context 'a repository that sets git.allowTrunkPush, which may update its trunk with a plain push' {
+    Context 'a repository that sets git.allowTrunkPush, which may update its trunk with a plain push' -Skip:(-not (Test-InTestShare)) {
         BeforeAll {
             $script:OptedIn = Join-Path -Path $TestDrive -ChildPath 'trunk-push-repo'
             New-Item -ItemType Directory -Path $script:OptedIn -Force | Out-Null
@@ -632,7 +638,7 @@ exit 0
         }
     }
 
-    Context 'a push whose commit has no green pre-flight, which Checkpoint Bravo relies on' {
+    Context 'a push whose commit has no green pre-flight, which Checkpoint Bravo relies on' -Skip:(-not (Test-InTestShare)) {
         It 'asks before a complete change whose commit has no receipt, and names wrap-up' -Tag '#120' {
             $r = Invoke-Hook -Payload (New-Payload -Command 'git push -u origin feature/1-x') -CheckScript $script:CleanCheck -Tree $script:UncheckedTree
             $decision = $r.Output | ConvertFrom-Json
@@ -673,7 +679,7 @@ exit 0
         }
     }
 
-    Context 'the exit code of the completeness check' {
+    Context 'the exit code of the completeness check' -Skip:(-not (Test-InTestShare)) {
         BeforeAll {
             $script:CouldNotCheck = Join-Path -Path $TestDrive -ChildPath 'could-not-check.ps1'
             Set-Content -Path $script:CouldNotCheck -Value "param([switch]`$Strict, [string]`$RepoRoot)`nWrite-Output 'Change completeness: no merge base with origin/main.'`nexit 2"
@@ -745,7 +751,7 @@ exit 0
         }
     }
 
-    Context 'a push that sends nothing new, which needs no receipt' {
+    Context 'a push that sends nothing new, which needs no receipt' -Skip:(-not (Test-InTestShare)) {
         BeforeAll {
             $script:Sent = Join-Path -Path $TestDrive -ChildPath 'sent'
             $script:SentWork = Join-Path $script:Sent 'work'
@@ -857,14 +863,14 @@ exit 0
         }
     }
 
-    Context 'the message' {
+    Context 'the message' -Skip:(-not (Test-InTestShare)) {
         It 'no longer tells the agent to skip the push hooks, which the settings refuse' {
             $r = Invoke-Hook -Payload (New-Payload -Command 'git push')
             $r.Output | Should -Not -Match 'no-verify'
         }
     }
 
-    Context 'a push into another repository with git -C' {
+    Context 'a push into another repository with git -C' -Skip:(-not (Test-InTestShare)) {
         BeforeAll {
             $script:Other = Join-Path -Path $TestDrive -ChildPath 'other-repo'
             New-Item -ItemType Directory -Path $script:Other -Force | Out-Null
@@ -910,7 +916,7 @@ exit 0
         }
     }
 
-    Context 'a push after a cd into another repository' {
+    Context 'a push after a cd into another repository' -Skip:(-not (Test-InTestShare)) {
         BeforeAll {
             $script:CdTarget = Join-Path -Path $TestDrive -ChildPath 'cd-target-repo'
             New-Item -ItemType Directory -Path $script:CdTarget -Force | Out-Null
@@ -1034,7 +1040,7 @@ exit 1
         }
     }
 
-    Context 'a push from a session that works in a git worktree, while the hook runs from the main checkout' {
+    Context 'a push from a session that works in a git worktree, while the hook runs from the main checkout' -Skip:(-not (Test-InTestShare)) {
         BeforeAll {
             $script:MainCheckout = Join-Path -Path $TestDrive -ChildPath 'wt-main'
             $script:Worktree = Join-Path -Path $TestDrive -ChildPath 'wt linked'
@@ -1237,7 +1243,7 @@ exit 0
         }
     }
 
-    Context 'a completeness check that cannot start (#52)' {
+    Context 'a completeness check that cannot start (#52)' -Skip:(-not (Test-InTestShare)) {
         BeforeAll {
             function pwsh { throw 'boom' }
         }
@@ -1265,7 +1271,7 @@ exit 0
         }
     }
 
-    Context 'a completeness check script that is missing (#52)' {
+    Context 'a completeness check script that is missing (#52)' -Skip:(-not (Test-InTestShare)) {
         It 'goes on to the receipt check and notes it on a green receipt' -Tag '#52' {
             $r = Invoke-Hook -Payload (New-Payload -Command 'git push') -CheckScript (Join-Path $TestDrive 'missing.ps1') -Tree $script:GreenTree
             $r.ExitCode | Should -Be 0
@@ -1290,7 +1296,7 @@ exit 0
         }
     }
 
-    Context 'a settings file that cannot be read (#52)' {
+    Context 'a settings file that cannot be read (#52)' -Skip:(-not (Test-InTestShare)) {
         BeforeAll {
             $script:Broken = Join-Path -Path $TestDrive -ChildPath 'broken-repo'
             New-Item -ItemType Directory -Path $script:Broken -Force | Out-Null
@@ -1355,7 +1361,7 @@ exit 0
         }
     }
 
-    Context 'a module of the hook that cannot load or lacks a function (#52)' {
+    Context 'a module of the hook that cannot load or lacks a function (#52)' -Skip:(-not (Test-InTestShare)) {
         BeforeAll {
             function New-BrokenInstall {
                 param([string]$Name, [string]$BrokenModule)
@@ -1443,7 +1449,7 @@ exit 0
         }
     }
 
-    Context 'a matching or wildcard push, and a heads/ target, which may reach main (#52)' {
+    Context 'a matching or wildcard push, and a heads/ target, which may reach main (#52)' -Skip:(-not (Test-InTestShare)) {
         It 'asks before the plain push <Command> as one that reaches main' -Tag '#52', '#120' -ForEach @(
             @{ Command = 'git push origin HEAD:heads/main' }
             @{ Command = 'git push origin feature/x:heads/master' }
@@ -1490,7 +1496,7 @@ exit 0
         }
     }
 
-    Context 'a git -c option that changes what a push sends or turns off the git pre-push hook (#52)' {
+    Context 'a git -c option that changes what a push sends or turns off the git pre-push hook (#52)' -Skip:(-not (Test-InTestShare)) {
         It 'refuses <Command>' -Tag '#52' -ForEach @(
             @{ Command = 'git -c push.default=matching push origin' }
             @{ Command = 'git -c remote.origin.push=: push origin' }
@@ -1544,7 +1550,7 @@ exit 0
         }
     }
 
-    Context 'a push with no refspec in a repository set up to push matching or wildcard refs (#52)' {
+    Context 'a push with no refspec in a repository set up to push matching or wildcard refs (#52)' -Skip:(-not (Test-InTestShare)) {
         BeforeAll {
             function New-ConfiguredRepo {
                 param([string]$Name, [string]$Key, [string]$Value)
@@ -1641,7 +1647,7 @@ exit 0
         }
     }
 
-    Context 'the receipt of the commit a push sends, not of HEAD (#52)' {
+    Context 'the receipt of the commit a push sends, not of HEAD (#52)' -Skip:(-not (Test-InTestShare)) {
         BeforeAll {
             $script:Tips = Join-Path -Path $TestDrive -ChildPath 'tips'
             $script:TipsWork = Join-Path $script:Tips 'work'
@@ -1772,7 +1778,7 @@ exit 0
         }
     }
 
-    Context 'an unexpected error after the push filter (#52)' {
+    Context 'an unexpected error after the push filter (#52)' -Skip:(-not (Test-InTestShare)) {
         BeforeAll {
             $script:Partial = Join-Path -Path $TestDrive -ChildPath 'partial-install'
             $partialHooks = Join-Path $script:Partial 'skills' 'ai-sdlc-hooks' 'scripts'
@@ -1848,7 +1854,7 @@ function Test-PreflightReceipt { return $true }
         }
     }
 
-    Context 'the exit code of git rev-parse (#52)' {
+    Context 'the exit code of git rev-parse (#52)' -Skip:(-not (Test-InTestShare)) {
         BeforeAll {
             $script:RevTarget = Join-Path -Path $TestDrive -ChildPath 'rev-target-repo'
             New-Item -ItemType Directory -Path $script:RevTarget -Force | Out-Null
@@ -1886,7 +1892,7 @@ exit 1
         }
     }
 
-    Context 'the refusal text names no way past the git hook (#52)' {
+    Context 'the refusal text names no way past the git hook (#52)' -Skip:(-not (Test-InTestShare)) {
         It 'tells an agent to stop and ask, and names no --no-verify step for it, when it refuses <Command>' -Tag '#52' -ForEach @(
             @{ Command = 'git -c core.hooksPath=/dev/null push origin feature/x'; Reason = 'git -c' }
             @{ Command = 'git push --tags origin'; Reason = 'cannot tell which commit' }
