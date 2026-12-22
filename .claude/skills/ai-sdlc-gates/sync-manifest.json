@@ -87,7 +87,7 @@
         ".claude/skills/ai-sdlc-handbook/references/language.md": "a130ee4aad2e0f32945b1f4d02a1d29f492a2019",
         ".claude/skills/ai-sdlc-handbook/references/layout.md": "009f0148456c3538da0508a1cac7a116d02c992a",
         ".claude/skills/ai-sdlc-handbook/references/node-templates.md": "580c9c92c470a6abbaa0145cc3060ff1a11d247c",
-        ".claude/skills/ai-sdlc-handbook/references/orchestration.md": "31e0a7d920ab8c3b80da6fbe1be8a5b2edfb6591",
+        ".claude/skills/ai-sdlc-handbook/references/orchestration.md": "f280a3ea77d0f968d494df2caca2d7f44a5b5dad",
         ".claude/skills/ai-sdlc-handbook/references/pattern.md": "44636ded51b4d19f2c7797b9d4c570a38999c9a6",
         ".claude/skills/ai-sdlc-handbook/references/personas.md": "40a114737db558ee68471895014cfbdd80d3c5b7",
         ".claude/skills/ai-sdlc-handbook/references/plan.md": "66b417edde9859bb2bcf099996d66874ed29843f",
@@ -135,7 +135,7 @@
         ".claude/skills/handoff/LICENSE-upstream.md": "0ea1573bb46dafc6f49c9f22f94d0f80863af11d",
         ".claude/skills/handoff/SKILL.md": "45b51e2b1bd9dd5d7368684be6f40ab0deb88d3c",
         ".claude/skills/implement/references/story-context-template.md": "29d0ee66e7154ba4497c0e5a7c8ccda3bcab4303",
-        ".claude/skills/implement/SKILL.md": "5d9f2a13f8e6c48e936f95469d2f9cf180a9b473",
+        ".claude/skills/implement/SKILL.md": "99a31bf8fe0e85470ef5f96b1dbb4588f0b79900",
         ".claude/skills/powershell-conventions/references/house-style.md": "3aa1a9ae5382977110d9da2c77f1750c297bf59f",
         ".claude/skills/powershell-conventions/references/not-decided.md": "b92267dc6f6ad1a4890b87570ce63a09da08eb35",
         ".claude/skills/powershell-conventions/SKILL.md": "1f1d41cad01c2370ad07177e34ac6fbdc4c1321a",
@@ -359,7 +359,7 @@
     },
     "github": {
       "files": {
-        ".claude/skills/fix-pr-feedback/SKILL.md": "4414c9c96f4a173386a5399f6cbe683962d24e28",
+        ".claude/skills/fix-pr-feedback/SKILL.md": "4bd3a147ea5933843e7484c4b30e4cc41a394eb5",
         ".claude/skills/github-actions-conventions/SKILL.md": "7eff58974b20273d7f16703b9dc54e2c95b4b86b",
         ".claude/skills/github-pull-requests/gates.json": "fe5fe0785ae3078b38c9a10ea12f9d290c2f01f8",
         ".claude/skills/github-pull-requests/references/delivery-metrics.md": "355038d329f6dc4e895912ecfc7c5698140a2851",
@@ -398,7 +398,7 @@
       "files": {
         ".claude/agents/draft-reviewer.md": "20c136a1f3957f8452147a3f1c183332c3bdcaa9",
         ".claude/skills/check-pr-contract/gates.json": "827bd20406674cd970894e255c8992be2e982d3b",
-        ".claude/skills/check-pr-contract/scripts/Check-CriteriaProof.ps1": "d141749a761cc96995d862548b404925e420f2e4",
+        ".claude/skills/check-pr-contract/scripts/Check-CriteriaProof.ps1": "12d63397eff28dc9ac1157965d29743d274611ba",
         ".claude/skills/check-pr-contract/scripts/Check-PrStoryContract.ps1": "e1f10fa858cbccbf13850b345eb5c2225de3f04e",
         ".claude/skills/check-pr-contract/scripts/Check-StoryBackEdges.ps1": "fa95e5e46a2f54623023511a856bc105e4b6f748",
         ".claude/skills/check-pr-contract/scripts/Invoke-IssuePreflight.ps1": "a151a278ef8b68aa25c1e70ba63c0e98c205e823",

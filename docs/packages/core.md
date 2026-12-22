@@ -20,7 +20,7 @@ The `core` package provides shared AI-SDLC agents, skills, gates, hooks, workflo
 
 Agents live under `core/.apm/agents/`. Each names its model: `opus` for `architect`, `blind-judge`,
 `security-reviewer` and `spec-reviewer`, `sonnet` for `builder`, `code-reviewer`, `docs-reviewer`, `substrate-walker` and `test-analyzer`. `Check-AgentHygiene.ps1` allows only
-`opus`, `sonnet` or `inherit`. Those short names follow the newest model, so no shared agent or skill
+`opus`, `sonnet` or `inherit`. Those short names follow the newest model that the install offers, so no shared agent or skill
 names a version number, and `tools/Check-ModelVersions.ps1` fails one. Every agent names the model it runs
 on in a `Model:` line of its output, because GitHub Copilot can run an agent on another model. In Copilot
 the hand-off must always pass the `model` argument. Without it, the agent runs on the session model with

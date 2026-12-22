@@ -200,7 +200,7 @@ Describe 'The shared scripts are wired the same way in every repository' {
     }
 
     Context 'the agent never merges, and no allow rule runs an open command' {
-        It 'runs Deny-AgentMerge.ps1 for the Bash and the PowerShell tool' {
+        It 'runs Deny-AgentMerge.ps1 for the Bash and the PowerShell tool' -Tag '#192' {
             $registrations = @(Get-HookRegistration)
             if ($registrations.Count -eq 0) { Set-ItResult -Skipped -Because 'this layout carries no hook registration to read'; return }
 
@@ -209,6 +209,8 @@ Describe 'The shared scripts are wired the same way in every repository' {
 
             @($mergeHooks.if) | Should -Contain 'Bash(*gh* *merge*)'
             @($mergeHooks.if) | Should -Contain 'PowerShell(*gh* *merge*)'
+            @($mergeHooks.if) | Should -Contain 'Bash(*gh* *eady*)'
+            @($mergeHooks.if) | Should -Contain 'PowerShell(*gh* *eady*)'
         }
 
         It 'allows no pwsh -Command or -c rule, because any command could follow the allowed one' {

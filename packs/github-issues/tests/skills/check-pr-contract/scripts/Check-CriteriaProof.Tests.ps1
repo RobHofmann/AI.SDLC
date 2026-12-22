@@ -44,6 +44,12 @@ public sealed class OrderTests
     [Trait("Story", "#42")]
     public void Waits() { }
 
+    [Fact]
+    public void Stops_At_Once() { Assert.Skip("later"); }
+
+    [Fact]
+    public void Stops_On_Linux() { if (IsLinux) { Assert.Skip("later"); } }
+
     [Fact(Skip = "Windows only", SkipUnless = nameof(IsWindows))]
     public void Needs_Windows() { }
 
@@ -91,6 +97,11 @@ test('waits by option', { skip: true }, () => {});
 test.fixme('is broken', () => {});
 test.describe.skip('old page', () => { test('sits in a skipped page', () => {}); });
 describe.skip.each([[1]])('old %i', () => { it('sits in a skipped table', () => {}); });
+it('stops at once', function () { this.skip(); });
+test('stops with a reason', async () => { test.skip('later'); });
+test('stops on Linux', async () => { test.skip(isLinux, 'later'); });
+it.each<Array<Case>>([{ a: 1 }])('adds a typed %s', () => {});
+describe.skip.each<Case>([[1]])('typed %i', () => { it('sits in a skipped typed table', () => {}); });
 '@
             'tests/test_order.py'   = "def test_keeps_the_number():`n    assert True`n"
         }
@@ -166,6 +177,18 @@ exit 1
             $r = Invoke-Gate -Body $Body
             $r.ExitCode | Should -Be 1 -Because $r.Output
             $r.Output | Should -Match '#42 AC-1 is neither Done nor'
+        }
+
+        It 'reads the criteria after the subheading <Line> under <Heading>' -Tag '#193' -ForEach @(
+            @{ Heading = "$([char]0x2705) Acceptance Criteria"; Line = '**Edge cases**' }
+            @{ Heading = "$([char]0x2705) Acceptance Criteria"; Line = '### Later' }
+            @{ Heading = '## Acceptance Criteria'; Line = '**Edge cases**' }
+        ) {
+            $issue = "$Heading`n`n* AC-1: It works.`n`n$Line`n`n* AC-2: It works too.`n`n$([char]0x26A0) Risks`n`n* AC-9: a risk.`n"
+            $r = Invoke-Gate -Issues @{ 42 = $issue } -Body "## For you`n`n- #42 AC-1: open it. Expect: a page.`n"
+            $r.ExitCode | Should -Be 1 -Because $r.Output
+            $r.Output | Should -Match '#42 AC-2 is neither Done nor'
+            $r.Output | Should -Not -Match 'AC-9'
         }
 
         It 'reads the criteria under <Heading>' -Tag '#193' -ForEach @(
@@ -247,6 +270,10 @@ exit 1
             @{ Proof = 'Test: `web/order.test.ts` :: `adds a table`' }
             @{ Proof = 'Test: `web/order.test.ts` :: `reads a date`' }
             @{ Proof = 'Test: `web/order.test.ts` :: `needs Linux`' }
+            @{ Proof = 'Test: `web/order.test.ts` :: `stops on Linux`' }
+            @{ Proof = 'Test: `web/order.test.ts` :: `adds a typed %s`' }
+            @{ Proof = 'Test: `tests/OrderTests.cs` :: `Stops_On_Linux`' }
+            @{ Proof = "Tests:`n  - ``tests/Tool.Tests.ps1`` :: ``works```n  - ``tests/OrderTests.cs`` :: ``Reads_A_Line``" }
         ) {
             $r = Invoke-Gate -Body (New-Done $Proof)
             $r.ExitCode | Should -Be 0 -Because $r.Output
@@ -275,6 +302,28 @@ exit 1
     }
 
     Context 'a Done line with a bad proof' {
+        It 'refuses a path that goes through a link, and does not read its target' -Tag '#193' {
+            $target = Join-Path $TestDrive 'elsewhere'
+            New-Item -ItemType Directory -Path $target -Force | Out-Null
+            [IO.File]::WriteAllText((Join-Path $target 'Far.Tests.ps1'), "It 'works' { }", $script:Utf8)
+            $link = Join-Path $script:Repo 'linked'
+            $kind = if ($IsWindows) { 'Junction' } else { 'SymbolicLink' }
+            New-Item -ItemType $kind -Path $link -Target $target | Out-Null
+            $r = Invoke-Gate -Body (New-Done 'Test: `linked/Far.Tests.ps1` :: `works`')
+            $r.ExitCode | Should -Be 1 -Because $r.Output
+            $r.Output | Should -Match 'names a path that goes through a link'
+        }
+
+        It 'reads a test file whose using statement holds <Case>, without the module' -Tag '#193' -ForEach @(
+            @{ Case = 'a comment'; Text = 'using <# x #> module ./Gone.psm1' }
+            @{ Case = 'a line break'; Text = "using ```n module ./Gone.psm1" }
+            @{ Case = 'nothing special'; Text = 'using module ./Gone.psm1' }
+        ) {
+            [IO.File]::WriteAllText((Join-Path $script:Repo 'tests/Using.Tests.ps1'), "$Text`nIt 'works' { }`nIt 'waits' -Skip { }", $script:Utf8)
+            (Invoke-Gate -Body (New-Done 'Test: `tests/Using.Tests.ps1` :: `works`')).ExitCode | Should -Be 0
+            (Invoke-Gate -Body (New-Done 'Test: `tests/Using.Tests.ps1` :: `waits`')).ExitCode | Should -Be 1
+        }
+
         It 'names the criterion and the test: <Path> :: <Name> <Problem>' -Tag '#193' -ForEach @(
             @{ Path = 'tests/Gone.Tests.ps1'; Name = 'works'; Problem = 'file that does not exist' }
             @{ Path = '../Outside.Tests.ps1'; Name = 'works'; Problem = 'outside the repository' }
@@ -298,6 +347,11 @@ exit 1
             @{ Path = 'tests/OrderTests.cs'; Name = 'Not_A_Test'; Problem = 'test that does not exist' }
             @{ Path = 'tests/OrderTests.cs'; Name = 'Commented_Out'; Problem = 'test that does not exist' }
             @{ Path = 'tests/OrderTests.cs'; Name = 'BillTests.Keeps_The_Number'; Problem = 'test that does not exist' }
+            @{ Path = 'tests/OrderTests.cs'; Name = 'OldTests.Keeps_The_Number'; Problem = 'test that does not exist' }
+            @{ Path = 'web/order.test.ts'; Name = 'sits in a skipped typed table'; Problem = 'always skipped' }
+            @{ Path = 'web/order.test.ts'; Name = 'stops at once'; Problem = 'always skipped' }
+            @{ Path = 'web/order.test.ts'; Name = 'stops with a reason'; Problem = 'always skipped' }
+            @{ Path = 'tests/OrderTests.cs'; Name = 'Stops_At_Once'; Problem = 'always skipped' }
             @{ Path = 'tests/OrderTests.cs'; Name = 'Waits'; Problem = 'always skipped' }
             @{ Path = 'tests/OrderTests.cs'; Name = 'Sits_In_An_Ignored_Class'; Problem = 'always skipped' }
             @{ Path = 'web/order.test.ts'; Name = 'is a comment'; Problem = 'test that does not exist' }
@@ -317,6 +371,12 @@ exit 1
             $r.ExitCode | Should -Be 1
             $r.Output | Should -Match ':: gone'
             $r.Output | Should -Not -Match ':: works'
+        }
+
+        It 'reports the bad test on a bullet under the criterion' -Tag '#193' {
+            $r = Invoke-Gate -Body (New-Done "Test: ``tests/Tool.Tests.ps1`` :: ``works```n  - ``tests/Tool.Tests.ps1`` :: ``gone``")
+            $r.ExitCode | Should -Be 1 -Because $r.Output
+            $r.Output | Should -Match ':: gone'
         }
 
         It 'reports a second test that names no file' -Tag '#193' {

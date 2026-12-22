@@ -363,7 +363,7 @@ every hand-off names the fallback in the next sentence:
 In GitHub Copilot CLI the model in the hand-off is not optional. When the call passes no model, the agent
 runs on the model of the session, and nothing warns about it. So every hand-off keeps the words "always
 pass the `model` argument". A shorter sentence failed in most test runs. No hand-off names a version
-number, so both tools use the newest model. The tests are in
+number, so both tools use the newest model that the install offers. The tests are in
 [pattern.md](pattern.md#the-model-of-each-step).
 
 One agent comes from a pack: `draft-reviewer` from the github-issues pack. In a repository without

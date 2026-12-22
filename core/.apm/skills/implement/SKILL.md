@@ -148,7 +148,8 @@ the plan may be a few lines in this thread. Only the story file depends on size 
    hook refuses it.
    After the green pre-flight, prove the criteria on that commit, as
    [Done or For you](/.claude/skills/ai-sdlc-handbook/references/orchestration.md#done-or-for-you) says:
-   - **A criterion with a test.** Run each named test. When a named test changed after the
+   - **A criterion with a test.** Take the test from the `asserted by` line of the `test-analyzer`
+     report and run it. A criterion without that line goes to "For you". When a named test changed after the
      `test-analyzer` report, ask `test-analyzer` again whether the test asserts the criterion. It runs
      on Sonnet. In Claude Code pass model `sonnet`.
      In Copilot always pass the `model` argument of the task tool, with the newest Sonnet in its model list.

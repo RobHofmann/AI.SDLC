@@ -17,7 +17,8 @@
 
     It looks a test up in the files of the repository and runs nothing. For Pester, C#, JavaScript and
     TypeScript it reads the test declaration and its skip marker. In any other language it only checks that
-    the name is in the file. A skip under a condition counts as a test that can run.
+    the name is in the file. A skip under a condition counts as a test that can run. In C#, JavaScript and
+    TypeScript so does a skip further down in the body than the first statement.
 
     Known limits. The line format is strict on purpose, so one format works for every language. A line that
     names two criteria, or puts the key in a link, does not count, and the criterion is reported as left out.
@@ -108,17 +109,21 @@ function Get-StoryCriterion {
         Returns the numbers of the AC-n lines under the criteria heading of an issue body.
     .DESCRIPTION
         A heading is a "#" line, or a plain line that starts with an emoji, as the story template writes it.
-        An emoji can arrive garbled, so the heading is matched on its words.
+        An emoji can arrive garbled, so the heading is matched on its words. A line in bold, or a "###" line
+        under such a heading, is a subheading, so the criteria after it still count.
     #>
     param([AllowEmptyString()][string]$Body)
 
     $inSection = $false
     $level = 0
+    $isBold = $false
     $numbers = [System.Collections.Generic.List[int]]::new()
     foreach ($line in (Get-VisibleLine -Text $Body)) {
         $depth = [regex]::Match($line, '^#{1,6}(?=\s)').Length
-        if ($line -match '^[^A-Za-z]*(Acceptance|Success) Criteria[^A-Za-z]*$') { $inSection = $true; $level = $depth; continue }
-        $isHeading = if ($depth) { -not $level -or $depth -le $level } else { $line -match '^([^\x00-\x7F\u2022\u00B7]|\?\?+\s|(\*\*|__)[^*_]+(\*\*|__):?\s*$)' }
+        if ($line -match '^[^A-Za-z]*(Acceptance|Success) Criteria[^A-Za-z]*$') { $inSection = $true; $level = $depth; $isBold = $line -match '^\s*(\*\*|__)'; continue }
+        $isHeading = if ($depth) { $depth -le $(if ($level) { $level } else { 2 }) }
+        elseif ($line -match '^(\*\*|__)[^*_]+(\*\*|__):?\s*$') { $isBold }
+        else { $line -match '^([^\x00-\x7F\u2022\u00B7]|\?\?+\s)' }
         if ($isHeading) { $inSection = $false; continue }
         if ($inSection -and $line -match '^\s{0,3}(?:[*+\-\u2022]|\d+[.)])\s+(?:\[[ xX]\]\s+)?[*_]{0,2}AC-(?<n>\d{1,6})\b') {
             $number = [int]$Matches['n']
@@ -151,7 +156,9 @@ function Get-ShownCriterion {
             continue
         }
         if (-not $section) { continue }
-        if ($line -match '^ {0,3}(?:[*+-]|\d+[.)])\s') {
+        # A bullet under a criterion belongs to it, such as one test per bullet.
+        if ($current -and $line -notmatch '\bAC-\d' -and $line -match '^ {2,}(?:[*+-]|\d+[.)])\s+(?<more>\S.*)$') { $current.Text += ', ' + $Matches['more'] }
+        elseif ($line -match '^ {0,3}(?:[*+-]|\d+[.)])\s') {
             $current = $null
             if ($line -match '^ {0,3}(?:[*+-]|\d+[.)])\s+(?:\[[ xX]\]\s+)?[*_]{0,2}(?:(?<key>(?:[\w.-]+/[\w.-]+)?#\d+)\s+)?AC-(?<n>\d{1,6})\b[*_]{0,2}\s*:?[*_]{0,2}\s*(?<text>.*)$') {
                 $current = [pscustomobject]@{ Key = [string]$Matches['key']; Number = [int]$Matches['n']; Section = $section; Text = $Matches['text'] }
@@ -226,8 +233,11 @@ function Get-PesterTestState {
 
     $tokens = $null
     $errors = $null
-    # The parser loads what a using line names, and a pull request may come from a fork. So those lines go.
-    $text = [IO.File]::ReadAllText($Path) -replace '(?im)^[ \t]*using[ \t]+(module|assembly)\b[^\r\n]*', ''
+    # The parser can load what a using statement names, and a pull request may come from a fork. So no such
+    # statement reaches it, also not with a comment or a line break between the two words.
+    $usingPattern = '(?is)\busing(?:\s|`|<#.*?#>)+(module|assembly)\b'
+    $text = [IO.File]::ReadAllText($Path) -replace $usingPattern, 'using_$1'
+    $Name = $Name -replace $usingPattern, 'using_$1'
     $ast = [System.Management.Automation.Language.Parser]::ParseInput($text, [ref]$tokens, [ref]$errors)
     # The name is the first argument without a parameter, or the value of -Name. A tag is no name.
     $getName = {
@@ -284,7 +294,6 @@ function Get-CSharpTestState {
     $code = Get-MaskedCode -Text $Text -MaskString
     $parts = $Name -replace '\(.*$', '' -split '\.'
     if ($parts[-1] -notmatch '^\w+$') { return 'Missing' }
-    if ($parts.Count -gt 1 -and $code -cnotmatch "\b(?:class|record)\s+$([regex]::Escape($parts[-2]))\b") { return 'Missing' }
     $arguments = '\((?<arguments>(?:[^()]|\([^()]*\))*)\)'
     $skip = '\bSkip\s*='
     # A test is always skipped by [Ignore], by Skip on the test attribute, or by Skip on every data row.
@@ -302,12 +311,16 @@ function Get-CSharpTestState {
     foreach ($method in [regex]::Matches($code, "(?<![\w.])(?:(?:public|internal|private|protected|static|async|virtual|override|sealed|new|partial)\s+)+[\w.<>\[\]?, ]+?\s+$($parts[-1])\s*(?:<[^>()]*>)?\s*\(")) {
         $attributes = Get-CSharpAttribute -Code $code -Position $method.Index
         if ($attributes -cnotmatch '[\[,]\s*(?:\w+\.)*\w*(?:Fact|Theory|Test|TestMethod|TestCase|TestCaseSource)(?:Attribute)?\s*[\](,]') { continue }
-        $skipped = & $alwaysSkipped $attributes
-        foreach ($class in [regex]::Matches($code.Substring(0, $method.Index), '(?:(?:public|internal|private|protected|static|sealed|abstract|partial|file)\s+)*\b(?:class|record)\s+\w+')) {
+        $skipped = (& $alwaysSkipped $attributes) -or
+        [regex]::new('\G[^;{]*\{\s*(?:\w+\.)*Assert\.(?:Skip|Ignore|Inconclusive)\s*\(').IsMatch($code, $method.Index)
+        $owners = @()
+        foreach ($class in [regex]::Matches($code.Substring(0, $method.Index), '(?:(?:public|internal|private|protected|static|sealed|abstract|partial|file)\s+)*\b(?:class|record)\s+(?<class>\w+)')) {
             $brace = $code.IndexOf('{', $class.Index)
-            if ($skipped -or $brace -lt 0 -or $brace -gt $method.Index -or (Get-GroupEnd -Code $code -Position $brace) -lt $method.Index) { continue }
-            $skipped = & $alwaysSkipped (Get-CSharpAttribute -Code $code -Position $class.Index)
+            if ($brace -lt 0 -or $brace -gt $method.Index -or (Get-GroupEnd -Code $code -Position $brace) -lt $method.Index) { continue }
+            $owners += $class.Groups['class'].Value
+            if (-not $skipped) { $skipped = & $alwaysSkipped (Get-CSharpAttribute -Code $code -Position $class.Index) }
         }
+        if ($parts.Count -gt 1 -and $parts[-2] -cnotin $owners) { continue }
         if (-not $skipped) { return 'Found' }
         $state = 'Skipped'
     }
@@ -331,13 +344,13 @@ function Get-ScriptTestState {
         return $position
     }
     # The ranges of the groups that are always skipped, such as describe.skip(...) and xdescribe(...).
-    $ranges = @(foreach ($group in [regex]::Matches($blank, '(?<![\w.$])(?:xdescribe|xcontext|(?:test\.)?(?:describe|context|suite)(?:\.\w+)*?\.(?:skip|fixme)(?:\.\w+)*)\s*(?=[(`])')) {
+    $ranges = @(foreach ($group in [regex]::Matches($blank, '(?<![\w.$])(?:xdescribe|xcontext|(?:test\.)?(?:describe|context|suite)(?:\.\w+)*?\.(?:skip|fixme)(?:\.\w+)*)\s*(?:<(?:[^<>]|<[^<>]*>)*>\s*)?(?=[(`])')) {
             $start = & $getNamePosition ($group.Index + $group.Length)
             if ($start -ge 0) { [pscustomobject]@{ Start = $start; End = Get-GroupEnd -Code $blank -Position $start } }
         })
     $literal = [regex]::new('\G\(\s*(?<q>[''"`])(?<name>(?:\\.|(?!\k<q>).)*)\k<q>(?<skip>\s*,\s*\{[^{}]*\bskip\s*:\s*true\b)?', 'Singleline')
     $state = 'Missing'
-    foreach ($test in [regex]::Matches($blank, '(?<![\w.$])(?<call>x?(?:it|test)(?:\.\w+)*)\s*(?=[(`])')) {
+    foreach ($test in [regex]::Matches($blank, '(?<![\w.$])(?<call>x?(?:it|test)(?:\.\w+)*)\s*(?:<(?:[^<>]|<[^<>]*>)*>\s*)?(?=[(`])')) {
         $call = $test.Groups['call'].Value
         if ($call -cmatch '\.(describe|step|use|before\w*|after\w*)\b') { continue }
         $start = & $getNamePosition ($test.Index + $test.Length)
@@ -345,7 +358,9 @@ function Get-ScriptTestState {
         $argument = $literal.Match($code, $start)
         if (-not $argument.Success -or ($argument.Groups['name'].Value -replace '\\([''"`\\])', '$1') -cne $Name) { continue }
         $inSkippedGroup = @($ranges | Where-Object { $start -gt $_.Start -and $start -lt $_.End }).Count -gt 0
-        if (-not $inSkippedGroup -and -not $argument.Groups['skip'].Success -and $call -cnotmatch '^x|\.(skip|todo|fixme)\b') { return 'Found' }
+        # A body that starts with a skip without a condition, such as { this.skip(); }.
+        $startsWithSkip = [regex]::new('\G[^;]*?(?:=>|\))\s*\{\s*(?:this|test|it|t|ctx|context)\.(?:skip|fixme)\(\s*[)''"`]').IsMatch($blank, $argument.Index + $argument.Length)
+        if (-not $inSkippedGroup -and -not $startsWithSkip -and -not $argument.Groups['skip'].Success -and $call -cnotmatch '^x|\.(skip|todo|fixme)\b') { return 'Found' }
         $state = 'Skipped'
     }
     return $state
@@ -362,6 +377,12 @@ function Get-TestProblem {
     $inside = [IO.Path]::GetRelativePath($RepoRoot, $full).Replace('\', '/')
     if ([IO.Path]::IsPathRooted($Path) -or $inside -match '^\.\.(/|$)' -or [IO.Path]::IsPathRooted($inside)) { return 'names a path outside the repository' }
     if (-not (Test-Path -LiteralPath $full -PathType Leaf)) { return 'names a test file that does not exist' }
+    # A link can point outside the repository, so its target is never read.
+    $current = $RepoRoot
+    foreach ($part in $inside.Split('/')) {
+        $current = Join-Path -Path $current -ChildPath $part
+        if ((Get-Item -LiteralPath $current -Force).LinkType -in 'SymbolicLink', 'Junction') { return 'names a path that goes through a link' }
+    }
     $extension = [IO.Path]::GetExtension($full).ToLowerInvariant()
     if ($extension -in '.md', '.txt', '.json', '.yml', '.yaml', '.xml', '.html') { return 'names a file that holds no tests' }
 
