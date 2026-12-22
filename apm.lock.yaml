@@ -218,7 +218,7 @@ dependencies:
     .claude/skills/ai-sdlc-gates/assets/actions/ai-sdlc-pr/action.yml: sha256:8179e00af0a43269c330bc8c38ae3b5b54802d666a5654f744c9d27147181c1d
     .claude/skills/ai-sdlc-gates/assets/agents-core.md: sha256:49f67b4dff1b9114c2d1459ca85c52392a644eef3fee7447cddccf3deed9bde9
     .claude/skills/ai-sdlc-gates/gates.json: sha256:cb6f14a100715a7cee058682290a60a591228616c26bde2a0b60c280053c4bc1
-    .claude/skills/ai-sdlc-gates/references/gate-catalog.md: sha256:5879078bf77fc89658ddb4f99bcfa91202a03dfbb7d0f8dc4286e5f68922749c
+    .claude/skills/ai-sdlc-gates/references/gate-catalog.md: sha256:b71d2ffc8406ce01e954792460cdd507d87d05388ee67e498b805e3eed4d3382
     .claude/skills/ai-sdlc-gates/references/helper-scripts.md: sha256:0effd628f5cd0dee75c5d7fd00ddde1d89a62edee1e35091beaa16e5a31e1b5b
     .claude/skills/ai-sdlc-gates/scripts/AiSdlcConfig.psm1: sha256:ba6c5a461396c9aee544ccb71b04f96d8351191893ea7e4a3176449d03b539c5
     .claude/skills/ai-sdlc-gates/scripts/Build-DocsIndex.ps1: sha256:49b4b461ff39fd8559899522d46edec367296523f6466be57744e9ddaec2236c
@@ -271,7 +271,7 @@ dependencies:
     .claude/skills/ai-sdlc-gates/scripts/gitleaks-rules.json: sha256:6a8a75c5dbcf2378a1c52d046e34ce275aac7ce08a0ae61408d25c18e1e27014
     .claude/skills/ai-sdlc-gates/scripts/gitleaks-version.json: sha256:c54acb854f87a1bbdf0e90c670b72b5de3cd37f7e460d82eca599c3c7af23a84
     .claude/skills/ai-sdlc-gates/skill-catalog.json: sha256:6d550cc9d045d2f3fb2a65562b654c3c1312c65325147d172c76e309af5309e2
-    .claude/skills/ai-sdlc-gates/sync-manifest.json: sha256:0b6ba6471f7209cfb79fff8ea75a0ed056a986adfbbd1916157046752ea1e1ab
+    .claude/skills/ai-sdlc-gates/sync-manifest.json: sha256:fe1618bcb8161c0b0d0d2d3627fd639a0edb56f966e59a0fe6527117f7f40f87
     .claude/skills/ai-sdlc-handbook/SKILL.md: sha256:6c837a132a83b06a42533324ce699e407ebcb8caea1dac41afde172534d1dae2
     .claude/skills/ai-sdlc-handbook/references/README.md: sha256:90a44c7be34415a2d0d90d8925aa2ec9a571331b96235caf9ffe29de0d6061b9
     .claude/skills/ai-sdlc-handbook/references/artifact-graph.md: sha256:3f1c1e809aaa0dc040bb9aa8bfd962d1c99322263b6189cca06b545d897289b3
@@ -483,7 +483,7 @@ dependencies:
   deployed_file_hashes:
     .claude/agents/draft-reviewer.md: sha256:6869e092e04058b6ce6efe3887d28a14814b3210d64a6cb7316f10dffbc13f28
     .claude/skills/check-pr-contract/SKILL.md: sha256:c6335198261d0eae806513d0793357ef18f8650ac1d5f740a95cb8f00621b0dd
-    .claude/skills/check-pr-contract/gates.json: sha256:32ae89bca6e2abcb5898c6feb3518f75c655c06ceb316c565d3a35ff00c3e6ac
+    .claude/skills/check-pr-contract/gates.json: sha256:f4bb3f41417a60a9efe771352fd728ae8f4824205f4d1c182d6820d4b1710aff
     .claude/skills/check-pr-contract/scripts/Check-CriteriaProof.ps1: sha256:34969d5ee1def62f1c73fa1d6ae917349c06f9691af51de8a09dfb6edd83fd94
     .claude/skills/check-pr-contract/scripts/Check-PrStoryContract.ps1: sha256:0a2b6c608561719d8af574b04aa44f67e5bfa24b65ac8d667f80dfd70ee6aca6
     .claude/skills/check-pr-contract/scripts/Check-StoryBackEdges.ps1: sha256:09c43bfbb26ff368008103aaa0f903621127c97ce81d383b04874013cf17a220
@@ -495,7 +495,7 @@ dependencies:
     .claude/skills/move-story/gates.json: sha256:02f3d25df229b5205e9ea53d9e7d963393d38e2cf29e9c583b0ffc85077fbabe
     .claude/skills/move-story/scripts/Get-StoryMovePlan.ps1: sha256:5c66cf04fefb91ef32951c2db1629ff295c63abff9be38f2ada24f0d8f485b17
     .claude/skills/move-story/scripts/Invoke-StoryMove.ps1: sha256:d49fbf30837a9ce7b2860adb89fcb3196c1f6da82d34677f4ceefcb8bccc1f41
-    .claude/skills/move-story/scripts/StoryMoveGh.psm1: sha256:f15042209d40d89f726cd04f4d4e04b3ef0f55e33fa552ba5a4f21efbb04de39
+    .claude/skills/move-story/scripts/StoryMoveGh.psm1: sha256:1fd918ade3555ddd3716426e4b83e8df8ede61f9fa96f0a6514fb8bac70f76eb
     .claude/skills/write-story/SKILL.md: sha256:6e785f4d4118d75cd5ff7de201097a652889aacd90c85d4ac8e0f5fec2890101
     .claude/skills/write-story/references/story-template.md: sha256:fb7baa41a99d274d384184c210b2d221d19c027b628b5f3f99d2b37adb470486
   source: local
@@ -743,7 +743,7 @@ deployments:
   owners:
   - ./core
   active_owner: ./core
-  content_hash: sha256:5879078bf77fc89658ddb4f99bcfa91202a03dfbb7d0f8dc4286e5f68922749c
+  content_hash: sha256:b71d2ffc8406ce01e954792460cdd507d87d05388ee67e498b805e3eed4d3382
 - kind: project-relative
   target: claude
   value: .claude/skills/ai-sdlc-gates/references/helper-scripts.md
@@ -1220,7 +1220,7 @@ deployments:
   owners:
   - ./core
   active_owner: ./core
-  content_hash: sha256:0b6ba6471f7209cfb79fff8ea75a0ed056a986adfbbd1916157046752ea1e1ab
+  content_hash: sha256:fe1618bcb8161c0b0d0d2d3627fd639a0edb56f966e59a0fe6527117f7f40f87
 - kind: project-relative
   target: claude
   value: .claude/skills/ai-sdlc-handbook
@@ -1679,7 +1679,7 @@ deployments:
   owners:
   - ./packs/github-issues
   active_owner: ./packs/github-issues
-  content_hash: sha256:32ae89bca6e2abcb5898c6feb3518f75c655c06ceb316c565d3a35ff00c3e6ac
+  content_hash: sha256:f4bb3f41417a60a9efe771352fd728ae8f4824205f4d1c182d6820d4b1710aff
 - kind: project-relative
   target: claude
   value: .claude/skills/check-pr-contract/scripts/Check-CriteriaProof.ps1
@@ -2228,7 +2228,7 @@ deployments:
   owners:
   - ./packs/github-issues
   active_owner: ./packs/github-issues
-  content_hash: sha256:f15042209d40d89f726cd04f4d4e04b3ef0f55e33fa552ba5a4f21efbb04de39
+  content_hash: sha256:1fd918ade3555ddd3716426e4b83e8df8ede61f9fa96f0a6514fb8bac70f76eb
 - kind: project-relative
   target: claude
   value: .claude/skills/powershell-conventions

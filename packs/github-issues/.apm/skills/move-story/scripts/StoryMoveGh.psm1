@@ -94,6 +94,11 @@ function Get-StoryMoveSettings {
 }
 
 function Get-StoryKeyList {
+    <#
+    .SYNOPSIS
+        Returns the key of each story a pull request names: in the branch, the title, a closing keyword of the
+        body and the issues GitHub closes. A story of this repository is "#n".
+    #>
     param([object]$Pr, [string]$Repository)
 
     Import-StoryConfigModule
