@@ -120,8 +120,8 @@ the plan may be a few lines in this thread. Only the story file depends on size 
      It reports missing, unasked and wrong behaviour.
    - **Standards.** Hand the diff, with the story key, its acceptance criteria and the governing ADRs
      from the context block, to `code-reviewer`
-     and `test-analyzer`. Both run on Sonnet. In Claude Code pass model `sonnet`.
-     In Copilot always pass the `model` argument of the task tool, with the newest Sonnet in its model list.
+     and `test-analyzer`. Both run on Opus. In Claude Code pass model `opus`.
+     In Copilot always pass the `model` argument of the task tool, with the newest Opus in its model list.
      Each reads the convention skills of the changed files from the table in `code-conventions`.
      When the diff touches a security area, add `security-reviewer` on Opus. In Claude Code pass model `opus`.
      In Copilot always pass the `model` argument of the task tool, with the newest Opus in its model list.
@@ -151,8 +151,8 @@ the plan may be a few lines in this thread. Only the story file depends on size 
    - **A criterion with a test.** Take the test from the `asserted by` line of the `test-analyzer`
      report and run it. A criterion without that line goes to "For you". When a named test changed after the
      `test-analyzer` report, ask `test-analyzer` again whether the test asserts the criterion. It runs
-     on Sonnet. In Claude Code pass model `sonnet`.
-     In Copilot always pass the `model` argument of the task tool, with the newest Sonnet in its model list.
+     on Opus. In Claude Code pass model `opus`.
+     In Copilot always pass the `model` argument of the task tool, with the newest Opus in its model list.
    - **A criterion that no test can prove.** Hand the check to the agent the plan names, never to
      `builder`. Give it the criterion and the check, not the result you expect to read.
 

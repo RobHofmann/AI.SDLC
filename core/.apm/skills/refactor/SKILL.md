@@ -83,8 +83,8 @@ From the start to the open pull request the work runs on its own, as
    `git add --intent-to-add .`, so new files show, then write
    `git diff $(git merge-base origin/main HEAD)` to `temp/review.diff`, since the reviewers have no
    shell. Add the story key, its acceptance criteria and the governing ADRs. Hand them to the review agents of core side by side: `code-reviewer` and
-   `test-analyzer`. Both run on Sonnet. In Claude Code pass model `sonnet`.
-   In Copilot always pass the `model` argument of the task tool, with the newest Sonnet in its model list.
+   `test-analyzer`. Both run on Opus. In Claude Code pass model `opus`.
+   In Copilot always pass the `model` argument of the task tool, with the newest Opus in its model list.
    Each reads the convention skills of the changed files from the table in `code-conventions`.
    When the diff touches a security area, add `security-reviewer` on Opus. In Claude Code pass model `opus`.
    In Copilot always pass the `model` argument of the task tool, with the newest Opus in its model list.

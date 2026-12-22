@@ -6,7 +6,7 @@ description: >
   It also covers the ADR where a decision was made, and the doc gates. Use after write-docs has updated the pages and before
   Checkpoint Bravo, from write-docs, which wrap-up runs for implement, refactor and the other loops. It reads and runs the doc
   gates in check mode; it never edits a page and never gives a verdict.
-model: sonnet
+model: opus
 tools: Read, Grep, Glob, Bash, PowerShell
 skills:
   - docs-wiki-conventions
@@ -76,8 +76,8 @@ commits, pushes, restores, deletes or installs. Never call an outside system tha
 
 ## Output
 
-This agent is meant to run on Sonnet. Name the model you run on in the `Model:` line. When it is
-not a Sonnet model, say so there, because GitHub Copilot can run another model when it
+This agent is meant to run on Opus. Name the model you run on in the `Model:` line. When it is
+not an Opus model, say so there, because GitHub Copilot can run another model when it
 starts this agent.
 
 ```

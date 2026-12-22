@@ -191,8 +191,8 @@ a human asks for it.
 
     **Waivers: only this skill writes a trailer.** Some change needs no test, no page or no ADR. Before
     the commit, ask `test-analyzer` to judge each `No-Test` reason and `docs-reviewer` each `No-Docs`
-    reason. Both run on Sonnet. In Claude Code pass model `sonnet`.
-    In Copilot always pass the `model` argument of the task tool, with the newest Sonnet in its model list.
+    reason. Both run on Opus. In Claude Code pass model `opus`.
+    In Copilot always pass the `model` argument of the task tool, with the newest Opus in its model list.
     Ask `architect` to judge each `No-ADR` reason, on Opus. In Claude Code pass model `opus`.
     In Copilot always pass the `model` argument of the task tool, with the newest Opus in its model list.
     Write a trailer at the end of the message only after

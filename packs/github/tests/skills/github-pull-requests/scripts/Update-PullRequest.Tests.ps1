@@ -101,6 +101,30 @@ Describe 'Update-PullRequest' {
         $state.Body | Should -BeLike '*## Summary*'
     }
 
+    It 'replaces <Case> of an older draft, once, and keeps every other line' -Tag '#199' -ForEach @(
+        @{ Case = 'the block'; LastBullet = '* The agent never publishes a draft on its own. Publishing is your step: click Ready for review.' }
+        @{ Case = 'the first block'; LastBullet = '* The agent never publishes a draft. Publishing is your step: click Ready for review.' }
+    ) {
+        $oldBlock = @(
+            '## Before you publish'
+            ''
+            '* This pull request is a draft. Check the pull request and its contents before you publish it.'
+            '* Read the code yourself and test the code yourself: run it and try the change. A green build is not enough.'
+            '* Read the evidence record below and the open threads. Publish the draft only when you agree with it.'
+            $LastBullet
+            ''
+        )
+        $rest = @('Fixes #n', 'Refs #n', '', 'One line of text.', '', '## Summary', '', '* one')
+        $state = @{}
+
+        Invoke-Helper -Parameters @{ Id = 7; Description = (($oldBlock + $rest) -join "`n"); GhInvoker = (New-Invoker -State $state -IsDraft $true) } | Out-Null
+
+        $lines = @($state.Body -split "`n")
+        @($lines | Where-Object { $_ -eq $script:BlockHeading }).Count | Should -Be 1
+        $lines[3] | Should -BeLike '* Read the code yourself, then do each step under "For you".*'
+        $lines[7..($lines.Count - 1)] | Should -Be $rest
+    }
+
     It 'passes the description as given on a published pull request' {
         $state = @{}
         Invoke-Helper -Parameters @{ Id = 7; Description = "## Summary`n`n* one"; GhInvoker = (New-Invoker -State $state -IsDraft $false) } | Out-Null

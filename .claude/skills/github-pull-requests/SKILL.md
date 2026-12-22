@@ -46,10 +46,10 @@ only. Both are in [the pull request path and the Copilot review](references/pr-p
 
 - Call the helper from PowerShell, not from bash with a `@'...'@` here-string; bash lets the `@` markers slip into the description.
 - The helper opens the pull request as a draft (`gh pr create --draft`) and puts a `## Before you publish`
-  block at the top of the description, once. The block tells the person to read and test the change
-  before they publish it. Only the person publishes the draft, with Ready for review (ADR 0024).
+  block at the top of the description, once. The block tells the person to read the code and do the steps
+  under "For you" before they publish it. Only the person publishes the draft, with Ready for review (ADR 0024).
   Do not write that block in the description you pass. The helper removes every `## Before you publish`
-  section of the caller, whatever its text, and adds the standard one once.
+  section of the caller, but keeps a line such as `Fixes #n` in it, and adds the standard one once.
 - Pass the description with `-DescriptionFile temp/pr.md`, the evidence record you wrote in `temp/`. Under
   `pwsh -NoProfile -File` every argument is a string, so a multi-line `-Description` built from a file
   does not work there. Pass `-Description` or `-DescriptionFile`, not both.

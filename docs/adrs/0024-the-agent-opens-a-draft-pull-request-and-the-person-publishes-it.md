@@ -51,6 +51,9 @@ until it is ready. The pull request workflow of this repository runs on the `ope
 1. **The agent opens every pull request as a draft.** `New-PullRequest.ps1` passes `--draft` and puts a
    `## Before you publish` block at the top of the description, once. The block asks the person to read
    and test the change, and to read the evidence record and the open threads, before they publish.
+   Note of 2026-12-23 (#199): the block now asks the person to read the code and do the steps under
+   "For you". They try the change themselves only when that list is missing.
+   [ADR 0035](0035-an-agent-marks-a-criterion-done-on-recorded-proof.md) records why.
 2. **Only the person publishes the draft.** `Update-PullRequest.ps1` keeps the block while the pull
    request is a draft, and never passes a draft flag. `Deny-AgentMerge.ps1` refuses an agent command that
    publishes: `gh pr ready` (but not `gh pr ready --undo`) and the `markPullRequestReadyForReview`
@@ -110,5 +113,6 @@ until it is ready. The pull request workflow of this repository runs on the `ope
 - [ADR index](README.md) - the list of decisions in this repository.
 - [ADR 0004](0004-two-human-checkpoints-and-one-skill-model.md) - the two human checkpoints this ADR sharpens.
 - [ADR 0030](0030-a-hook-signals-asks-or-refuses.md) - a publish becomes an ask.
+- [ADR 0035](0035-an-agent-marks-a-criterion-done-on-recorded-proof.md) - the "For you" list that the block points at.
 - [github](../packages/github.md) - the package that holds the pull request scripts.
 - [core](../packages/core.md) - the package that holds the hook and clause C09.

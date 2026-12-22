@@ -222,13 +222,13 @@ the model of the session is. Claude Code, Copilot CLI and Copilot in VS Code all
 |---|---|---|---|---|
 | `substrate-walker` | core | any | `sonnet` | `implement`, `fix-bug`, `refactor` before the build |
 | `architect` | core | Architect | `opus` | `grilling` and `/convene-personas` panels; the plan of `implement`; plan review; `write-adr`; `write-api-spec` |
-| `docs-reviewer` | core | Tech Writer | `sonnet` | after the docs step, before the push |
+| `docs-reviewer` | core | Tech Writer | `opus` | after the docs step, before the push |
 | `blind-judge` | core | Lead | `opus` | `test-skills` Layer 2 |
 | `builder` | core | Developer | `sonnet` | the test-first build step of `implement` |
 | `draft-reviewer` | github-issues | Product Manager, QA, Analyst | `opus` | `grilling` and `/convene-personas` panels; blind review of every Checkpoint Alpha draft |
 | `spec-reviewer` | core | Product Manager, QA | `opus` | the review step of `implement`, next to the code review; not `refactor` |
-| `code-reviewer` | core | Lead, Developer | `sonnet` | the review step; `refactor`; `update-constitution` check mode |
-| `test-analyzer` | core | QA | `sonnet` | the review step of `implement` and `refactor` (a bug fix from `fix-bug` reaches it inside `implement`) |
+| `code-reviewer` | core | Lead, Developer | `opus` | the review step; `refactor`; `update-constitution` check mode |
+| `test-analyzer` | core | QA | `opus` | the review step of `implement` and `refactor` (a bug fix from `fix-bug` reaches it inside `implement`) |
 | `security-reviewer` | core | Lead | `opus` | the review step when a diff touches a security area, as the review step of [orchestration.md](orchestration.md) lists them; `grilling` and `/convene-personas` panels |
 
 Why each agent uses its model, and which model to pick for a skill, is in

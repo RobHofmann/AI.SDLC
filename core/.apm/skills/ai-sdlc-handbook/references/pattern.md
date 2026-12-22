@@ -211,8 +211,12 @@ agent also follows four rules against false findings:
 
 ### The model of each step
 
-Opus costs much more than the `sonnet` model, so it runs only where judgement matters. What one short
-answer costs, tested on or before 2026-10-26:
+Every reviewer runs on `opus`, so another model than the one that builds the change reads it. The owner
+of AI.SDLC chose this on 2026-12-23, after the measurement in #195 of AI.SDLC. The difference was small:
+`code-reviewer` found 6 of 13 known faults on Opus and 4 on Sonnet, and `test-analyzer` found 2 on each.
+`docs-reviewer` was not measured. We expect that two models miss the same fault less often, but nothing
+proves it yet. Opus costs much more than Sonnet, so the `builder` and the `substrate-walker` stay on
+`sonnet`. What one short answer costs, tested on or before 2026-10-26:
 
 - **Copilot CLI**: the same one-word answer cost 1.51 AI credits on claude-sonnet-5 and 43.51 on
   claude-opus-5.5.
@@ -224,10 +228,10 @@ answer costs, tested on or before 2026-10-26:
 | `spec-reviewer` | `opus` | judges whether the change is the right thing, against the issue |
 | `blind-judge` | `opus` | scores two outputs on judgement alone |
 | `draft-reviewer` (github-issues) | `opus` | judges whether a draft is ready for Checkpoint Alpha |
+| `code-reviewer` | `opus` | finds the faults that the builder missed, next to the rules of the convention skills |
+| `test-analyzer` | `opus` | judges whether a test really asserts its criterion |
+| `docs-reviewer` | `opus` | judges whether the pages say what the change does |
 | `substrate-walker` | `sonnet` | collects and sums up context |
-| `docs-reviewer` | `sonnet` | checks pages against the change and runs the doc gates |
-| `code-reviewer` | `sonnet` | works through the rules of the convention skills |
-| `test-analyzer` | `sonnet` | maps acceptance criteria to tests |
 | `builder` | `sonnet` | writes the tests and the code to a plan the `architect` wrote |
 
 The session model matters less now. The heavy steps run on their own model, so Sonnet is enough for
@@ -309,8 +313,8 @@ another model in silence.
 A workflow skill hands work to an agent with a plain sentence that names the model, and names the
 fallback in the next one. Neither tool promises to start an agent:
 
-> Hand the review to the `code-reviewer` agent on Sonnet. In Claude Code pass model `sonnet`. In Copilot
-> always pass the `model` argument of the task tool, with the newest Sonnet in its model list. If you
+> Hand the review to the `code-reviewer` agent on Opus. In Claude Code pass model `opus`. In Copilot
+> always pass the `model` argument of the task tool, with the newest Opus in its model list. If you
 > cannot run agents, load the `code-conventions` skill and the convention skills of the changed files,
 > and do the review yourself.
 

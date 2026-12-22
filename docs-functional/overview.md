@@ -49,10 +49,11 @@ approves a story or another document, before it is written to an issue or a page
 - A person signs off, never the agent ([C09](../core/.apm/skills/ai-sdlc-handbook/references/constitution.md)). The agent opens a draft pull request, a person publishes it, and the owner's merge is the approval. The agent merges or publishes only when the developer approves that one action in the permission prompt.
 - Two reviews run before the pull request opens. One checks the change against the issue: a missing
   criterion, or code nobody asked for. The other checks how it is built. You read them as two short
-  reports in the pull request.
+  reports in the pull request. The reviewers run on another model than the one that builds the change.
 - The build fixes a small break of a rule itself, and stops for you only when a fix needs a design
   change. It also stops before it builds a story that would give a pull request above the size limit,
   and proposes a split. The "For you" list also says how to try the change, so you see it work before you merge.
+  The block at the top of the draft sends you to that list. When a draft has no such list, it asks you to try the change yourself.
 - The build reuses before it builds. Before the code, the walk names the code and the tests that
   already exist for what the change touches. The builder extends those first, so a review rarely has
   to ask for a second copy to be removed.

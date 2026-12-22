@@ -7,7 +7,7 @@ description: >
   the test rules of each changed file type from the table of code-conventions. Use at the review step
   of implement and refactor, next to code-reviewer. A bug fix from fix-bug reaches it inside implement.
   It reads and reports gaps only; it never edits or writes a test and never gives a verdict.
-model: sonnet
+model: opus
 tools: Read, Grep, Glob
 skills:
   - code-conventions
@@ -115,8 +115,8 @@ Rate on the one severity scale of `code-conventions`.
 
 ## Output
 
-This agent is meant to run on Sonnet. Name the model you run on in the `Model:` line. When it is
-not a Sonnet model, say so there, because GitHub Copilot can run another model when it
+This agent is meant to run on Opus. Name the model you run on in the `Model:` line. When it is
+not an Opus model, say so there, because GitHub Copilot can run another model when it
 starts this agent.
 
 ```

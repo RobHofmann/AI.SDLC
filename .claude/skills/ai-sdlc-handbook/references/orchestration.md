@@ -209,7 +209,9 @@ agent never ticks or edits a criterion in the issue for it.
 - **Every criterion Done** still leaves a "For you" section. It says so, and names what stays: read the
   code, publish and merge. A Done never publishes, merges or closes anything.
 - **A later push can break a proof.** After each push that changes code or tests, run the named tests
-  again. When a named test changed, ask `test-analyzer` again whether it asserts the criterion. Repeat an
+  again. When a named test changed, ask `test-analyzer` again whether it asserts the criterion. It runs on
+  Opus. In Claude Code pass model `opus`. In Copilot always pass the `model` argument of the task tool, with
+  the newest Opus in its model list. Repeat an
   agent check when the push changed what it looked at. Then correct the description. A proof that no longer holds moves the criterion to "For you".
 
 ### Merge danger
@@ -355,8 +357,8 @@ A workflow skill hands review and context work to one of the agents in `.claude/
 Copilot CLI and Copilot in VS Code all read that folder. Neither tool promises to start an agent, so
 every hand-off names the fallback in the next sentence:
 
-> Hand the review to the `code-reviewer` agent on Sonnet. In Claude Code pass model `sonnet`. In Copilot
-> always pass the `model` argument of the task tool, with the newest Sonnet in its model list. If you
+> Hand the review to the `code-reviewer` agent on Opus. In Claude Code pass model `opus`. In Copilot
+> always pass the `model` argument of the task tool, with the newest Opus in its model list. If you
 > cannot run agents, load the `code-conventions` skill and the convention skills of the changed files,
 > and do the review yourself.
 

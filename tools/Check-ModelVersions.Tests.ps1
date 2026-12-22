@@ -129,6 +129,13 @@ Describe 'The model of each shared hand-off and agent' {
         $script:Root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
         $packages = @(Join-Path $script:Root 'core') + @((Get-ChildItem -LiteralPath (Join-Path $script:Root 'packs') -Directory).FullName)
         $script:Files = @($packages | ForEach-Object { Get-ChildItem -LiteralPath (Join-Path $_ '.apm') -Recurse -File -Filter *.md })
+
+        # The agent file is the one source of the model; every other text must agree with it.
+        $script:ModelOf = @{}
+        foreach ($agent in ($script:Files | Where-Object Name -like '*.agent.md')) {
+            $model = [regex]::Match([IO.File]::ReadAllText($agent.FullName), '(?m)^model: (?<model>\w+)').Groups['model'].Value
+            $script:ModelOf[($agent.Name -replace '\.agent\.md$')] = $model
+        }
     }
 
     It 'uses the tested sentence for both tools wherever a hand-off passes a model' -Tag '#197' {
@@ -160,6 +167,103 @@ Describe 'The model of each shared hand-off and agent' {
             }
         }
         $steps | Should -BeGreaterThan 12
+    }
+
+    It 'runs <Agent> on <Model>' -Tag '#200' -ForEach @(
+        @{ Agent = 'code-reviewer'; Model = 'opus' }
+        @{ Agent = 'docs-reviewer'; Model = 'opus' }
+        @{ Agent = 'test-analyzer'; Model = 'opus' }
+        @{ Agent = 'builder'; Model = 'sonnet' }
+        @{ Agent = 'substrate-walker'; Model = 'sonnet' }
+    ) {
+        $script:ModelOf[$Agent] | Should -BeExactly $Model
+        $name = @{ opus = 'Opus'; sonnet = 'Sonnet' }[$Model]
+        $text = [IO.File]::ReadAllText(@($script:Files | Where-Object Name -eq "$Agent.agent.md")[0].FullName)
+        $text | Should -MatchExactly "This agent is meant to run on $name\."
+    }
+
+    It 'passes the model of the agent file in each hand-off that names the agent' -Tag '#200' {
+        $reviewers = 'code-reviewer', 'docs-reviewer', 'test-analyzer'
+        $found = [System.Collections.Generic.List[string]]::new()
+        foreach ($file in $script:Files) {
+            $where = if ($file.Name -eq 'SKILL.md') { $file.Directory.Name } else { $file.Name }
+            foreach ($step in ([IO.File]::ReadAllText($file.FullName) -split '\r?\n[\s>]*\r?\n|\r?\n(?=\s*(?:\d+\.|[-*])\s)')) {
+                $line = $step -replace '\s*\r?\n[ \t>]*', ' '
+                # One step can hand work to two agents, each with its own sentence. So the agents of a
+                # sentence are the ones named between the sentence before it and this one.
+                $start = 0
+                foreach ($match in [regex]::Matches($line, 'In Claude Code pass model `(?<alias>\w+)`')) {
+                    $before = $line.Substring($start, $match.Index - $start)
+                    $start = $match.Index + $match.Length
+                    $alias = $match.Groups['alias'].Value
+                    foreach ($prose in [regex]::Matches($before, '\bon (?<name>Opus|Sonnet)\b')) {
+                        $prose.Groups['name'].Value | Should -Be $alias -Because "one hand-off in $where names one model: $before"
+                    }
+                    $named = @([regex]::Matches($before, '`(?<name>[a-z-]+)`').ForEach({ $_.Groups['name'].Value }) | Where-Object { $script:ModelOf.ContainsKey($_) } | Sort-Object -Unique)
+                    # These two name their panel agents in another step, and all of them run on Opus.
+                    if ($named.Count -eq 0) { $where | Should -BeIn @('grilling', 'convene-personas') -Because "this hand-off names no agent: $line" }
+                    foreach ($agent in $named) { $alias | Should -BeExactly $script:ModelOf[$agent] -Because "$where hands work to $agent" }
+                    if (@($named | Where-Object { $_ -in $reviewers }).Count -gt 0) { $found.Add("$where`: $($named -join ', ')") }
+                }
+            }
+        }
+        # The full list, because a hand-off that loses its sentence would else count for the next one in its step.
+        ($found | Sort-Object) | Should -Be (@(
+                'adopt-docs: docs-reviewer'
+                'fix-pr-feedback: code-reviewer'
+                'fix-pr-feedback: test-analyzer'
+                'implement: code-reviewer, test-analyzer'
+                'implement: test-analyzer'
+                'orchestration.md: code-reviewer'
+                'orchestration.md: test-analyzer'
+                'pattern.md: code-reviewer'
+                'refactor: code-reviewer, test-analyzer'
+                'update-constitution: code-reviewer'
+                'wrap-up: docs-reviewer, test-analyzer'
+                'write-docs: docs-reviewer'
+            ) | Sort-Object)
+    }
+
+    It 'names the model of the agent file in the handbook page <Page>' -Tag '#200' -ForEach @(
+        @{ Page = 'pattern.md' }
+        @{ Page = 'README.md' }
+    ) {
+        $text = [IO.File]::ReadAllText((Join-Path $script:Root "core/.apm/skills/ai-sdlc-handbook/references/$Page"))
+        foreach ($agent in $script:ModelOf.Keys) {
+            $row = [regex]::Match($text, "(?m)^\| ``$agent``[^|]*\|(?:[^|\r\n]*\|)*? ``(?<model>opus|sonnet)`` \|")
+            $row.Groups['model'].Value | Should -BeExactly $script:ModelOf[$agent] -Because "the row of $agent in $Page"
+        }
+    }
+
+    It 'names the model of each core agent file in docs/packages/core.md' -Tag '#200' {
+        $text = [IO.File]::ReadAllText((Join-Path $script:Root 'docs/packages/core.md')) -replace '\s+', ' '
+        $list = [regex]::Match($text, 'Each names its model: `opus` for (?<opus>[^.]+?), `sonnet` for (?<sonnet>[^.]+)\.')
+        $list.Success | Should -BeTrue
+        $coreAgents = @($script:Files | Where-Object { $_.Name -like '*.agent.md' -and $_.FullName -match '[\\/]core[\\/]\.apm[\\/]' } | ForEach-Object { $_.Name -replace '\.agent\.md$' })
+        foreach ($agent in $coreAgents) {
+            $other = @{ opus = 'sonnet'; sonnet = 'opus' }[$script:ModelOf[$agent]]
+            $list.Groups[$script:ModelOf[$agent]].Value | Should -Match "``$agent``" -Because "$agent runs on $($script:ModelOf[$agent])"
+            $list.Groups[$other].Value | Should -Not -Match "``$agent``" -Because "$agent does not run on $other"
+        }
+    }
+
+    It 'names the model of the agent file wherever a text says on which model an agent runs' -Tag '#200' {
+        $docs = @(Get-ChildItem -LiteralPath (Join-Path $script:Root 'docs/packages') -File -Filter *.md)
+        $checked = 0
+        foreach ($file in ($script:Files + $docs)) {
+            $text = [IO.File]::ReadAllText($file.FullName) -replace '\s*\r?\n[ \t>]*', ' '
+            foreach ($match in [regex]::Matches($text, '`(?<agent>[a-z-]+)` agent\b[^.`]{0,80}? on (?<model>Opus|Sonnet)\b')) {
+                if (-not $script:ModelOf.ContainsKey($match.Groups['agent'].Value)) { continue }
+                $checked++
+                $match.Groups['model'].Value | Should -Be $script:ModelOf[$match.Groups['agent'].Value] -Because "$($file.Name): $($match.Value)"
+            }
+        }
+        $checked | Should -BeGreaterThan 10
+    }
+
+    It 'names the model of draft-reviewer in docs/packages/github-issues.md' -Tag '#200' {
+        $text = [IO.File]::ReadAllText((Join-Path $script:Root 'docs/packages/github-issues.md')) -replace '\s+', ' '
+        $text | Should -MatchExactly "``draft-reviewer`` agent lives at [^ ]+ It runs on ``$($script:ModelOf['draft-reviewer'])``\."
     }
 
     It 'lets every shared agent name the model it runs on' -Tag '#197' {
