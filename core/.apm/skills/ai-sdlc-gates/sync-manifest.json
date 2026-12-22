@@ -339,7 +339,7 @@
         ".claude/skills/dotnet-gates/scripts/Invoke-DotnetPreflight.ps1": "38d3ac8d9685103e6b7c29ab53819712cc9f4f1e",
         ".claude/skills/dotnet-gates/SKILL.md": "deee5c22a69506d37c125c6ef3ef21e3e09dfa18",
         ".claude/skills/nuget-vulnerability-remediation/SKILL.md": "671055021bf4305c9d7c7a5710e073fc868f5861",
-        ".claude/skills/test-first-dotnet/SKILL.md": "1fd48d23670dc5b9700d58aa054dc5e24cee88be",
+        ".claude/skills/test-first-dotnet/SKILL.md": "06f1cc8fd49ba3879db43b467e021c15bfcb9200",
         ".claude/skills/write-api-spec/SKILL.md": "716b24fc853686167679c1c8182e68f02158b992"
       },
       "hooks": [
