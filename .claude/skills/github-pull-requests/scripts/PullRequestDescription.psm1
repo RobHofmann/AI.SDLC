@@ -88,7 +88,7 @@ function ConvertTo-PrDescriptionLine {
 }
 
 # A line that links an issue, such as "Fixes" or "Refs" with a number or a full link, anywhere in the line.
-$script:IssueLinePattern = '(?<!\w)(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?|refs?):?\s+(?:\S*#|GH-|https?://)\S'
+$script:IssueLinePattern = '(?<!\w)(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?|refs?)[*_]*:?[*_]*\s+(?:\S*#|GH-|https?://)\S'
 
 function Get-PublishCheckBlockLength {
     <#

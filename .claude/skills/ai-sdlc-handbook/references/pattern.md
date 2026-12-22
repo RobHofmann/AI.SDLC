@@ -215,8 +215,8 @@ Every reviewer runs on `opus`, so another model than the one that builds the cha
 of AI.SDLC chose this on 2026-12-23, after the measurement in #195 of AI.SDLC. The difference was small:
 `code-reviewer` found 6 of 13 known faults on Opus and 4 on Sonnet, and `test-analyzer` found 2 on each.
 `docs-reviewer` was not measured. We expect that two models miss the same fault less often, but nothing
-proves it yet. Opus costs much more than Sonnet, so the `builder` and the `substrate-walker` stay on
-`sonnet`. What one short answer costs, tested on or before 2026-10-26:
+proves it yet. Opus costs much more than Sonnet, so an agent that builds or collects stays on `sonnet`.
+What one short answer costs, tested on or before 2026-10-26:
 
 - **Copilot CLI**: the same one-word answer cost 1.51 AI credits on claude-sonnet-5 and 43.51 on
   claude-opus-5.5.

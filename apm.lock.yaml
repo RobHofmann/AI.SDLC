@@ -271,7 +271,7 @@ dependencies:
     .claude/skills/ai-sdlc-gates/scripts/gitleaks-rules.json: sha256:6a8a75c5dbcf2378a1c52d046e34ce275aac7ce08a0ae61408d25c18e1e27014
     .claude/skills/ai-sdlc-gates/scripts/gitleaks-version.json: sha256:c54acb854f87a1bbdf0e90c670b72b5de3cd37f7e460d82eca599c3c7af23a84
     .claude/skills/ai-sdlc-gates/skill-catalog.json: sha256:6d550cc9d045d2f3fb2a65562b654c3c1312c65325147d172c76e309af5309e2
-    .claude/skills/ai-sdlc-gates/sync-manifest.json: sha256:8b7954b62bfc2df8538aef7583e2b93c0c245cdce6497a1395ac3dbff2faf615
+    .claude/skills/ai-sdlc-gates/sync-manifest.json: sha256:235426034d9a011eea7fb9753c1bee17c6a7fefab07afa7f5027389951791f6e
     .claude/skills/ai-sdlc-handbook/SKILL.md: sha256:6c837a132a83b06a42533324ce699e407ebcb8caea1dac41afde172534d1dae2
     .claude/skills/ai-sdlc-handbook/references/README.md: sha256:01e8f3ad7fb130a6774be276cca71183b439e41244f1336de0899d379d3e8e09
     .claude/skills/ai-sdlc-handbook/references/artifact-graph.md: sha256:3f1c1e809aaa0dc040bb9aa8bfd962d1c99322263b6189cca06b545d897289b3
@@ -286,7 +286,7 @@ dependencies:
     .claude/skills/ai-sdlc-handbook/references/layout.md: sha256:88973ec43ffb7a76e8e1a1fd9f3fe90f9e5e030bb2923bc2669852d7d11affcb
     .claude/skills/ai-sdlc-handbook/references/node-templates.md: sha256:8664ad1f85bff48d6230ed22e3f25683f378822e566c2a1454cbb204f4bb8fad
     .claude/skills/ai-sdlc-handbook/references/orchestration.md: sha256:a2c1a0dcd5c480f659eaa93161c11e44a97f518ac162dda320ca9fb4da9a193f
-    .claude/skills/ai-sdlc-handbook/references/pattern.md: sha256:fa586e67a89377d869fbcecb30fd27e4725eaff7efed7bfc18f50802d73c3a10
+    .claude/skills/ai-sdlc-handbook/references/pattern.md: sha256:ba1899cb77d43089e59258b23059b6adf8c7a4139e6c8b7f4b04843d0e90afec
     .claude/skills/ai-sdlc-handbook/references/personas.md: sha256:6927037e341d3d581399038e7c9b367edf7d4f011d8615f37e6542422f1f7d20
     .claude/skills/ai-sdlc-handbook/references/plan.md: sha256:003bc662027b2ecd18c23851f72252ccf4869cbc247c1daf67c7462b9d0c18ca
     .claude/skills/ai-sdlc-handbook/references/skill-usage.md: sha256:9d5414b38d9d6f5bd7dfa9857e8e441bf040b0020f46ac8d3b29b0a476161c61
@@ -429,7 +429,7 @@ dependencies:
     .claude/skills/github-pull-requests/scripts/Get-PullRequestFeedback.ps1: sha256:25258c8f8fc48d43e2efec236b0a6bcdda7ffe9dde1daeec41cb893b738da7a7
     .claude/skills/github-pull-requests/scripts/Initialize-GitHub.ps1: sha256:bd9977cddc46999c1f038a69c1940ea3c4d1da6eab8053e00e363001da697ab2
     .claude/skills/github-pull-requests/scripts/New-PullRequest.ps1: sha256:7521b6fc6ef692e01dbb91baa8378dc38ab3494ae4e06536c33fc6f27c37e539
-    .claude/skills/github-pull-requests/scripts/PullRequestDescription.psm1: sha256:29ff1df6303c76566e9637760400346e998cc0bd06da8be2883a8ca01f4bab26
+    .claude/skills/github-pull-requests/scripts/PullRequestDescription.psm1: sha256:07ce946afe12e2e9178a563e1c1670b66237eab81cd0d69df977ef33a231f1df
     .claude/skills/github-pull-requests/scripts/PullRequestFeedback.psm1: sha256:6d6aef141fa450d11e6cfafbefdc71a387ade4a0fd3f7e9d8f3e42252b3aa681
     .claude/skills/github-pull-requests/scripts/Reply-PullRequestThread.ps1: sha256:5abef413aa8a8160e2db82164d95291da8c2ba613594ece0633a600603f1cc05
     .claude/skills/github-pull-requests/scripts/Request-CopilotReview.ps1: sha256:82ee3d1428c9dc70db3951bc3ea4108a0b253e262267db1c7aa8141f7c1c19b6
@@ -1220,7 +1220,7 @@ deployments:
   owners:
   - ./core
   active_owner: ./core
-  content_hash: sha256:8b7954b62bfc2df8538aef7583e2b93c0c245cdce6497a1395ac3dbff2faf615
+  content_hash: sha256:235426034d9a011eea7fb9753c1bee17c6a7fefab07afa7f5027389951791f6e
 - kind: project-relative
   target: claude
   value: .claude/skills/ai-sdlc-handbook
@@ -1364,7 +1364,7 @@ deployments:
   owners:
   - ./core
   active_owner: ./core
-  content_hash: sha256:fa586e67a89377d869fbcecb30fd27e4725eaff7efed7bfc18f50802d73c3a10
+  content_hash: sha256:ba1899cb77d43089e59258b23059b6adf8c7a4139e6c8b7f4b04843d0e90afec
 - kind: project-relative
   target: claude
   value: .claude/skills/ai-sdlc-handbook/references/personas.md
@@ -1976,7 +1976,7 @@ deployments:
   owners:
   - ./packs/github
   active_owner: ./packs/github
-  content_hash: sha256:29ff1df6303c76566e9637760400346e998cc0bd06da8be2883a8ca01f4bab26
+  content_hash: sha256:07ce946afe12e2e9178a563e1c1670b66237eab81cd0d69df977ef33a231f1df
 - kind: project-relative
   target: claude
   value: .claude/skills/github-pull-requests/scripts/PullRequestFeedback.psm1

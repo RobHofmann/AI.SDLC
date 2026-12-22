@@ -332,6 +332,8 @@ Describe 'PullRequestDescription' {
             @{ Line = 'Refs #n' }
             @{ Line = 'Show the owner on the order page. Fixes #n' }
             @{ Line = '- [x] **Fixes GH-n**' }
+            @{ Line = '**Fixes:** #n' }
+            @{ Line = '**Closes** #n' }
             @{ Line = 'Resolves https://github.com/contoso/portal/issues/n' }
         ) {
             $lines = $script:Block[0..4] + @('* My own bullet.', '', $Line, '', '## Summary')
