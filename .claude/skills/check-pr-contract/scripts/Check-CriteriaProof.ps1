@@ -18,11 +18,13 @@
     It looks a test up in the files of the repository and runs nothing. For Pester, C#, JavaScript and
     TypeScript it reads the test declaration and its skip marker. In any other language it only checks that
     the name is in the file. A skip under a condition counts as a test that can run. In C#, JavaScript and
-    TypeScript so does a skip further down in the body than the first statement.
+    TypeScript so does a skip further down in the body than the first statement, because the lines before
+    it can hold a return or a condition.
 
     Known limits. The line format is strict on purpose, so one format works for every language. A line that
     names two criteria, or puts the key in a link, does not count, and the criterion is reported as left out.
-    A test with data rows is named by the text in the code, such as "adds <A>", not by the name of one row.
+    A test with data rows is named by the text in the code, such as "adds <A>", not by the name of one row, because
+    only a run of the test gives the name of a row.
     A criterion with no AC-n next to numbered ones is not seen. A story of another repository is named as
     not checked, because the token of the workflow may not read it. An agent check is not repeated: the
     gate only sees that the line names a check and a result.

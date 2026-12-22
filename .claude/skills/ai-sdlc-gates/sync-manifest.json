@@ -398,7 +398,7 @@
       "files": {
         ".claude/agents/draft-reviewer.md": "20c136a1f3957f8452147a3f1c183332c3bdcaa9",
         ".claude/skills/check-pr-contract/gates.json": "d0e47f6c78f37cfd0185c921cf3d99bfb8220ff3",
-        ".claude/skills/check-pr-contract/scripts/Check-CriteriaProof.ps1": "0807a3255f8b2c5bdb4f8371253fbc95f1b87175",
+        ".claude/skills/check-pr-contract/scripts/Check-CriteriaProof.ps1": "b8eebee7bd34673016e56ce4d7de654ec10342b7",
         ".claude/skills/check-pr-contract/scripts/Check-PrStoryContract.ps1": "e1f10fa858cbccbf13850b345eb5c2225de3f04e",
         ".claude/skills/check-pr-contract/scripts/Check-StoryBackEdges.ps1": "fa95e5e46a2f54623023511a856bc105e4b6f748",
         ".claude/skills/check-pr-contract/scripts/Invoke-IssuePreflight.ps1": "a151a278ef8b68aa25c1e70ba63c0e98c205e823",
@@ -409,7 +409,7 @@
         ".claude/skills/move-story/gates.json": "05e2907f48ae4aee9c0fd916efb0e34b44920900",
         ".claude/skills/move-story/scripts/Get-StoryMovePlan.ps1": "78fa421cd397a0527c240bb1727c677faea51a77",
         ".claude/skills/move-story/scripts/Invoke-StoryMove.ps1": "b7c06bfb76e59730db4c083c4dce9367b6595aa6",
-        ".claude/skills/move-story/scripts/StoryMoveGh.psm1": "9bf3b1aa20abca84376fa4f7f28c112ec78a2c41",
+        ".claude/skills/move-story/scripts/StoryMoveGh.psm1": "d3b4720e4937d14e799e71dab12cc17e59bdc03a",
         ".claude/skills/move-story/SKILL.md": "983ee4bba87dc755021dc221e4e3181d5248470f",
         ".claude/skills/write-story/references/story-template.md": "23fa8df38cfa9c8656dd4306dd2a650ea0cece22",
         ".claude/skills/write-story/SKILL.md": "06d4dd82710a72162012ce4dbe4d2023d97c892b"

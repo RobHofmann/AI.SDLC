@@ -18,7 +18,7 @@
     name. A list right after a dated list, with no paragraph between them, counts as dated too. A number right after the name counts as a version, so "Opus 3 times" fails: write
     "three times on Opus". A version in front of a bare name, such as "the 5.6 Opus", passes, because a number
     before a word is most often no version. A version in the next table cell, or on the line after the words
-    "Opus version", passes too.
+    "Opus version", passes too, because a number there can also be a count or a list number.
 
     It does not check whether a hand-off passes a model; Check-ModelVersions.Tests.ps1 does that for the
     skills of this repository.
