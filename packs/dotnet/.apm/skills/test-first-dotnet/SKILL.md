@@ -99,8 +99,9 @@ dotnet test <paths.solution> --collect "Code Coverage" --settings <paths.runSett
 ## Mapping criteria to tests
 
 For the evidence record at Checkpoint Bravo, list each acceptance criterion with the test that asserts it. A
-criterion that no unit test can check is marked as a check by hand, and says what was checked. Never
-mark a criterion done on your own judgement (C09); show the test and leave the sign-off to a person.
+criterion that no unit test can check gets an agent check or a step for the person. The builder never
+marks a criterion Done. The calling skill does that on recorded proof (C09), as
+[Done or For you](/.claude/skills/ai-sdlc-handbook/references/orchestration.md#done-or-for-you) says.
 
 ## Sources
 

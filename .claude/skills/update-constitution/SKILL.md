@@ -146,7 +146,9 @@ code" style non-clauses.
    `git add --intent-to-add .` first, so new files show, then write
    `git diff $(git merge-base origin/main HEAD)`. A diff of two commits leaves the working tree out.
 2. Hand the check to the `code-reviewer` agent
-   on Sonnet 5.5 (model `sonnet` in Claude Code, `claude-sonnet-5.5` in Copilot). It has no shell and reads the file. It reads the diff against every clause in `AGENTS.md`: the core, the pack and the repository clauses. It reports each
+   on Sonnet. In Claude Code pass model `sonnet`.
+   In Copilot always pass the `model` argument of the task tool, with the newest Sonnet in its model list.
+   It has no shell and reads the file. It reads the diff against every clause in `AGENTS.md`: the core, the pack and the repository clauses. It reports each
    clause the change breaks, with the file and the symbol. Without that agent, or if you cannot run
    agents, read the diff against the clauses and do the check yourself. A finding tagged `[HIGH][DESIGN]` is a stop-and-ask.
 3. Report the findings; do not fix them here and do not write anything. Leave out what a gate already

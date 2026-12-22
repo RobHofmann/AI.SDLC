@@ -14,7 +14,7 @@ time; at a checkpoint, a person judges the content.
 | Checkpoint | When | The person reviews | The person confirms |
 |---|---|---|---|
 | Alpha: document ready | A story, epic, PRD, research synthesis, hypothesis, journey or triage result is finished | The full draft, the persona questions and answers, the open questions, the `draft-reviewer` result | Creating or updating the named GitHub issues and comments. A document for the repository waits for Checkpoint Bravo, in the pull request |
-| Bravo: change ready | Every local check is green, and the loop has pushed the story branch and opened or updated the pull request | The pull request: the diff and the evidence record in its description | Approving and merging it, or sending it back with review comments |
+| Bravo: change ready | Every local check is green, and the loop has pushed the story branch and opened or updated the pull request | The pull request: the diff, the "For you" list and the rest of the evidence record in its description | Approving and merging it, or sending it back with review comments |
 
 Up to Checkpoint Bravo nothing waits for a person. `wrap-up` commits, and the loop pushes the story branch and
 opens or updates the pull request on its own. It never pushes to `main` or `master` on its own judgement. The agent never approves,
@@ -87,7 +87,8 @@ for this. That script can change only the title and the description, never a sta
 8. `wrap-up` commits, then runs `run-preflight` on that commit. The loop runs none of the steps of
    `wrap-up` itself, before or after it. A commit is not a sign-off. A green run writes a receipt for the
    tree in the receipt folder (`paths.preflightReceipts` in `aisdlc.json`, `temp/preflight` by
-   default); the push hook refuses a commit without one. Then the loop pushes the story branch and opens or
+   default); the push hook refuses a commit without one. Then the loop proves each criterion on that
+   commit and marks it, as [Done or For you](#done-or-for-you) says. After that the loop pushes the story branch and opens or
    updates the pull request, with the evidence record as its description. The PR link on the story
    joins the one list of issue updates for the run.
 9. The loop works the pull request feedback through `fix-pr-feedback`. It waits for the PR checks and
@@ -96,7 +97,7 @@ for this. That script can change only the title and the description, never a sta
     agent answered and left open for the person on purpose does not count. The bot review of the
     latest commit must also raise nothing new.
 10. Checkpoint Bravo: a person reviews the pull request. The hand-over asks the person to read the
-    changed code and to try the change, with the steps in the evidence record.
+    changed code and to do the steps in the "For you" list of the evidence record.
 
 ### The start condition
 
@@ -126,8 +127,8 @@ These are exceptions, not gates. The loop stops, says why, and waits when:
    interface or wrapper with one real user, a public or virtual member, or a constructor parameter
    that only a test passes. A seam should exist already; ask the person before the code changes shape
    for a test;
-9. in `implement`, the `Proof:` line of the plan names no test and no check for an acceptance
-   criterion. Then nothing shows that the change does what the story asks, so the loop opens no pull
+9. in `implement`, the `Proof:` line of the plan names no test, no agent check and no step for a
+   person for an acceptance criterion. Then nothing shows that the change does what the story asks, so the loop opens no pull
    request and says so;
 10. in `implement`, the plan points to a pull request above the size limit of the repository
     (`pullRequest.sizeLimit` in `aisdlc.json`, clause C14). The loop proposes a split into smaller
@@ -156,20 +157,62 @@ Without `manual` the loop runs on its own, and stops only on the stop list above
 The evidence record is the pull request description. It is drafted in the git-ignored `temp/` folder
 and holds:
 
-- each acceptance criterion with the test that asserts it;
+- **For you**, the first section of the record: each criterion that needs a person, and each step to try the change;
+- **Acceptance criteria**: each criterion that is Done, with its proof;
 - every check result;
 - the spec review and the code review as two separate reports, never merged into one list, each
   finding marked fixed or declined with the reason;
 - the ADRs written;
 - each waiver, a `No-Test`, `No-Docs` or `No-ADR` trailer, with its reason and the agent that agreed:
   `test-analyzer` for `No-Test`, `docs-reviewer` for `No-Docs` and `architect` for `No-ADR`;
-- **How to try it**: the steps a person follows to read the changed code and see the change work. A
-  step is, for example, a command to run or a page to open, with the result to expect;
 - the model of the session, and the model of each agent step: the walk, the plan, the build and each
   review;
 - what was not checked, for example "not deployed to dev";
 - whether each review ran in an agent or inline;
 - a **Merge danger** part: the door and the blast radius, as below.
+
+### Done or For you
+
+The description shows every acceptance criterion of every story it carries exactly once (clause C09,
+ADR 0035). It is either Done with its proof, or in the "For you" list. The status lives here only: an
+agent never ticks or edits a criterion in the issue for it.
+
+```markdown
+## For you
+
+- #42 AC-4: open the orders page as a guest. Expect: the sign-in page.
+- Read the changed code, first `src/Orders/OrderGuard.cs`.
+
+## Acceptance criteria
+
+- #42 AC-1: Done. Test: `tests/Orders/OrderGuardTests.cs` :: `Denies_A_Guest`
+- #42 AC-2: Done. Test: `tests/Orders/OrderGuardTests.cs` :: `Allows_The_Owner`
+- #42 AC-3: Done. Agent check: a general agent ran `contoso orders --help`. Result: the text names the guest rule.
+```
+
+- **One line per criterion.** It starts with the issue key and the number of the criterion. The key may
+  be left out when the pull request carries one story. A criterion with two tests names both, each as
+  `path` :: `name`, with a comma between them. The headings stay word for word, because
+  `Check-CriteriaProof.ps1` (github-issues pack) reads them.
+- **Done on a test** needs three things. `test-analyzer`, which did not build the change, reported that
+  the test asserts the criterion. The named test ran and passed on the final change. The pre-flight is
+  green. A scoped pre-flight does not run every test, so run the named tests as well. A skipped test proves
+  nothing.
+- **Done on an agent check** is for a criterion that no test can prove. An agent that can run commands
+  and did not build the change does the check. The line names the agent, the check and the result.
+  `test-analyzer` has no shell, so the `Proof:` line of the plan picks the agent. An agent never checks what
+  only a person can judge, such as a look, a wording or a choice.
+- **Everything else goes to "For you"**, with the step to take and the result to expect. That holds for
+  a criterion whose proof failed, and for one that no second agent could check. When the review ran
+  inline, nobody but the builder linked the tests to the criteria. So every criterion then goes to
+  "For you", with its test named in the step.
+- **Every criterion Done** still leaves a "For you" section. It says so, and names what stays: read the
+  code, publish and merge. A Done never publishes, merges or closes anything.
+- **A later push can break a proof.** After each push that changes code or tests, run the named tests
+  again. When a named test changed, ask `test-analyzer` again whether it asserts the criterion. Repeat an
+  agent check when the push changed what it looked at. Then correct the description. A proof that no longer holds moves the criterion to "For you".
+
+### Merge danger
 
 The Merge danger part tells the person at Checkpoint Bravo how careful the merge must be:
 
@@ -312,13 +355,16 @@ A workflow skill hands review and context work to one of the agents in `.claude/
 Copilot CLI and Copilot in VS Code all read that folder. Neither tool promises to start an agent, so
 every hand-off names the fallback in the next sentence:
 
-> Hand the review to the `code-reviewer` agent on Sonnet 5.5 (model `sonnet` in Claude Code,
-> `claude-sonnet-5.5` in Copilot). If you cannot run agents, load the `code-conventions` skill and the
-> convention skills of the changed files, and do the review yourself.
+> Hand the review to the `code-reviewer` agent on Sonnet. In Claude Code pass model `sonnet`. In Copilot
+> always pass the `model` argument of the task tool, with the newest Sonnet in its model list. If you
+> cannot run agents, load the `code-conventions` skill and the convention skills of the changed files,
+> and do the review yourself.
 
-In GitHub Copilot CLI the model in the hand-off is not optional. Its `task` tool refuses an agent whose
-file says `opus` or `sonnet` when the call passes no model, so the agent does not run at all. With
-`claude-opus-5.5` or `claude-sonnet-5.5` passed, it runs on that model.
+In GitHub Copilot CLI the model in the hand-off is not optional. When the call passes no model, the agent
+runs on the model of the session, and nothing warns about it. So every hand-off keeps the words "always
+pass the `model` argument". A shorter sentence failed in most test runs. No hand-off names a version
+number, so both tools use the newest model. The tests are in
+[pattern.md](pattern.md#the-model-of-each-step).
 
 One agent comes from a pack: `draft-reviewer` from the github-issues pack. In a repository without
 that pack the agent is not there, so the skill takes the fallback in the same way. The review agents

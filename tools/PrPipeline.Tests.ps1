@@ -114,7 +114,7 @@ Describe 'the pull request workflow of AI.SDLC' -Skip:(-not (Get-Module -ListAva
     }
 
     It 'runs the hygiene checks of AI.SDLC as blocking repoGates' {
-        foreach ($script in 'tools/Check-RetiredSkillNames.ps1', 'tools/Update-SkillCatalog.ps1', 'tools/Update-SyncManifest.ps1', 'tools/Check-SharedAgentsPartSize.ps1', 'tools/Check-PackageVersion.ps1') {
+        foreach ($script in 'tools/Check-RetiredSkillNames.ps1', 'tools/Check-ModelVersions.ps1', 'tools/Update-SkillCatalog.ps1', 'tools/Update-SyncManifest.ps1', 'tools/Check-SharedAgentsPartSize.ps1', 'tools/Check-PackageVersion.ps1') {
             $entry = @($script:Config.repoGates | Where-Object { $_.script -eq $script })
             $entry | Should -HaveCount 1 -Because "$script is one repoGate"
             $entry[0].mode | Should -Be 'Blocking'

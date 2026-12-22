@@ -34,6 +34,7 @@ example are in the story template reference.
 - Each section has a budget, so an issue fits on one screen (ADR 0023). `📌 Background`: at most 3 bullets.
   `🛠️ How we'll do it`: at most 5. `💡 Expected Value`: at most 3. `⚠️ Risks & Blockers`: at most 3.
   Every section uses plain words, with no file, class, setting or rule ID, except as the next point says.
+- The last risk of a story, bug or task starts with `Out of scope:`. When nothing is, it says why.
 - Code names (files, classes, methods) go only in How we'll do it and, where needed, Risks & Blockers.
   How we'll do it holds the approach and what is reused. It names a file only to point at reuse or a
   trap, never code calls or release steps; the plan step of `implement` writes those.
@@ -75,17 +76,19 @@ the estimate comment and the size scale are in [labels and estimate](references/
   meaning, the component name), with `--state all`. Restrict `--json` to number, title, state, labels
   and createdAt. Surface a collision; the person decides reuse or new.
 - **Readiness check**, each point pass, fail or unknown. The points: criteria present; criteria testable;
-  all sections of the form filled; governing ADR, spec or PRD linked. Then: one concern; scope clean;
-  estimate honest with `to-refine`; every technical claim read in the code or marked as an open question.
+  all sections of the form filled; governing ADR, spec or PRD linked. Then: one concern; scope clean, with
+  a specific `Out of scope:` line. Then: estimate honest with `to-refine`; every technical claim read in the code or marked as an open question.
   Last, the size: a section over its budget fails, and the fix is to trim. More than 5 criteria on a
   story, bug or task, or more than 8 in the old form, fails, and the fix is to split. The person may
   keep either on purpose at Checkpoint Alpha.
+- **The `Out of scope:` point is for a new story, bug or task.** It fails on a missing line, on a filler such
+  as "other things", and on "nothing" without a reason. An existing issue without the line is no fail.
 - Questions the substrate cannot answer go into an "Open questions" list for the person at Checkpoint Alpha.
 
 ## The start condition for a build
 
 A build starts on its own only from an open issue with the `refined` label and a size label
-([orchestration.md](/.claude/skills/ai-sdlc-handbook/references/orchestration.md)). A story without both stops the build; say what is missing.
+([orchestration.md](/.claude/skills/ai-sdlc-handbook/references/orchestration.md)). A story without both stops the build; say what is missing. A missing `Out of scope:` line does not stop it.
 
 ## GitHub tools
 

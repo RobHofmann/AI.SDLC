@@ -211,8 +211,11 @@ agent also follows four rules against false findings:
 
 ### The model of each step
 
-Opus costs much more than the `sonnet` model, so it runs only where judgement matters. On Copilot, the same
-one-word answer cost 1.51 AI credits on claude-sonnet-5 and 43.51 on claude-opus-5.5.
+Opus costs much more than the `sonnet` model, so it runs only where judgement matters. What one short
+answer costs, tested on or before 2026-10-26:
+
+- **Copilot CLI**: the same one-word answer cost 1.51 AI credits on claude-sonnet-5 and 43.51 on
+  claude-opus-5.5.
 
 | Agent | Model | Why |
 |---|---|---|
@@ -258,11 +261,26 @@ Why only the Claude aliases, tested on 2026-10-06:
 - Copilot CLI 1.0.100 behaves in two ways (probed 2026-10-20). An agent started with `--agent` or
   `/agent` warns and falls back to `claude-sonnet-5.5`. A skill hands work through the `task` tool, and
   that tool behaves differently. It refuses an agent whose file says `opus` or `sonnet` when the call
-  passes no model, so the agent does not run. With `claude-opus-5.5` passed, it runs on Opus. So the hand-off sentence below must pass
-  the Copilot name. Every `opus` agent also names the model it runs on in a `Model:` line of its output,
-  and `Check-AgentHygiene.ps1` checks that the line is there. The evidence record then shows a run below
-  its model. A repository cannot set the model of an agent for Copilot; only each user can, with `/subagents`.
+  passes no model, so the agent does not run. With `claude-opus-5.5` passed, it runs on Opus. A
+  repository cannot set the model of an agent for Copilot; only each user can, with `/subagents`.
 - Copilot in VS Code with agents in the Claude format was not tested.
+
+What changed, tested on 2026-12-22 (the numbers are in the evidence comments of #197 of AI.SDLC):
+
+- **Claude Code 2.1.332** still runs `opus` as claude-opus-5-5 and `sonnet` as claude-sonnet-5-5. Its
+  changelog moves both names to 5.6 in 2.1.354. An organization admin may have to turn 5.6 on first, and some
+  cloud providers stay on an older model.
+- **Copilot CLI 1.0.130-3** no longer refuses an agent when the `task` call passes no model. The agent
+  runs on the model of the session, with no warning. It has no name for "the newest Opus": `opus` and
+  `claude-opus-latest` are not available.
+- **The wording decides.** The session ran on claude-haiku-5.5. The words "on Opus (model `opus`)" gave
+  the right model in 1 of 6 runs. The hand-off sentence below gave it in 6 of 6 runs.
+- Not tested: an interactive Copilot session, a skill with a long text, and Copilot in VS Code.
+
+So a shared agent or skill never names a version number. `tools/Check-ModelVersions.ps1` of AI.SDLC fails
+one outside a dated test result. Every agent also names the model it runs on in a `Model:` line of its
+output, so the evidence record shows a run on another model. `Check-AgentHygiene.ps1` checks that line
+for an `opus` agent.
 
 What a hand-off can pass, and what an agent can do, tested on 2026-10-06:
 
@@ -291,14 +309,16 @@ another model in silence.
 A workflow skill hands work to an agent with a plain sentence that names the model, and names the
 fallback in the next one. Neither tool promises to start an agent:
 
-> Hand the review to the `code-reviewer` agent on Sonnet 5.5 (model `sonnet` in Claude Code,
-> `claude-sonnet-5.5` in Copilot). If you cannot run agents, load the `code-conventions` skill and the
-> convention skills of the changed files, and do the review yourself.
+> Hand the review to the `code-reviewer` agent on Sonnet. In Claude Code pass model `sonnet`. In Copilot
+> always pass the `model` argument of the task tool, with the newest Sonnet in its model list. If you
+> cannot run agents, load the `code-conventions` skill and the convention skills of the changed files,
+> and do the review yourself.
 
-The sentence names both spellings, because each tool takes its own. The running model passes the value
-to its own tool: the `model` parameter of the Agent tool in Claude Code, and of the `task` tool in
-Copilot. The `model:` line in the agent file stays as the backstop. A hand-off to the `builder` adds one
-more fallback: if the agent cannot write files, do the build in this session.
+Keep the two middle sentences word for word, and change only the model name. Each tool needs its own
+instruction. Claude Code takes the short name in the `model` parameter of its Agent tool. Copilot refuses
+the short name, so the running model picks the newest one from the list of its `task` tool. The
+`model:` line in the agent file stays as the backstop. A hand-off to the `builder` adds one more
+fallback: if the agent cannot write files, do the build in this session.
 
 GitHub Copilot CLI offers its own agents next to ours, among them `code-review` and `security-review`.
 They do not know the house rules, and their names are one letter away from `code-reviewer` and
@@ -311,10 +331,12 @@ Do not use `context: fork`: it is Claude-only, and one way of doing it is simple
 ## Never auto-green a human judgement
 
 Verification reports what is and is not clearly true. It does not switch a human sign-off green on
-the agent's own say-so, because the agent can be wrong or can hallucinate. A skill never does these
-on its own judgement:
+the agent's own say-so, because the agent can be wrong or can hallucinate. A skill marks an acceptance
+criterion Done only on recorded proof that a second agent confirmed. The mark is in the pull request
+description only ([Done or For you](orchestration.md#done-or-for-you)). A skill never does these on its own
+judgement:
 
-- mark an acceptance criterion done;
+- mark a criterion Done without that proof, or in the issue;
 - close a GitHub issue;
 - publish a draft;
 - resolve a flagged conflict.

@@ -43,9 +43,9 @@
                           CLI warns on these aliases and runs its default model. The tests behind
                           this are in the handbook page pattern.md.
       - model report      an `opus` agent has a `Model:` line in its output template, with any text. Copilot CLI
-                          runs an agent started with --agent on its default model, and its task tool
-                          refuses the alias when the hand-off passes no model. So the agent says which
-                          model it ran on, and the evidence record shows a run below its model.
+                          runs an agent on its default model or the session model when the hand-off
+                          passes no model. So the agent says which model it ran on, and the evidence
+                          record shows a run below its model.
       - skills            every `skills:` entry is a knowledge skill that exists, or a skill of a pack
                           that is not installed, which the skill catalog lists.
       - read first        a `## Read first` section links the SKILL.md of every `skills:` entry,

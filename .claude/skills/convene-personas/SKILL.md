@@ -70,8 +70,8 @@ agent in `.claude/agents/` for independent thinking on a weighty decision. The a
 - `architect` for the Architect;
 - `security-reviewer` for the Lead.
 
-All three run on Opus 5.5: model `opus` in Claude Code, `claude-opus-5.5` in Copilot. Pass the model
-with each hand-off.
+All three run on Opus, so pass the model with each hand-off. In Claude Code pass model `opus`.
+In Copilot always pass the `model` argument of the task tool, with the newest Opus in its model list.
 
 Claude Code and GitHub Copilot both read that folder. This is an accelerator from
 [orchestration.md](/.claude/skills/ai-sdlc-handbook/references/orchestration.md), never a requirement: with no agents, voice the

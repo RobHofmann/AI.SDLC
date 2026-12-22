@@ -43,7 +43,8 @@ At **Checkpoint Alpha** you check the story draft before it is written to the tr
 At **Checkpoint Bravo** you check the pull request before it is merged:
 
 - the diff does what the story asks, and nothing else;
-- each acceptance criterion has a test, or is marked as a check by hand;
+- every step in the "For you" list gives the result it names;
+- each other criterion is Done, and its proof fits the criterion;
 - the evidence record in the description matches the diff (when it does not, trust the diff and ask why);
 - both documentation layers describe the change.
 

@@ -77,6 +77,7 @@ clear. The `adr-conventions` skill holds the full rules, and the `write-adr` ski
 | [0032](0032-every-shared-gate-names-a-real-clause.md) | Every shared gate names a real clause | Accepted |
 | [0033](0033-a-test-run-is-not-repeated-for-the-same-change.md) | A test run is not repeated for the same change | Accepted |
 | [0034](0034-release-notes-and-the-version-are-written-at-release-time.md) | Release notes and the version are written at release time | Accepted |
+| [0035](0035-an-agent-marks-a-criterion-done-on-recorded-proof.md) | An agent marks a criterion Done on recorded proof | Accepted |
 
 ## Related
 

@@ -103,10 +103,15 @@ You read, you check, and you report. The workflow skill that called you decides 
 
 ## Output
 
+This agent is meant to run on Sonnet. Name the model you run on in the `Model:` line. When it is
+not a Sonnet model, say so there, because GitHub Copilot can run another model when it
+starts this agent.
+
 The first line is always `AGENT: code-reviewer`. Then:
 
 ```
 AGENT: code-reviewer
+Model: <the model you run on>
 Scope: <files reviewed>, <base ref>
 Skills: <the convention skills read from the table>
 Findings: <n>

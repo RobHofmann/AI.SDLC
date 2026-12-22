@@ -156,7 +156,7 @@ installs that pack; the [layout page](layout.md) lists the packs.
 | `/convene-personas` | core | Talk to one role or convene a panel | Voices the persona registry in character for view, not to author an artifact. | "what would the Architect say about reusing the diff engine?" |
 | `/update-constitution` | core | Create, amend, or check the constitution | Maintains the non-negotiables; check mode flags a change against the clauses. After a standalone create or amend, `wrap-up` commits it for the pull request. | "check this change against the constitution" |
 | `/write-adr` | core | Author MADR-style ADRs | Records a key decision with context, alternatives, and intent; emits the graph frontmatter. After a standalone run, `wrap-up` commits it for the pull request. | "record the decision to reuse the diff engine as an ADR" |
-| `check-pr-contract` | github-issues | Check a PR references a dev-active story and that a data-model change has an ADR | Reads the issue with `gh`, fail-closed; the headless CI form is `Check-PrStoryContract.ps1`. An internal step. | runs inside `/wrap-up` and the pre-flight |
+| `check-pr-contract` | github-issues | Check a PR references a dev-active story and that a data-model change has an ADR | Reads the issue with `gh`, fail-closed; the headless CI form is `Check-PrStoryContract.ps1`. `Check-CriteriaProof.ps1` warns when a criterion is left out or a Done has no proof. An internal step. | runs inside `/wrap-up` and the pre-flight |
 | `move-story` | github-issues | Mark the stories of a published pull request as waiting for review | Adds the in-review label (`tracker.inReviewLabel`) only when the person says the draft is published and GitHub shows it is no longer a draft. Never moves a closed issue; a failed move is a warning. An internal step. | runs inside `/implement` and `/fix-pr-feedback` after "I published the PR" |
 | `run-preflight` | core | Run the whole PR pipeline locally before pushing | Loops the deterministic checks (gates, analyzer rules, coverage, gitleaks) to green and surfaces the rows that need a human decision. A green run on a committed tree writes the receipt the push hook asks for. Never suppresses a finding or pushes. An internal step. | runs inside `/wrap-up` |
 | `/add-gate` | core | Scaffold a new deterministic gate end to end | Generates the validator, its Pester test and its entry in `gates.json` or `repoGates`, which the shared composite action runs; advisory-first. After a standalone run and a go-ahead on the diff, `wrap-up` commits a repository gate for the pull request. A shared gate goes to AI.SDLC through its own pull request. | "add a gate that blocks a PR with no story key" |
@@ -421,7 +421,8 @@ push-and-wait round-trip. A green run writes a receipt for the tree in the recei
 (`Deny-IncompletePush.ps1`) refuses a commit without it. The git pre-push hook does not need it. It skips the blocking gates when a passing receipt covers the tip commit of each pushed ref. For a lighter check, `pwsh .claude/skills/ai-sdlc-gates/scripts/Invoke-LocalGates.ps1`
 runs just the deterministic gates. When the github-issues pack is installed, `check-pr-contract` checks that the
 PR is tied to a dev-active story, with an ADR for any data-model change.
-A human confirms acceptance criteria and "done" from the evidence the skills report ([C09](constitution.md)).
+The pull request marks each criterion Done with its proof, or puts it in the "For you" list
+([Done or For you](orchestration.md#done-or-for-you)). A person does that list, publishes and merges ([C09](constitution.md)).
 
 ## Related
 

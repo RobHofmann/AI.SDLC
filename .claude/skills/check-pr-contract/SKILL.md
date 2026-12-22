@@ -98,6 +98,14 @@ access to the repository) it exits 2. Its mode is Blocking, set in `gates.json`,
 never a pass. The local runner (`Invoke-LocalGates.ps1`) lists
 it too, where it exits 3 and shows `N/A` (no PR context). So this skill and the CI gate apply the same rule, interactively and headlessly.
 
+A second gate, `Check-CriteriaProof.ps1`, reads every story of the pull request and compares its criteria
+with the description. It warns when a criterion is neither Done nor in the "For you" list, and when a Done has
+no proof. It also warns when a named test does not exist or is always skipped. The format is in
+[Done or For you](/.claude/skills/ai-sdlc-handbook/references/orchestration.md#done-or-for-you). Its mode is Advisory.
+It reads the pull request with `gh`, but an edit of the description starts no run, so run the workflow
+again after one. To check an open pull request from your machine:
+`pwsh .claude/skills/check-pr-contract/scripts/Check-CriteriaProof.ps1 -PrNumber <n>`.
+
 ## Failure modes
 
 - **No issue key in the branch, the title or the body** -> BLOCKED. Recommend adding the `#NNNN` reference, for example

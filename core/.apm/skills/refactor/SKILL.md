@@ -82,23 +82,26 @@ From the start to the open pull request the work runs on its own, as
 6. **Review.** Nothing is committed yet, so build the diff from the working tree. Run
    `git add --intent-to-add .`, so new files show, then write
    `git diff $(git merge-base origin/main HEAD)` to `temp/review.diff`, since the reviewers have no
-   shell. Hand it, with the story key and the governing ADRs, to the review agents of core side by side: `code-reviewer` and
-   `test-analyzer`. Both run on Sonnet 5.5 (model `sonnet` in Claude Code, `claude-sonnet-5.5` in
-   Copilot), and each reads the convention skills of the changed files from the table in
-   `code-conventions`. Add `security-reviewer` on Opus 5.5 (model `opus` in Claude Code,
-   `claude-opus-5.5` in Copilot) when the diff touches a security area, as
-   [the review step of orchestration.md](/.claude/skills/ai-sdlc-handbook/references/orchestration.md) lists them. If you cannot run agents, review the diff yourself. Load
+   shell. Add the story key, its acceptance criteria and the governing ADRs. Hand them to the review agents of core side by side: `code-reviewer` and
+   `test-analyzer`. Both run on Sonnet. In Claude Code pass model `sonnet`.
+   In Copilot always pass the `model` argument of the task tool, with the newest Sonnet in its model list.
+   Each reads the convention skills of the changed files from the table in `code-conventions`.
+   When the diff touches a security area, add `security-reviewer` on Opus. In Claude Code pass model `opus`.
+   In Copilot always pass the `model` argument of the task tool, with the newest Opus in its model list.
+   [The review step of orchestration.md](/.claude/skills/ai-sdlc-handbook/references/orchestration.md) lists the security areas. If you cannot run agents, review the diff yourself. Load
    [code-conventions](/.claude/skills/code-conventions/SKILL.md), the convention skills of the changed
    files and each topic skill that fits, such as `blazor-authorization`.
    A refactor keeps the behaviour, so it runs no `spec-reviewer`. Fix each finding or decline it with a reason, and run the checks again. A finding tagged
    `[HIGH][DESIGN]` needs a design change: stop and ask, do not loop on it.
-7. **Wrap up, push, PR.** Write the evidence record in `temp/`. It holds the tests green before and
+7. **Wrap up, push, PR.** Write the evidence record in `temp/`. The record holds the tests green before and
    after, every check result and every finding fixed or declined. It also says whether each review ran
    in an agent or inline. Then run `wrap-up`, the single owner of the rest of the change. It runs
    `write-docs` (with the `docs-reviewer` agent) when the move changed a name a docs page cites, and the
    ADR check through `write-adr`. It runs the lessons step, commits, and runs `run-preflight` on that
    commit until it is green, which writes the receipt the push hook asks for. Do not run any of those
-   steps here. Then push the story branch with `git push origin <branch>` as its own command, in the
+   steps here. When the issue has criteria, prove them now on that commit, as step 8 of
+   [implement](/.claude/skills/implement/SKILL.md) says. A refactor has no `Proof:` line, so a criterion
+   that no test proves goes to "For you". Then push the story branch with `git push origin <branch>` as its own command, in the
    plain form of [implement step 9](/.claude/skills/implement/SKILL.md). Then open or update the pull request with the evidence record as its
    description. This runs on its own and with no prompt, through the pull request skill of the
    installed pack (`github-pull-requests`). Use `New-PullRequest.ps1` for a new pull request, or

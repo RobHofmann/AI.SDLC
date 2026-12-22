@@ -221,7 +221,7 @@ Describe 'Check-AgentHygiene' {
         $r.ExitCode | Should -Be 0 -Because $r.Output
     }
 
-    It 'does not ask a sonnet agent to name its model, because Copilot falls back to Sonnet anyway' {
+    It 'does not ask a sonnet agent of a consumer to name its model' {
         New-Agent -Ws $script:Ws -Extra 'model: sonnet'
         $r = Invoke-AgentHygiene -Ws $script:Ws
         $r.ExitCode | Should -Be 0

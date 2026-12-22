@@ -91,29 +91,6 @@ $Repository = $settings.Repository
 $Label = $settings.Label
 $repoArgs = @($settings.RepoArgs)
 
-function Get-StoryKeyList {
-    param([object]$Pr, [string]$Repository)
-
-    # GitHub closes an issue on a closing keyword only; a plain mention in the body names no story.
-    $found = [System.Collections.Generic.List[string]]::new()
-    $found.Add([string](Get-AiSdlcBranchStoryKey -Branch ([string]$Pr.headRefName)))
-    $found.Add([string](Get-AiSdlcStoryKey -Text ([string]$Pr.title)))
-    $closing = '(?<!\w)(?:fix(?:e[sd])?|close[sd]?|resolve[sd]?)\s*:?\s+(?<key>(?:[\w.-]+/[\w.-]+)?#\d+)\b'
-    foreach ($match in [regex]::Matches([string]$Pr.body, $closing, 'IgnoreCase')) {
-        $found.Add([string](Get-AiSdlcStoryKey -Text $match.Groups['key'].Value))
-    }
-
-    $keys = [System.Collections.Generic.List[string]]::new()
-    foreach ($key in $found) {
-        if (-not $key) { continue }
-        $parts = [regex]::Match($key, '^(?<repo>[\w.-]+/[\w.-]+)?#(?<n>\d+)$')
-        $normal = if ($parts.Groups['repo'].Success -and $parts.Groups['repo'].Value -ine $Repository) { $key } else { '#' + $parts.Groups['n'].Value }
-        if (-not ($keys | Where-Object { $_ -ieq $normal })) { $keys.Add($normal) }
-    }
-
-    return $keys.ToArray()
-}
-
 function New-Row {
     param([string]$Issue, [string]$Action, [string]$Reason)
     return [pscustomobject]@{ Issue = $Issue; Action = $Action; Label = $Label; Reason = $Reason }

@@ -23,6 +23,12 @@ Describe 'StoryMoveGh' {
         $script:seen | Should -Be @('issue', 'view', '42')
     }
 
+    It 'lists each story of the pull request once, and keeps the repository of a foreign key' -Tag '#193' {
+        $pr = [pscustomobject]@{ headRefName = '42-short-name'; title = 'Add a thing for #43'; body = "Fixes #42, closes contoso/portal#44`nresolves contoso/other#7. Refs #45" }
+
+        Get-StoryKeyList -Pr $pr -Repository 'contoso/portal' | Should -Be @('#42', '#43', '#44', 'contoso/other#7')
+    }
+
     It 'prefers the repository and label that the caller passes' {
         $root = New-ConfigRepo -Json '{ "tracker": { "repository": "contoso/tracker", "inReviewLabel": "waits" } }'
 

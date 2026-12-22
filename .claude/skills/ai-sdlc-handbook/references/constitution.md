@@ -13,7 +13,7 @@ code. A detailed convention belongs on a conventions page, and a single decision
 hook, skill, code review. The status is active, or deferred with the planned target. A deferred check
 is tracked debt, not a wish.
 
-**Version:** 1.5
+**Version:** 1.6
 
 ## Clause IDs
 
@@ -105,7 +105,7 @@ clause in each session.
     not the framework call around it.
   - **An acceptance criterion wins.** A criterion can name a visible result that depends on wiring,
     such as "the user sees only the first error". That result is the team's behaviour. It needs a test
-    at the seam, or a check by hand that the evidence record names.
+    at the seam, or else an agent check or a step for the person in the evidence record (C09).
   - **Worked example.** A change sets a stop mode on two validators and moves the order of their
     rules; the rules themselves do not change. The rule classes keep their tests, and the validator
     tests still assert the rule results and messages. The new mode and order only tell the framework
@@ -227,26 +227,33 @@ clause in each session.
 
 ## C09: An agent never signs off for a human
 
-- **Statement:** On its own judgement, an agent never marks an acceptance criterion done. It also never
-  moves a work item to a done or checked state, or resolves a flagged conflict. It shows the evidence (a
-  test name, a response, a gate result) for a human to confirm. It never approves a pull request, and it
+- **Statement:** An agent marks an acceptance criterion Done only on recorded proof, in the pull request
+  description, never in the issue (ADR 0035). The proof is a test that passed on the final change. A
+  reviewer that did not build the change confirmed that the test checks the criterion. Where no test can
+  prove it, the proof is a check by an agent that did not build the change. The line then says so. Every
+  other criterion goes to the person, with the step to take. [orchestration.md](orchestration.md) has the
+  rules and the format. On its own judgement, an agent never moves a work item to a done or checked state,
+  or resolves a flagged conflict. It never approves a pull request, and it
   never merges a pull request or publishes a draft on its own judgement. A merge or a publish needs the
   developer's explicit approval of that one action, given in the permission prompt. A go in the chat
   never counts (ADR 0030). Opening a pull request is a request for review, not a sign-off, and needs no
   confirmation. The agent opens every pull request as a draft (ADR 0024). The one status move the agent
   makes on its own is the in-review label, on the person's publish and GitHub's state (ADR 0022). The
   merge closes the issue through `Fixes #n`.
-- **Rationale:** An agent can be wrong or make things up, so a green check it set itself is not
-  evidence. Keeping the sign-off with a human keeps the acceptance record trustworthy. The two human
+- **Rationale:** An agent can be wrong or make things up, so its own word is not proof. A passing test
+  that a second reader linked to the criterion is proof, and a person who repeats it adds nothing. So the
+  person spends the time on what only a person can judge, and keeps the sign-off. The two human
   checkpoints in [orchestration.md](orchestration.md) apply the same boundary to the whole flow. A
   merge or a publish is hard to undo, so it waits for a click on the permission prompt. A click cannot
   be misread like a chat message. The developer can still let the agent finish it in the session.
-- **Enforcement:** skill - active (the verification and build skills report evidence and never mark a
-  criterion done). Hook - active: `Deny-AgentMerge.ps1` asks the developer before an agent command that
+- **Enforcement:** skill - active (the build skills mark a criterion Done only on recorded proof). Where
+  the github-issues pack is installed, `Check-CriteriaProof.ps1` (advisory) compares the criteria of the
+  story with the pull request description - active. It reports a criterion that is left out, a Done
+  without proof, and a named test that does not exist or is always skipped. Hook - active: `Deny-AgentMerge.ps1` asks the developer before an agent command that
   merges a pull request or publishes a draft, with a reason that names the action. Where no prompt can
   show, the tool refuses the ask (ADR 0030). Code review - active.
-- **Short form:** An agent never signs off for a human on its own judgement; it shows the evidence. A PR
-  is a draft request for review. A merge or a publish needs the developer's approval in the permission
+- **Short form:** An agent never signs off for a human. It marks a criterion Done only on recorded proof,
+  in the pull request, and leaves the rest to the person. A PR is a draft request for review. A merge or a publish needs the developer's approval in the permission
   prompt.
 
 ## C10: Code is documented, and a comment says why

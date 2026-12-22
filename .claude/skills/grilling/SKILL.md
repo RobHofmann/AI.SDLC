@@ -126,8 +126,8 @@ to the tree. When a plain question will not bring the issue up, use a method fro
 [methods.md](references/methods.md): first principles, edge-case hunter, pre-mortem or red team.
 When two roles pull different ways, ask it as one question with both choices, and recommend one.
 
-**The panel runs as agents where it can.** Each panel agent runs on Opus 5.5 (model `opus` in Claude
-Code, `claude-opus-5.5` in Copilot). Hand the Product Manager, QA and Analyst questions to the
+**The panel runs as agents where it can.** Each panel agent runs on Opus. In Claude Code pass model `opus`.
+In Copilot always pass the `model` argument of the task tool, with the newest Opus in its model list. Hand the Product Manager, QA and Analyst questions to the
 `draft-reviewer` agent (github-issues pack). Hand the Architect questions to the `architect` agent, and the Lead
 questions to the `security-reviewer` agent. If you cannot run agents, or the pack of an
 agent is not installed, voice that persona yourself from the registry. The main thread voices Designer

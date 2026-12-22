@@ -57,9 +57,9 @@ only. Both are in [the pull request path and the Copilot review](references/pr-p
   with `gh pr view --json`, and throws on a lost line, a cut-off or an empty description.
 - Right after the create, the helper asks Copilot for the first review with `Request-CopilotReview.ps1
   -Force`, unless you pass `-SkipCopilotReview`. A failed request is a warning, never a failure.
-- The description is the evidence record from `temp/`. It holds each acceptance criterion with its
-  test and every check result. It also holds every review finding, fixed or declined with the reason,
-  the ADRs, and what was not checked. It ends with a `## Merge danger` part: the door (one-way or
+- The description is the evidence record from `temp/`: the `## For you` list, then each criterion that is
+  [Done](/.claude/skills/ai-sdlc-handbook/references/orchestration.md#done-or-for-you), then every check
+  result. It also holds every finding, fixed or declined, the ADRs, and what was not checked. It ends with a `## Merge danger` part: the door (one-way or
   two-way) and the blast radius in one word, as the evidence record in orchestration.md shows.
 - The description says `Fixes #n` for the story of the branch, so GitHub links the PR to the issue and
   closes it on the merge. The helper reminds you when the line is missing.

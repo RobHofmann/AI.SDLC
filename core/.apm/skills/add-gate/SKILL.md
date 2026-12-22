@@ -145,16 +145,27 @@ file-wide search lets through.
   miss it. When the gate needs other arguments, such as a wider `Path`, give its entry `args`; a second
   entry with other `args` is fine.
 
-## Step 5: show the diff and how to trip it
+## Step 5: try to get past it
+
+Work the list in [ways around a gate or a hook](references/ways-around.md) before you show the gate. Try
+another spelling, another tool or shell, empty or missing input, a check that cannot run, and good input
+that looks bad. Give each try to the script as text in a test, and never run a command that you try.
+
+Fix each hole and each false block, with a Pester case that failed first. Or name it as a known limit, with
+the reason, in the help block of the gate. Keep the list of tries with the result of each one for step 6.
+A changed gate gets the same step, and so does a new or changed hook.
+
+## Step 6: show the diff and how to trip it
 
 Return the diff of all changed files: the new `Check-*.ps1`, the new `*.Tests.ps1`, and the
-`gates.json` or `repoGates` entry. Tell the user exactly how to **trip it on purpose then satisfy it**, so
+`gates.json` or `repoGates` entry. Show the list of step 5: what you tried, the good input too, and the
+result of each. Inside a build loop, the list goes into the evidence record. Tell the user exactly how to **trip it on purpose then satisfy it**, so
 they can confirm it works before relying on it. Run standalone, wait for the person to agree to the
-diff, then go to step 6. Inside a build loop, `wrap-up` commits a repository gate with the rest of the
+diff, then go to step 7. Inside a build loop, `wrap-up` commits a repository gate with the rest of the
 change, and the loop pushes it. A person then reviews the gate in the pull request at Checkpoint Bravo. A shared
-gate goes to AI.SDLC, as step 6 says.
+gate goes to AI.SDLC, as step 7 says.
 
-## Step 6: hand the work to a pull request (standalone run only)
+## Step 7: hand the work to a pull request (standalone run only)
 
 A standalone run is one a person starts directly, not from `wrap-up`, a build loop or another skill.
 For a repository gate, the work goes on a branch named with a story key. When you are not on a branch
@@ -177,6 +188,7 @@ of the layout page. Then open the pull request on AI.SDLC.
 - **Rule is vague** ("code should be clean") -> push back; a gate needs a checkable predicate. Help sharpen
   the rule into one, or decline rather than scaffold a gate that cannot fail honestly.
 - **The gate searches the whole file for a rule about one part of it** -> an empty section passes on text that sits elsewhere. The gate then reports the set as healthy. Scope the read to that part, and pin it with the right-text-wrong-place fixture.
+- **The gate is tested only on the bad case it was written for** -> the first other spelling passes, or it blocks good work. Work the list of step 5.
 - **A gate already covers this** -> point at it rather than adding a near-duplicate; extend the existing one
   if the rule is a refinement.
 - **Asked to enable it blocking immediately** -> return the diff for review. Enabling it and
@@ -185,8 +197,8 @@ of the layout page. Then open the pull request on AI.SDLC.
 ## Guardrails
 
 - **Draft, never publish.** Return the scaffolded files and the diff for review first. `wrap-up`
-  commits a repository gate; the calling loop, or step 6 after a standalone run, pushes and opens or updates the
-  pull request. A shared gate goes through the steps of the AI.SDLC clone instead (step 6).
+  commits a repository gate; the calling loop, or step 7 after a standalone run, pushes and opens or updates the
+  pull request. A shared gate goes through the steps of the AI.SDLC clone instead (step 7).
   Nothing merges it; a person does that after the review.
 - **Fail closed.** A contract-verifying gate that cannot reach what it checks exits 2; it never passes blind.
 - **Advisory first, then blocking.** New gates enter advisory and are promoted once green, unless they are
@@ -223,7 +235,7 @@ this skill.
 - Run the new gate locally with `pwsh .claude/skills/ai-sdlc-gates/scripts/Invoke-LocalGates.ps1` and confirm it
   passes on a clean tree and fails on the breaking fixture.
 - `/wrap-up` (Developer) - after a standalone run, commits a repository gate and runs the pre-flight;
-  then push and open or update the pull request (step 6). Inside `wrap-up` or a build loop, skip it. A shared gate
+  then push and open or update the pull request (step 7). Inside `wrap-up` or a build loop, skip it. A shared gate
   goes to AI.SDLC through its own steps.
 - `/capture-learning` (Lead) - the usual upstream caller, when a PR lesson is classified as
   needing a new gate.

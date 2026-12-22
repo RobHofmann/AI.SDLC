@@ -76,8 +76,13 @@ commits, pushes, restores, deletes or installs. Never call an outside system tha
 
 ## Output
 
+This agent is meant to run on Sonnet. Name the model you run on in the `Model:` line. When it is
+not a Sonnet model, say so there, because GitHub Copilot can run another model when it
+starts this agent.
+
 ```
 AGENT: docs-reviewer
+Model: <the model you run on>
 Scope: <changed areas>
 Gates: <gate> PASS | FAIL <first finding>
 Waivers: <n>

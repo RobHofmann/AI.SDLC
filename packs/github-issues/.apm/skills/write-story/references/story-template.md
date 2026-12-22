@@ -44,9 +44,14 @@ it to the new form unless the person asks. Every new issue uses the form below.
 
 ⚠️ Risks & Blockers
 
-* [At most 3 bullets. What might slow this down, what needs alignment, what is explicitly out of
-  scope.]
+* [At most 3 bullets, the last one included. What might slow this down, what needs alignment.]
+* Out of scope: [What a reader could expect here and does not get. Name the thing, not "anything else".]
 ```
+
+The `Out of scope:` line is the fixed last bullet of a story, a bug and a task. It counts in the limit of
+3. When nothing is out of scope, the line says so with the reason, such as
+`Out of scope: nothing, because the story covers the only page that shows this date.` An epic and a spike
+may leave the line out. An existing issue without the line stays as it is.
 
 The update mode of `write-story` adds `🔗 Related & why`, `🧭 Decisions & ADRs` and
 `📎 Artifacts & references`. They stay after `⚠️ Risks & Blockers`.

@@ -100,7 +100,7 @@ a human asks for it.
    run the full test command here. The pre-flight at step 11 is the one full run on the commit. It runs
    `commands.test` of aisdlc.json, or the tests and the C04 ratchet of the dotnet pack. A full run here
    as well doubles the slowest part of the wrap-up. Then hold the behaviour list from step 1 against the story's
-   tagged tests. Every acceptance criterion has a covering test, or is marked as a check by hand.
+   tagged tests. Every acceptance criterion has a covering test, an agent check or a step for the person.
    When the change is to a skill rather than to application code, the equivalent is
    `/test-skills`, which owns the skill eval harness. A pass of `Check-SkillHygiene.ps1` is
    structural. It does not show that a reworded skill still routes and behaves.
@@ -120,7 +120,7 @@ a human asks for it.
    existing convention does not need one.
 6. **The substrate.** Three jobs, all for `write-story` (github-issues pack), and none for this skill:
    - **`/write-story`** when the change changed what "done" means, because it owns the acceptance
-     criteria. The mapping of criteria to tests is in the evidence record.
+     criteria. The proof of each criterion is in the evidence record.
    - **`write-story` in update mode** for the issue body, the title and the links, since it is the
      single writer for those. Point it at any claim the work has since disproved. That can be a risk recorded as
      open that is now closed, a figure since re-measured, or a scope line the change moved. A description that
@@ -135,7 +135,7 @@ a human asks for it.
 
    **The pull request description** is the evidence record in `temp/`. Correct it there when the
    change grew or a stated figure turned out wrong. The calling skill writes it to the pull request
-   after the push. When a person called this skill and a pull request is open, tell them to update it
+   after the push. The calling skill marks a criterion Done after the green pre-flight, never this skill. When a person called this skill and a pull request is open, tell them to update it
    after their push. They use the pull request skill of the installed pack (`Update-PullRequest.ps1` in
    `github-pull-requests`).
 7. **Check what the docs now claim (dotnet pack).** When the dotnet pack is installed, run
@@ -190,8 +190,12 @@ a human asks for it.
     Checkpoint Bravo, and nothing is pushed here.
 
     **Waivers: only this skill writes a trailer.** Some change needs no test, no page or no ADR. Before
-    the commit, ask `test-analyzer` to judge each `No-Test` reason, `docs-reviewer` each `No-Docs`
-    reason, and `architect` each `No-ADR` reason. Write a trailer at the end of the message only after
+    the commit, ask `test-analyzer` to judge each `No-Test` reason and `docs-reviewer` each `No-Docs`
+    reason. Both run on Sonnet. In Claude Code pass model `sonnet`.
+    In Copilot always pass the `model` argument of the task tool, with the newest Sonnet in its model list.
+    Ask `architect` to judge each `No-ADR` reason, on Opus. In Claude Code pass model `opus`.
+    In Copilot always pass the `model` argument of the task tool, with the newest Opus in its model list.
+    Write a trailer at the end of the message only after
     the agent agrees, such as `No-Test: no-behaviour-change: rename only`. For a weak reason, add the
     test or the page instead. The reasons are `no-behaviour-change` (both),
     `existing-tests-cover-it` (`No-Test` only) and `no-doc-reader-affected` (`No-Docs` only). A

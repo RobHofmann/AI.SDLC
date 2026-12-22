@@ -40,6 +40,7 @@ One entry per page (relative link plus a one-sentence summary), grouped by area.
 - [ADR 0032: Every shared gate names a real clause](./adrs/0032-every-shared-gate-names-a-real-clause.md) - Every gate entry names a clause, which the run header shows next to a failure.
 - [ADR 0033: A test run is not repeated for the same change](./adrs/0033-a-test-run-is-not-repeated-for-the-same-change.md) - ADR 0020 made the local run check what the change touches, and the pull request build check everything.
 - [ADR 0034: Release notes and the version are written at release time](./adrs/0034-release-notes-and-the-version-are-written-at-release-time.md) - Each pull request of AI.SDLC added its note under the newest untagged heading of `CHANGELOG.md`, and set `version` in every `apm.yml` to that release.
+- [ADR 0035: An agent marks a criterion Done on recorded proof](./adrs/0035-an-agent-marks-a-criterion-done-on-recorded-proof.md) - Clause C09 said that an agent never marks an acceptance criterion done.
 - [Architecture Decision Records](./adrs/README.md) - This folder records the key technical decisions for AI.SDLC itself.
 
 ## General

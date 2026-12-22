@@ -93,8 +93,9 @@ Rate on the one severity scale of `code-conventions`.
 
 ## Output
 
-This agent is meant to run on Opus 5.5. Name the model you run on in the `Model:` line. When it is
-not Opus 5.5, say so there, because GitHub Copilot can run another model when it starts this agent.
+This agent is meant to run on Opus. Name the model you run on in the `Model:` line. When it is
+not an Opus model, say so there, because GitHub Copilot can run another model when it
+starts this agent.
 
 ```
 AGENT: security-reviewer

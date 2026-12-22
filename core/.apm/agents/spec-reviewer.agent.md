@@ -49,6 +49,8 @@ finding:
 2. **Not asked for.** Behaviour in the diff that no criterion and no governing ADR asks for. That
    covers a new option, overload, parameter, setting, endpoint, page state or helper that the story
    does not need. It also covers a product change made only so a test can reach the code. Name the hunk.
+   Read the `Out of scope:` line under `⚠️ Risks & Blockers` too, when the story has one. When the diff
+   builds something that this line leaves out, quote the line in the finding, next to the criterion.
 3. **Built but wrong.** A criterion that looks built, but where the code does something else than the
    criterion says: another value, another condition, another order, another place.
 
@@ -74,14 +76,15 @@ a choice of structure inside behaviour that a criterion does need, such as an in
 - **Zero findings is a valid result.**
 - **Do not report** style, naming, smells, test quality or anything a gate checks. The code review
   and the test analyzer cover those. A judgement call on structure, as above, is the one exception.
-- **Findings only.** Never mark a criterion met, and never write approve, block, pass or fail. A
-  person signs off (clause C09).
+- **Findings only.** Never mark a criterion Done, and never write approve, block, pass or fail. The
+  calling skill marks a criterion Done on its proof, and a person signs off (clause C09).
 - **A HIGH finding that needs a design change** is marked `DESIGN`, so the calling skill stops and asks.
 
 ## Output
 
-This agent is meant to run on Opus 5.5. Name the model you run on in the `Model:` line. When it is
-not Opus 5.5, say so there, because GitHub Copilot can run another model when it starts this agent.
+This agent is meant to run on Opus. Name the model you run on in the `Model:` line. When it is
+not an Opus model, say so there, because GitHub Copilot can run another model when it
+starts this agent.
 
 The first line is always `AGENT: spec-reviewer`. Then:
 
@@ -91,7 +94,7 @@ Model: <the model you run on>
 Story: <KEY>
 Findings: <n>
 - [HIGH|MEDIUM][MISSING] <file> :: <symbol> - <what is missing>. Criterion: "<AC-n: quoted text>".
-- [HIGH][NOT ASKED] <file> :: <symbol> - <the hunk>. Criterion: "<AC-n: quoted text>", which does not cover it because <reason>. Fix: <remove it | ask the person>.
+- [HIGH][NOT ASKED] <file> :: <symbol> - <the hunk>. Criterion: "<AC-n: quoted text>", which does not cover it because <reason>. Out of scope: "<the quoted line>", only when that line leaves it out. Fix: <remove it | ask the person>.
 - [HIGH|MEDIUM][WRONG] <file> :: <symbol> - <what the code does>. Criterion: "<AC-n: quoted text>".
 - [MEDIUM][JUDGEMENT] <file> :: <symbol> - <the abstraction, parameter or hook that may be needed>. Criterion: "<AC-n: quoted text>".
 - [HIGH][DESIGN] ...

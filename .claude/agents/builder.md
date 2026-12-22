@@ -82,10 +82,15 @@ restore, clean, delete a branch or install a package. Never call an outside syst
 
 ## Output
 
+This agent is meant to run on Sonnet. Name the model you run on in the `Model:` line. When it is
+not a Sonnet model, say so there, because GitHub Copilot can run another model when it
+starts this agent.
+
 The first line is always `AGENT: builder`. Then:
 
 ```
 AGENT: builder
+Model: <the model you run on>
 Plan: <story key and the plan steps you built>
 Changed: <file> - <what changed>, one line per file
 Reused: <file> :: <symbol> - reused | extended, one line each | none, and what you searched

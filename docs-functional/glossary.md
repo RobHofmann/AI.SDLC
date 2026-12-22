@@ -8,9 +8,11 @@ The words the AI-SDLC uses, each with one plain sentence.
 - **Checkpoint Alpha**: the moment a person approves a story or another document, before it is written to an issue or a page.
 - **Checkpoint Bravo**: the moment a person checks the draft pull request, publishes it with Ready for review, and merges it. The merge is the approval.
 - **Docs impact**: the comment that `grilling` leaves on an issue, starting with `📚 Docs impact` and a date and time. It says per docs page what the page will say, and the build applies it.
+- **Done**: the mark in the pull request for a criterion with recorded proof. That is a passing test that a second agent linked to the criterion, or a check by an agent that did not build the change.
 - **Draft pull request**: the state in which the agent opens every pull request. Only a person publishes it.
 - **Consumer**: a repository that installs the AI-SDLC from AI.SDLC.
 - **Core**: the package every consumer installs, with the workflow skills, the agents, the hooks and the core gates.
+- **For you**: the list near the top of the pull request. It holds the criteria and steps that need a person, each with the result to expect.
 - **Functional layer**: the docs that say what a repository gives its users, in plain words.
 - **Gate**: a check that a script runs the same way on a machine and in the workflow, and that can stop a change. It answers pass, finding, could not check or not applicable ([how a gate answers](gate-results.md)).
 - **Gate mode**: Blocking, Advisory or Off. A repository can set the mode of a shared gate in `gateModes` of its own `aisdlc.json`.

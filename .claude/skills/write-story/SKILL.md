@@ -100,7 +100,7 @@ large one with real risk a pre-mortem. Facts the substrate holds are looked up, 
 into the draft:
 
 - the riskiest assumption and the decision drivers in `💡 Expected Value` and `🛠️ How we'll do it`;
-- the `So that` line, and the scope boundary in `⚠️ Risks & Blockers`;
+- the `So that` line, and the scope boundary in the `Out of scope:` line of `⚠️ Risks & Blockers`;
 - for a graph-joined repo artifact, the `intent` fields in
   [artifact-graph.md](/.claude/skills/ai-sdlc-handbook/references/artifact-graph.md).
 
@@ -163,8 +163,10 @@ format from `github-issue-conventions`. The size label stays off.
 
 ### 6. Readiness review
 
-Hand the draft to the `draft-reviewer` agent on Opus 5.5 (model `opus` in Claude Code, `claude-opus-5.5` in Copilot)
-for a readiness review. Hand it the drafted evidence comment too, because a new issue has no comments
+Hand the draft to the `draft-reviewer` agent for a readiness review, on Opus.
+In Claude Code pass model `opus`.
+In Copilot always pass the `model` argument of the task tool, with the newest Opus in its model list.
+Hand it the drafted evidence comment too, because a new issue has no comments
 to read yet. If you cannot run agents, load
 `github-issue-conventions` and run the readiness self-check yourself, and say so in the Checkpoint Alpha summary.
 A point you could not check is unknown, never a pass. A fail goes back into the draft before Checkpoint Alpha.
@@ -414,8 +416,8 @@ questions. The draft also carries a readiness result from a reviewer that did no
 asking what "done" means. Later, one read of the body says what the issue is, what shipped and
 which artifacts it produced.
 
-**Audit trail:** the issue is the receipt. It has numbered criteria, which the evidence record maps
-to the tests, and an estimate comment that names its comparators. Its `📎 Artifacts & references`
+**Audit trail:** the issue is the receipt. It has numbered criteria. The evidence record shows
+each one as Done with proof or as a step for the person. The issue also has an estimate comment that names its comparators. Its `📎 Artifacts & references`
 bullets tie it to its PR, ADR and docs.
 
 **Drift signal:** if the readiness review keeps failing the same point, the drafting step is weak

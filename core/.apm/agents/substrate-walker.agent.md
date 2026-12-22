@@ -91,7 +91,12 @@ commits, pushes, restores, deletes or installs. Never call an outside system tha
 
 ## Output
 
-The first line is always `AGENT: substrate-walker`. Then return the block. The block shape is the one
+This agent is meant to run on Sonnet. Name the model you run on in the `Model:` line. When it is
+not a Sonnet model, say so there, because GitHub Copilot can run another model when it
+starts this agent.
+
+The first line is always `AGENT: substrate-walker`. The second line is `Model: <the model you run on>`.
+Then return the block. The block shape is the one
 in [walk-substrate](/.claude/skills/walk-substrate/SKILL.md), Step 3.
 
 ## Source

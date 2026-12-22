@@ -39,7 +39,10 @@ Two rules hold in every run of every skill, and each is defined in one place:
 ## Who runs the walk
 
 When agents are available, the `substrate-walker` agent runs this walk in its own context and returns
-the block, so the build's own context stays clean. Hand it the walk on Sonnet 5.5 (model `sonnet` in Claude Code, `claude-sonnet-5.5` in Copilot). This skill defines the block that agent returns.
+the block, so the build's own context stays clean. Hand it the walk on Sonnet.
+In Claude Code pass model `sonnet`.
+In Copilot always pass the `model` argument of the task tool, with the newest Sonnet in its model list.
+This skill defines the block that agent returns.
 The agent reads the issue and its comments with `gh issue view <n> --comments`.
 When its block says it could not read every comment, read them in the calling session with
 the same command. Add their decisions and evidence to the attention

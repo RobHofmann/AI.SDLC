@@ -119,8 +119,9 @@ writes a file, commits, pushes, restores, deletes or installs. Never call an out
 
 ## Output
 
-This agent is meant to run on Opus 5.5. Name the model you run on in the `Model:` line. When it is
-not Opus 5.5, say so there, because GitHub Copilot can run another model when it starts this agent.
+This agent is meant to run on Opus. Name the model you run on in the `Model:` line. When it is
+not an Opus model, say so there, because GitHub Copilot can run another model when it
+starts this agent.
 
 When you wrote the plan, open it with the `Approach:` line, so a reviewer gets the change in a few
 sentences before the detail. Every change gets a plan, a one-line fix too:
@@ -139,13 +140,16 @@ Tests go in: <type> -> <test file> :: <test class> | new <test class>, because n
 Hosts: <every host a shared-library change ships in>
 Layers: <only with the dotnet pack: per new project reference, `<from> (<layer>) -> <to> (<layer>): points down | not lower`, or the exit 2 cause; `not set` without dotnet.layers; `no new project reference` when there is none>
 Decisions: <a lasting choice that needs an ADR, or none>
-Proof: <for each AC-n, the test that proves it, or "a check by hand" and what the person checks>
+Proof: <for each AC-n, one of: "test: <file> :: <test name>" | "agent check: <agent> - <check> - <result to expect>" | "person: <step> - <result to expect>">
 Size: <about how many lines the change adds and removes, against pullRequest.sizeLimit in aisdlc.json, or "no limit set">
 Open questions: <what the context block could not answer>
 ```
 
-The `Proof:` field names every acceptance criterion. When you review a plan, a criterion it leaves
-out is HIGH. When the `Size:` estimate is above the limit, propose the split into smaller stories
+The `Proof:` field names every acceptance criterion. Pick a test first. When no test can prove the
+criterion, pick an agent check. Its agent can run commands and does not build the change, such as a
+general agent. `builder` never checks its own work, and `test-analyzer` has no shell. Pick a person only
+for what needs a person: a judgement, a sign-in, or a system the agent cannot reach. When you review a
+plan, a criterion it leaves out is HIGH. When the `Size:` estimate is above the limit, propose the split into smaller stories
 under `Open questions:`, each with its own criteria.
 
 When you reviewed:
