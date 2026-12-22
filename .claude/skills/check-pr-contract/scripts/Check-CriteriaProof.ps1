@@ -157,7 +157,10 @@ function Get-ShownCriterion {
         }
         if (-not $section) { continue }
         # A bullet under a criterion belongs to it, such as one test per bullet.
-        if ($current -and $line -notmatch '\bAC-\d' -and $line -match '^ {2,}(?:[*+-]|\d+[.)])\s+(?<more>\S.*)$') { $current.Text += ', ' + $Matches['more'] }
+        if ($current -and $line -notmatch '\bAC-\d' -and $line -match '^ {2,}(?:[*+-]|\d+[.)])\s+(?<more>\S.*)$') {
+            $more = $Matches['more']
+            $current.Text += $(if ($more -match "^$testPattern") { ', ' } else { ' ' }) + $more
+        }
         elseif ($line -match '^ {0,3}(?:[*+-]|\d+[.)])\s') {
             $current = $null
             if ($line -match '^ {0,3}(?:[*+-]|\d+[.)])\s+(?:\[[ xX]\]\s+)?[*_]{0,2}(?:(?<key>(?:[\w.-]+/[\w.-]+)?#\d+)\s+)?AC-(?<n>\d{1,6})\b[*_]{0,2}\s*:?[*_]{0,2}\s*(?<text>.*)$') {
@@ -358,8 +361,11 @@ function Get-ScriptTestState {
         $argument = $literal.Match($code, $start)
         if (-not $argument.Success -or ($argument.Groups['name'].Value -replace '\\([''"`\\])', '$1') -cne $Name) { continue }
         $inSkippedGroup = @($ranges | Where-Object { $start -gt $_.Start -and $start -lt $_.End }).Count -gt 0
-        # A body that starts with a skip without a condition, such as { this.skip(); }.
-        $startsWithSkip = [regex]::new('\G[^;]*?(?:=>|\))\s*\{\s*(?:this|test|it|t|ctx|context)\.(?:skip|fixme)\(\s*[)''"`]').IsMatch($blank, $argument.Index + $argument.Length)
+        # A body that starts with a skip without a condition, such as { this.skip(); }. The search ends with
+        # this test, and at its first body, so a skip in a later test does not count.
+        $nameEnd = $argument.Index + $argument.Length
+        $rest = $blank.Substring($nameEnd, [Math]::Max(0, (Get-GroupEnd -Code $blank -Position $start) - $nameEnd))
+        $startsWithSkip = $rest -cmatch '(?s)^(?:(?!(?:=>|\))\s*\{).)*(?:=>|\))\s*\{\s*(?:this|test|it|t|ctx|context)\.(?:skip|fixme)\(\s*[)''"`]'
         if (-not $inSkippedGroup -and -not $startsWithSkip -and -not $argument.Groups['skip'].Success -and $call -cnotmatch '^x|\.(skip|todo|fixme)\b') { return 'Found' }
         $state = 'Skipped'
     }

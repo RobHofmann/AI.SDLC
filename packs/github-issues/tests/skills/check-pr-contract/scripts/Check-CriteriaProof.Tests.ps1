@@ -103,6 +103,19 @@ test('stops on Linux', async () => { test.skip(isLinux, 'later'); });
 it.each<Array<Case>>([{ a: 1 }])('adds a typed %s', () => {});
 describe.skip.each<Case>([[1]])('typed %i', () => { it('sits in a skipped typed table', () => {}); });
 '@
+            'web/bill.test.ts'      = @'
+test('opens the bill', async () => {
+  await page.goto('/')
+})
+test('has a short body', () => run())
+test('has a limit', { timeout: 5 }, () => {
+  run()
+})
+test('stops on one system', function () { if (isWindows) { this.skip() } })
+test('is not ready', async () => {
+  test.skip()
+})
+'@
             'tests/test_order.py'   = "def test_keeps_the_number():`n    assert True`n"
         }
         foreach ($name in $files.Keys) {
@@ -271,6 +284,12 @@ exit 1
             @{ Proof = 'Test: `web/order.test.ts` :: `reads a date`' }
             @{ Proof = 'Test: `web/order.test.ts` :: `needs Linux`' }
             @{ Proof = 'Test: `web/order.test.ts` :: `stops on Linux`' }
+            @{ Proof = 'Test: `web/bill.test.ts` :: `opens the bill`' }
+            @{ Proof = 'Test: `web/bill.test.ts` :: `has a short body`' }
+            @{ Proof = 'Test: `web/bill.test.ts` :: `has a limit`' }
+            @{ Proof = 'Test: `web/bill.test.ts` :: `stops on one system`' }
+            @{ Proof = "`n  - Test: ``tests/Tool.Tests.ps1`` :: ``works``" }
+            @{ Proof = "Test: ``tests/Tool.Tests.ps1`` :: ``works```n  - ``OrderGuard`` is the class under test" }
             @{ Proof = 'Test: `web/order.test.ts` :: `adds a typed %s`' }
             @{ Proof = 'Test: `tests/OrderTests.cs` :: `Stops_On_Linux`' }
             @{ Proof = "Tests:`n  - ``tests/Tool.Tests.ps1`` :: ``works```n  - ``tests/OrderTests.cs`` :: ``Reads_A_Line``" }
@@ -350,6 +369,7 @@ exit 1
             @{ Path = 'tests/OrderTests.cs'; Name = 'OldTests.Keeps_The_Number'; Problem = 'test that does not exist' }
             @{ Path = 'web/order.test.ts'; Name = 'sits in a skipped typed table'; Problem = 'always skipped' }
             @{ Path = 'web/order.test.ts'; Name = 'stops at once'; Problem = 'always skipped' }
+            @{ Path = 'web/bill.test.ts'; Name = 'is not ready'; Problem = 'always skipped' }
             @{ Path = 'web/order.test.ts'; Name = 'stops with a reason'; Problem = 'always skipped' }
             @{ Path = 'tests/OrderTests.cs'; Name = 'Stops_At_Once'; Problem = 'always skipped' }
             @{ Path = 'tests/OrderTests.cs'; Name = 'Waits'; Problem = 'always skipped' }

@@ -152,7 +152,7 @@ another spelling, another tool or shell, empty or missing input, a check that ca
 that looks bad. Give each try to the script as text in a test, and never run a command that you try.
 
 Fix each hole and each false block, with a Pester case that failed first. Or name it as a known limit, with
-the reason, in the help block of the gate. Keep the list of tries with the result of each one for step 6.
+its own reason, in the help block of the gate. Keep the list of tries with the result of each one for step 6.
 A changed gate gets the same step, and so does a new or changed hook.
 
 ## Step 6: show the diff and how to trip it

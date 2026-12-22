@@ -21,7 +21,7 @@ that you run to see what the hook does is a real push.
 
 | Kind | For a hook, for example | For a gate, for example |
 |---|---|---|
-| Another spelling | a short option for a long one, options in another order, other quotes, capitals | capitals, bold marks, one more space, a word split over two lines |
+| Another spelling | a short option for a long one, short options in one group (`-Eu root`), an option with its value as the next word, options in another order, other quotes, capitals | capitals, bold marks, one more space, a word split over two lines |
 | Another tool or shell | PowerShell and Bash, a full path to the tool, `git -C <path>`, `gh api` for a `gh` command, the tool names of the other agent tool | a file with CRLF line endings, a path with a backslash, another language of the same file type |
 | Empty or missing input | an empty command, a payload with no command field | an empty file, a missing file, a missing section, a setting that is not there |
 | A check that cannot run | the tool is not installed, no network, a payload that is not JSON | no token, a service that gives an error, a history that is not deep enough |
@@ -43,7 +43,12 @@ Each hole and each false block ends in one of two ways:
 
 - **Fixed, with a Pester case** next to the existing cases of that gate or hook. Write the case first and see
   it fail.
-- **A known limit with its reason**, in the help block of the script. A limit that is only in the chat is lost.
+- **A known limit with its reason**, in the help block of the script. Give each limit its own reason; one
+  reason for the whole list is wrong for some of them. Add a case that shows the limit where you can. A
+  limit that is only in the chat is lost.
+
+Before you stop, go through the list once more. A row with a hole or a false block needs a case or a limit
+with its own reason. A row without one is not finished.
 
 A try that already gave the right result gets a case too when no test covers its kind yet.
 
