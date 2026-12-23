@@ -206,6 +206,99 @@ Describe 'Invoke-AutolearnHook' {
         }
     }
 
+    Context 'Automatic text' {
+        BeforeAll {
+            function Invoke-Text {
+                param([string[]]$Lines)
+
+                return (Invoke-Hook -FlagRoot $script:FlagRoot -Payload @{
+                        hook_event_name = 'UserPromptSubmit'
+                        session_id      = 'auto-1'
+                        user_input      = $Lines -join "`n"
+                    })
+            }
+
+            function Assert-Silent {
+                param([string[]]$Lines)
+
+                Invoke-Text -Lines $Lines | Should -BeNullOrEmpty
+                @(Get-ChildItem -Path $script:FlagRoot -Filter '*.flag' -ErrorAction SilentlyContinue).Count | Should -Be 0
+                Invoke-Hook -FlagRoot $script:FlagRoot -Payload @{ hook_event_name = 'Stop'; session_id = 'auto-1' } | Should -BeNullOrEmpty
+            }
+
+            function Assert-Flagged {
+                param([string[]]$Lines)
+
+                Invoke-Text -Lines $Lines | Should -Match 'A correction just happened'
+                @(Get-ChildItem -Path $script:FlagRoot -Filter '*.flag').Count | Should -Be 1
+            }
+        }
+
+        It 'stays silent on a complete <kind> block with a correction or an advice request' -Tag '202' -ForEach @(
+            @{ kind = 'agent-message' }
+            @{ kind = 'task-notification' }
+        ) {
+            Assert-Silent -Lines "<$kind from=`"worker`">", 'no, that is wrong', "</$kind>"
+            Assert-Silent -Lines "<$kind>", 'update your advice', "</$kind>"
+        }
+
+        It 'ignores an indented end mark inside a report' -Tag '202' {
+            Assert-Silent -Lines '<agent-message>', 'The page shows this:', '  </agent-message>', 'that is wrong', '</agent-message>'
+        }
+
+        It 'ignores its own opening mark in the middle of a line of a report' -Tag '202' {
+            Assert-Silent -Lines '<agent-message>', 'The hook skips an <agent-message> block', 'that is wrong', '</agent-message>'
+        }
+
+        It 'removes a report that arrives inside a reminder' -Tag '202' {
+            Assert-Silent -Lines '<system-reminder id="a1">', '<agent-message from="worker">', 'that is wrong', '</agent-message>', '</system-reminder id="a1">'
+        }
+
+        It 'removes a report with Windows line endings' -Tag '202' {
+            Assert-Silent -Lines "<agent-message>`r", "that is wrong`r", "</agent-message>`r"
+        }
+
+        It 'flags a correction <place>' -Tag '202' -ForEach @(
+            @{ place = 'before a report'; lines = @('no, that is wrong', '<agent-message>', 'the build is green', '</agent-message>') }
+            @{ place = 'after a report'; lines = @('<agent-message>', 'the build is green', '</agent-message>', 'no, that is wrong') }
+            @{ place = 'between two reports'; lines = @('<agent-message>', 'the build is green', '</agent-message>', 'no, that is wrong', '<agent-message>', 'the run ended', '</agent-message>') }
+        ) {
+            Assert-Flagged -Lines $lines
+        }
+
+        It 'keeps an advice request next to a report' -Tag '202' {
+            $output = Invoke-Text -Lines '<agent-message>', 'no, that is wrong', '</agent-message>', 'update your advice'
+
+            $output | Should -Match 'update your advice'
+            $output | Should -Not -Match 'A correction just happened'
+            @(Get-ChildItem -Path $script:FlagRoot -Filter '*.flag' -ErrorAction SilentlyContinue).Count | Should -Be 0
+        }
+
+        It 'flags a correction after a report with no end mark' -Tag '202' {
+            Assert-Flagged -Lines '<agent-message>', 'the build is green', 'no, that is wrong'
+        }
+
+        It 'flags a correction after a report with a cut-off end mark' -Tag '202' {
+            Assert-Flagged -Lines '<agent-message>', 'the build is green', '</agent-message', 'no, that is wrong -> use the other one'
+        }
+
+        It 'flags a correction in a reminder, because only agent and task blocks are skipped' -Tag '202' {
+            Assert-Flagged -Lines '<system-reminder>', 'no, that is wrong', '</system-reminder>'
+        }
+
+        It 'flags a correction after an unclosed report when the next report quotes an end mark' -Tag '202' {
+            Assert-Flagged -Lines '<agent-message>', 'the build is green', 'no, that is wrong', '<agent-message>', 'the run ended', '</agent-message>', 'more text', '</agent-message>'
+        }
+
+        It 'flags a correction after an unclosed report when a block of the other kind quotes its end mark' -Tag '202' {
+            Assert-Flagged -Lines '<agent-message>', 'the build is green', 'no, that is wrong', '<task-notification>', '</agent-message>', '</task-notification>'
+        }
+
+        It 'flags a correction between an unclosed and a complete report' -Tag '202' {
+            Assert-Flagged -Lines '<agent-message>', 'the build is green', 'no, that is wrong', '<agent-message>', 'the run ended', '</agent-message>'
+        }
+    }
+
     Context 'Open lesson proposals' {
         BeforeAll {
             function Invoke-Prompt {

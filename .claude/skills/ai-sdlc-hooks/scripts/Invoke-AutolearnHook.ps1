@@ -21,6 +21,14 @@
         additionalContext that asks two questions about a lesson. It writes no flag, so Stop does nothing.
         Correction phrases are tested first and win.
 
+      - Both prompt checks skip the report of another agent. The hook first removes each complete
+        agent-message and task-notification block, because the agent tool adds those. Known limits:
+        a block stays when it has no end mark, or when a mark does not start its line. Part of a block
+        stays when it quotes one of these marks at the start of a line. The hook may then ask once
+        too often. A system-reminder block stays too, because it can hold more than a report. A
+        correction after a block with no end mark is lost only when the next opening mark does not
+        start its line. The agent tool starts a line with each mark it writes, and indents the report.
+
       - UserPromptSubmit, first prompt of a session: the capture-learning skill keeps a lesson proposal
         that still waits for an answer as one line in temp/autolearn/pending.md of the checkout. On the
         first prompt of a session the hook writes a .seen marker next to the flag, finds the checkout
@@ -167,6 +175,14 @@ function Test-IsAdviceUpdate {
     return (Test-MatchesAny -Text $Text -Patterns $adviceUpdatePatterns)
 }
 
+function Get-PersonText {
+    param([string]$Text)
+
+    # Why the body stops at a second opening mark of either kind: a block with no end mark must stay, or a
+    # correction of the person between two reports is lost with it. One pass only, for the same reason.
+    return $Text -replace '(?ms)^<(agent-message|task-notification)(?=[\s>])[^>\r\n]*>(?:(?!^<(?:agent-message|task-notification)[\s>]).)*?^</\1>', "`n"
+}
+
 function Get-FlagPath {
     param([string]$SessionId, [string]$Root)
 
@@ -243,13 +259,14 @@ $flagPath = Get-FlagPath -SessionId (Get-PayloadField -Hook $hook -Names @('sess
 switch ($hookEvent) {
     'UserPromptSubmit' {
         $prompt = Get-PayloadField -Hook $hook -Names @('user_input', 'prompt', 'userInput')
+        $personText = Get-PersonText -Text $prompt
         $parts = [Collections.Generic.List[string]]::new()
-        if (Test-IsCorrection -Text $prompt) {
+        if (Test-IsCorrection -Text $personText) {
             if (-not (Test-Path -LiteralPath $FlagRoot)) { New-Item -ItemType Directory -Path $FlagRoot -Force | Out-Null }
             Set-Content -LiteralPath $flagPath -Value (Get-Date -Format 'o') -Encoding utf8
             $parts.Add($instruction)
         }
-        elseif (Test-IsAdviceUpdate -Text $prompt) {
+        elseif (Test-IsAdviceUpdate -Text $personText) {
             $parts.Add($adviceUpdateInstruction)
         }
         # A failure here must not take the correction or advice note with it.

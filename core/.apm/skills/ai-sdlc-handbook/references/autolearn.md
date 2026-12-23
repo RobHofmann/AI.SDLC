@@ -107,7 +107,9 @@ The hook script handles both events and is safe by design. Any payload it cannot
 inside it, exits zero and stays silent.
 
 - **`UserPromptSubmit`**: it matches the prompt against a short list of correction phrases in English
-  and Dutch. On a match it writes a flag file for the session in the temporary folder `ai-sdlc-autolearn`.
+  and Dutch. It first removes each complete `agent-message` and `task-notification` block, because
+  that is a report of another agent. A block with no end mark stays, so a correction after it still counts.
+  On a match it writes a flag file for the session in the temporary folder `ai-sdlc-autolearn`.
   It also returns `additionalContext`, which tells the agent to run `capture-learning` once the user's
   request is handled.
 - **`UserPromptSubmit`, advice update**: when no correction phrase matches, it checks a second list.

@@ -66,7 +66,7 @@ from the dotnet pack. A repository without that pack does not produce that node.
 | Phase | Node type | Owner | Home | Canonical body template | Why-bearing sections |
 | --- | --- | --- | --- | --- | --- |
 | discovery | Research synthesis | Analyst | repo page under the discovery folder (`paths.discoveryRoot`) + spike issue anchor | `write-research-summary` | Situation and problems stated before any proposal; the gaps itemised, not referred to; findings named to source; conclusions marked checked vs worked out; advice carries its cost and the objections; open questions |
-| discovery | Hypothesis canvas | Analyst / PM | repo page `<discoveryRoot>/<theme>/hypothesis.md` | `write-hypothesis` | Riskiest assumption; what would falsify it; `intent.assumption` |
+| discovery | Hypothesis canvas | Analyst / PM | repo page `<discoveryRoot>/hypotheses/<n>-<topic>.md` | `write-hypothesis` | Riskiest assumption; what would falsify it; `intent.assumption` |
 | discovery | Journey map | Analyst (with UX) | repo page under the discovery folder + diagram | `draw-customer-journey` | Design intent; evidence-backed pains vs marked assumptions |
 | elaboration | PRD | Product Manager | repo | `write-prd` | Problem and goal; non-goals; the decision drivers |
 | elaboration | User story + acceptance criteria | PM / QA | GitHub issue | `write-story/references/story-template.md` | `So that` (goal); Expected Value; scope boundary in Risks; testable criteria |

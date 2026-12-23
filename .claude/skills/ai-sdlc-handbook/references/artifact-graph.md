@@ -49,7 +49,7 @@ story: "#42"
 phase: elaboration
 step: write-api-spec
 intent:
-  hypothesis: docs/discovery/order-compare/hypothesis.md
+  hypothesis: docs-functional/discovery/hypotheses/42-order-compare.md
   assumption: "approvers need arbitrary-pair comparison, not just latest-vs-new"
   decision-drivers:
     - "reuses the proven, version-agnostic diff engine, the lowest-risk path"
