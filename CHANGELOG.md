@@ -9,6 +9,52 @@ the version (ADR 0034). So the merge is ready to tag, and no second pull request
 
 Each entry names its issue, as `#42`, and says in one line which part of the version went up and why.
 
+## v2.8.0 - 2026-12-23
+
+This release raises Y, because an agent may now mark an acceptance criterion Done.
+
+- Clause C09 is less strict: an agent marks a criterion Done in the pull request on recorded proof. That is a
+  passing test that a second agent linked to the criterion, or a check by an agent that did not build the
+  change. ADR 0035 records why (#192)
+- The evidence record starts with a "For you" list, with only the criteria and steps that need a person. It
+  replaces "How to try it". Publish, merge and close stay with the person (#192)
+- The new gate `Check-CriteriaProof.ps1` compares the criteria of every story of a pull request with its
+  description. It warns when a criterion is left out, and when a Done has no proof. It also warns when a
+  named test does not exist or is always skipped. It is Advisory (#193)
+- `add-gate` tries ways around a new or changed gate, and good input that it may block, before it shows the
+  gate. The list is in `references/ways-around.md` (#194)
+- `test-analyzer` reports a new or changed gate or hook with no test for a way around it (#194)
+- We compared Sonnet and Opus as the model of `code-reviewer` and `test-analyzer` on five changes with
+  known faults. The difference was small. The numbers are in the issue, and #200 holds the choice that
+  followed (#195)
+- The last risk of a new story, bug or task is the line `Out of scope:`. The readiness check fails a draft
+  without it. An existing story without the line can still be built (#196)
+- `spec-reviewer` quotes that line when a change builds something that it leaves out (#196)
+- No shared agent or skill names a model version any more. Claude Code gets the short name `opus` or
+  `sonnet`. In Copilot each hand-off passes the `model` argument with the newest one in its list (#197)
+- `tools/Check-ModelVersions.ps1` fails a shared agent or skill that names a model with a version number (#197)
+- Every shared agent now names the model it runs on in its output, also the agents that run on Sonnet (#197)
+- The "Before you publish" block of a draft pull request sends the person to the "For you" list. It asks them to
+  try the change themselves only when that list is missing (#199)
+- An update of the description with `Update-PullRequest.ps1` replaces an older text of the block. It keeps the
+  lines right under it, such as `Fixes #n` (#199)
+- In a block that a person edited, the line that links an issue stays too. A block inside a code fence is an
+  example, so it also stays (#199)
+- `code-reviewer`, `test-analyzer` and `docs-reviewer` run on Opus, as the other reviewers already do. `builder`
+  and `substrate-walker` stay on Sonnet. So another model than the builder reads each change (#200)
+- A review costs more, because Opus costs more than Sonnet. There is nothing to set (#200)
+
+What a consumer does when it takes this release:
+
+- Read clause C09 (version 1.6 of the constitution) and agree with it, because it is less strict than before.
+- Change your own docs or skills that say an agent never marks a criterion done.
+- Expect a warning on each pull request that is open now, because its description has the old form. Put each
+  criterion in the new form, or merge it as it is.
+- To run on Opus 5.6 and Sonnet 5.6, use Claude Code 2.1.354 or later. An older version still works, but its
+  short names give an older model. In some organizations an admin must turn on 5.6 first.
+- When 5.6 is not available, do nothing. Some cloud providers stay on an older model. The short names then give
+  the newest model that your install offers.
+
 ## v2.7.0 - 2026-12-05
 
 This release raises Y, because it adds the tool `tools/Build-ReleaseEntry.ps1`.
