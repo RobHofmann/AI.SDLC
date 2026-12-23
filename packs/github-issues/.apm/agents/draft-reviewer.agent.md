@@ -89,7 +89,7 @@ header or graph-links footer. Score each point pass, fail or unknown, in the sam
 1. **Reproduced or not** - the comment separates what was reproduced from what was reported, and
    names the loop command and the branch.
 2. **Class** - bug, feature, duplicate, works-as-designed or needs-info, with the evidence for it.
-3. **Impact and priority** - who and how many are hit, against the default Minor.
+3. **Impact and priority** - who and how many are hit, against the default: normal, with no priority label.
 4. **Duplicate** - the search ran, and any match is named.
 5. **Estimate** - for a bug, an estimate, and the note that a person adds `refined` and the size label.
 6. **Writes named** - the comment, each label change and any update-mode diff of write-story are listed.

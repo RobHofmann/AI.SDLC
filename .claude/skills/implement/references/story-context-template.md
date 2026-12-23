@@ -24,7 +24,7 @@ story: "#42"
 phase: create
 step: story-context
 intent:
-  hypothesis: docs/discovery/<theme>/hypothesis.md
+  hypothesis: docs-functional/discovery/hypotheses/<n>-<topic>.md
   assumption: "the riskiest belief this slice rests on"
   decision-drivers:
     - "why this approach over the alternative"
