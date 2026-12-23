@@ -9,6 +9,15 @@ the version (ADR 0034). So the merge is ready to tag, and no second pull request
 
 Each entry names its issue, as `#42`, and says in one line which part of the version went up and why.
 
+## v2.8.1 - 2026-12-23
+
+This release raises Z, because it fixes a hook and some shared pages.
+
+- The autolearn hook no longer asks for a lesson because of a report from another agent. It removes
+  each complete report before it looks for a phrase. A report with no end mark stays. (#202)
+- Every shared page now gives the same place for a hypothesis page. The triage review now uses
+  normal, with no priority label, as the default. (#202)
+
 ## v2.8.0 - 2026-12-23
 
 This release raises Y, because an agent may now mark an acceptance criterion Done.
