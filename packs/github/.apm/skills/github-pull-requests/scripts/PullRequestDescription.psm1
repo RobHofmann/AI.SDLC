@@ -24,10 +24,33 @@ $script:PublishCheckBlock = [string[]]@(
     '## Before you publish'
     ''
     '* This pull request is a draft. Check the pull request and its contents before you publish it.'
-    '* Read the code yourself and test the code yourself: run it and try the change. A green build is not enough.'
+    '* Read the code yourself, then do each step under "For you". Is there no such list? Then run the change and try it yourself. A green build is not enough.'
     '* Read the evidence record below and the open threads. Publish the draft only when you agree with it.'
     '* The agent never publishes a draft on its own. Publishing is your step: click Ready for review.'
     ''
+)
+
+# The older texts of the block. An open draft may still hold one, often with the "Fixes" lines right
+# under it and no heading between. Add the old text here when the block changes, or an update loses those lines.
+$script:OldPublishCheckBlocks = @(
+    , [string[]]@(
+        '## Before you publish'
+        ''
+        '* This pull request is a draft. Check the pull request and its contents before you publish it.'
+        '* Read the code yourself and test the code yourself: run it and try the change. A green build is not enough.'
+        '* Read the evidence record below and the open threads. Publish the draft only when you agree with it.'
+        '* The agent never publishes a draft on its own. Publishing is your step: click Ready for review.'
+        ''
+    )
+    , [string[]]@(
+        '## Before you publish'
+        ''
+        '* This pull request is a draft. Check the pull request and its contents before you publish it.'
+        '* Read the code yourself and test the code yourself: run it and try the change. A green build is not enough.'
+        '* Read the evidence record below and the open threads. Publish the draft only when you agree with it.'
+        '* The agent never publishes a draft. Publishing is your step: click Ready for review.'
+        ''
+    )
 )
 
 function ConvertTo-PrDescriptionLine {
@@ -64,16 +87,48 @@ function ConvertTo-PrDescriptionLine {
     return [string[]]@($lines)
 }
 
+# A line that links an issue, such as "Fixes" or "Refs" with a number or a full link, anywhere in the line.
+$script:IssueLinePattern = '(?<!\w)(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?|refs?)[*_]*:?[*_]*\s+(?:\S*#|GH-|https?://)\S'
+
+function Get-PublishCheckBlockLength {
+    <#
+    .SYNOPSIS
+    Returns how many lines the standard block takes at an index, in its current or an older text, or 0.
+
+    .DESCRIPTION
+    The blank line that ends the block may be missing, because a person can remove it on GitHub.
+
+    .PARAMETER Lines
+    The description lines.
+
+    .PARAMETER Index
+    The index of the line where the block may start.
+    #>
+    param([string[]]$Lines, [int]$Index)
+
+    foreach ($block in @(, $script:PublishCheckBlock) + $script:OldPublishCheckBlocks) {
+        $textCount = $block.Count - 1
+        if (($Index + $textCount) -gt $Lines.Count) { continue }
+        $found = $Lines[$Index..($Index + $textCount - 1)]
+        if (($found -join "`n") -cne ($block[0..($textCount - 1)] -join "`n")) { continue }
+
+        $next = $Index + $textCount
+        if ($next -lt $Lines.Count -and $Lines[$next] -eq '') { return $block.Count }
+        return $textCount
+    }
+    return 0
+}
+
 function Add-PrPublishCheck {
     <#
     .SYNOPSIS
     Returns the description lines with the "Before you publish" block at the top, exactly once.
 
     .DESCRIPTION
-    A full copy of the standard block lower down is removed first. Then every "## Before you publish"
-    section of the caller is removed, whatever its text, up to the next heading of level 1 or 2. The
-    heading may be in any case and indented up to 3 spaces. A heading inside a code fence is text, so it
-    stays. Then the standard block goes at the top once.
+    Every "## Before you publish" section is removed first. The standard block, in its current or an older
+    text, is removed line by line, so the lines under it stay. A section with any other text is removed up
+    to the next heading of level 1 or 2, but a line that links an issue, such as "Fixes #n", stays. The heading may be in any case and indented up to 3 spaces. A
+    heading inside a code fence is text, so it stays. Then the standard block goes at the top once.
 
     .PARAMETER Lines
     The description lines.
@@ -83,28 +138,12 @@ function Add-PrPublishCheck {
     #>
     param([AllowEmptyCollection()][string[]]$Lines = @())
 
-    $block = $script:PublishCheckBlock
-    $rest = [System.Collections.Generic.List[string]]::new()
-    $i = 0
-    while ($i -lt $Lines.Count) {
-        $isBlock = ($i + $block.Count) -le $Lines.Count
-        for ($j = 0; $isBlock -and $j -lt $block.Count; $j++) {
-            if ($Lines[$i + $j] -cne $block[$j]) { $isBlock = $false }
-        }
-        if ($isBlock) {
-            $i += $block.Count
-        }
-        else {
-            $rest.Add($Lines[$i])
-            $i++
-        }
-    }
-
-    # A caller may write its own version of the section. It is removed too, so the person reads one.
     $kept = [System.Collections.Generic.List[string]]::new()
     $inSection = $false
     $fence = $null
-    foreach ($line in $rest) {
+    $i = 0
+    while ($i -lt $Lines.Count) {
+        $line = $Lines[$i]
         if ($fence) {
             if ($line -match "^ {0,3}$([regex]::Escape([string]$fence[0])){$($fence.Length),}\s*$") { $fence = $null }
         }
@@ -112,16 +151,20 @@ function Add-PrPublishCheck {
             $fence = $Matches[1]
         }
         elseif ($line -match '^ {0,3}##[ \t]+Before you publish\s*$') {
-            $inSection = $true
+            $blockLength = Get-PublishCheckBlockLength -Lines $Lines -Index $i
+            $inSection = $blockLength -eq 0
+            $i += [Math]::Max($blockLength, 1)
             continue
         }
         elseif ($inSection -and $line -match '^ {0,3}#{1,2}(\s|$)') {
             $inSection = $false
         }
-        if (-not $inSection) { $kept.Add($line) }
+        # A person may have edited the block, so its end is not known. A lost closing line leaves an issue open.
+        if (-not $inSection -or (-not $fence -and $line -match $script:IssueLinePattern)) { $kept.Add($line) }
+        $i++
     }
 
-    return [string[]]@($block + $kept)
+    return [string[]]@($script:PublishCheckBlock + $kept)
 }
 
 function Assert-PrDescriptionLength {

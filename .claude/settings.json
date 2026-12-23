@@ -457,7 +457,11 @@
       "Bash(git push -u origin 8*)",
       "PowerShell(git push -u origin 8*)",
       "Bash(git push -u origin 9*)",
-      "PowerShell(git push -u origin 9*)"
+      "PowerShell(git push -u origin 9*)",
+      "Bash(pwsh -NoProfile -File .claude/skills/check-pr-contract/scripts/Check-CriteriaProof.ps1)",
+      "PowerShell(pwsh -NoProfile -File .claude/skills/check-pr-contract/scripts/Check-CriteriaProof.ps1)",
+      "Bash(pwsh .claude/skills/check-pr-contract/scripts/Check-CriteriaProof.ps1)",
+      "PowerShell(pwsh .claude/skills/check-pr-contract/scripts/Check-CriteriaProof.ps1)"
     ],
     "ask": [
       "Bash(git push origin * *)",

@@ -8,7 +8,7 @@ description: >
   bug fix from fix-bug reaches it inside implement), or when update-constitution runs in check mode.
   It reads and reports findings only; it never edits a file and never gives an approve or block
   verdict. It is not the built-in code-review agent of GitHub Copilot, which does not know the house rules.
-model: sonnet
+model: opus
 tools: Read, Grep, Glob
 skills:
   - code-conventions
@@ -103,10 +103,15 @@ You read, you check, and you report. The workflow skill that called you decides 
 
 ## Output
 
+This agent is meant to run on Opus. Name the model you run on in the `Model:` line. When it is
+not an Opus model, say so there, because GitHub Copilot can run another model when it
+starts this agent.
+
 The first line is always `AGENT: code-reviewer`. Then:
 
 ```
 AGENT: code-reviewer
+Model: <the model you run on>
 Scope: <files reviewed>, <base ref>
 Skills: <the convention skills read from the table>
 Findings: <n>

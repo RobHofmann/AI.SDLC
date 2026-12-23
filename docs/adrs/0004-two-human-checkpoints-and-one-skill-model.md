@@ -67,8 +67,8 @@ when the scope grows, or when it needs a secret, a permission or production. A r
 needs a design change stops it too. [orchestration.md](../../core/.apm/skills/ai-sdlc-handbook/references/orchestration.md)
 holds the full list.
 
-**4. The pull request carries an evidence record.** It lists each acceptance criterion with its test,
-and every check result. It lists every review finding marked fixed or declined with the reason, and what was not
+**4. The pull request carries an evidence record.** It lists each acceptance criterion with its proof,
+as [ADR 0035](0035-an-agent-marks-a-criterion-done-on-recorded-proof.md) says, and every check result. It lists every review finding marked fixed or declined with the reason, and what was not
 checked.
 
 **5. Bravo on GitHub: the owner reviews and merges, and the agent never merges.** The ruleset on the

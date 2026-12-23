@@ -86,7 +86,8 @@ for external tools.
 4. **Write the PRD + front-matter, then stop at Checkpoint Alpha.** The repo PRD is a local file, so write it
    with its front-matter without asking. Anchor on the epic; add the design/spec/research edges as they
    come to exist. Hand the draft to the `draft-reviewer` agent (github-issues pack)
-   on Opus 5.5 (model `opus` in Claude Code, `claude-opus-5.5` in Copilot) for a blind review. If you cannot run
+   for a blind review, on Opus. In Claude Code pass model `opus`.
+   In Copilot always pass the `model` argument of the task tool, with the newest Opus in its model list. If you cannot run
    agents, or the github-issues pack is not installed, check it against the handbook page `node-templates.md` yourself and say so at Checkpoint Alpha. Then stop at Checkpoint Alpha
    ([orchestration.md](/.claude/skills/ai-sdlc-handbook/references/orchestration.md)) and show the PRD and the open questions,
    or that grilling found no open decision, and why.

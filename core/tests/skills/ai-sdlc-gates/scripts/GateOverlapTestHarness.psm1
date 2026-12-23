@@ -360,10 +360,11 @@ function Get-OverlapEnvironment {
 function New-OverlapFakeGh {
     <#
     .SYNOPSIS
-        Writes a script that answers the gh calls of Check-PrStoryContract.ps1 without the network.
+        Writes a script that answers the gh calls of the check-pr-contract gates without the network.
     .DESCRIPTION
-        Issue 1 is open and refined; any other issue is open without the refined label. The pull request
-        closes the issue its source branch names.
+        Issue 1 is open and refined; any other issue is open without the refined label. Each issue has one
+        criterion, AC-1. The pull request closes the issue its source branch names. Its description puts
+        that criterion in the "For you" list, unless the variable PR_FAKE_GH_BODY gives another description.
     .PARAMETER Path
         The script file to write.
     #>
@@ -373,11 +374,16 @@ function New-OverlapFakeGh {
     New-Item -ItemType Directory -Path (Split-Path -Parent $Path) -Force | Out-Null
     Set-Content -LiteralPath $Path -Encoding utf8 -Value @'
 $number = [string]$env:PR_SOURCE_BRANCH -replace '^(\d+).*$', '$1'
-if ($args -contains 'pr') { '{"closingIssuesReferences":[{"url":"https://github.com/contoso/fixture/issues/' + $number + '"}]}'; exit 0 }
+if ($args -contains 'pr') {
+    $body = if ($env:PR_FAKE_GH_BODY) { $env:PR_FAKE_GH_BODY } else { "Fixes #$number`n`n## For you`n`n- #$number AC-1: run the tool. Expect: the order number." }
+    @{ title = $env:PR_TITLE; body = $body; headRefName = $env:PR_SOURCE_BRANCH; url = 'https://github.com/contoso/fixture/pull/7'
+        closingIssuesReferences = @(@{ url = "https://github.com/contoso/fixture/issues/$number" }) } | ConvertTo-Json -Depth 4 -Compress
+    exit 0
+}
 if ($args -contains 'issue') {
     $labels = if ($args -contains '1') { '[{"name":"refined"},{"name":"size:3"}]' } else { '[{"name":"size:3"}]' }
     $issue = @($args | Where-Object { $_ -match '^\d+$' })[0]
-    '{"number":' + $issue + ',"state":"OPEN","labels":' + $labels + ',"url":"https://github.com/contoso/fixture/issues/' + $issue + '"}'
+    '{"number":' + $issue + ',"state":"OPEN","body":"## Acceptance Criteria\n\n* AC-1: The tool prints the order number.","labels":' + $labels + ',"url":"https://github.com/contoso/fixture/issues/' + $issue + '"}'
     exit 0
 }
 exit 1
@@ -507,6 +513,9 @@ function Get-OverlapFault {
             Seed = { param($r) Write-OverlapFile -Root $r -Path 'coverage.xml' -Text (New-OverlapCoverageReport -Visited 50) } }
         @{ Id = 'story-not-refined'; Gate = 'Check-PrStoryContract.ps1'
             Environment = @{ PR_SOURCE_BRANCH = '2-order-tool'; PR_TITLE = 'Add the order tool for #2'; PR_DESCRIPTION = 'This change adds a small tool that prints an order number, so a user can check an order. Fixes #2' }
+            Seed = { param($r) Write-OverlapFile -Root $r -Path 'notes/plan.txt' -Text "Print the order.`n" } }
+        @{ Id = 'criterion-left-out'; Gate = 'Check-CriteriaProof.ps1'
+            Environment = @{ PR_FAKE_GH_BODY = 'This change adds a small tool that prints an order number, so a user can check an order. Fixes #1' }
             Seed = { param($r) Write-OverlapFile -Root $r -Path 'notes/plan.txt' -Text "Print the order.`n" } }
         @{ Id = 'decision-with-an-empty-story'; Gate = 'Check-StoryBackEdges.ps1'
             Seed = { param($r) Write-OverlapFile -Root $r -Path 'decisions/0001-keep-orders.md' -Text "---`nstory: #1`n---`n# Keep orders`n`nWe keep each order for a year.`n" } }
@@ -685,7 +694,7 @@ function Invoke-OverlapGate {
     .PARAMETER Fixture
         The repository to run the gate in.
     .PARAMETER FakeGh
-        The fake gh script that Check-PrStoryContract.ps1 calls.
+        The fake gh script that the check-pr-contract gates call.
     .PARAMETER Environment
         Pull request variables that replace those of the baseline.
     #>
@@ -700,7 +709,7 @@ function Invoke-OverlapGate {
     $variables = Get-OverlapEnvironment
     foreach ($name in $Environment.Keys) { $variables[$name] = $Environment[$name] }
     $run = $Gate
-    if ($Gate.Leaf -eq 'Check-PrStoryContract.ps1') {
+    if ($Gate.Leaf -in 'Check-PrStoryContract.ps1', 'Check-CriteriaProof.ps1') {
         $arguments = @{} + $Gate.Args
         $arguments['GhCommand'] = $FakeGh
         $run = [pscustomobject]@{ Script = $Gate.Script; Args = $arguments; Requires = $Gate.Requires }

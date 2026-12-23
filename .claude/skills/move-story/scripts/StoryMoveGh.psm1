@@ -2,11 +2,13 @@
 
 <#
 .SYNOPSIS
-Small helpers that Get-StoryMovePlan.ps1 and Invoke-StoryMove.ps1 share.
+Small helpers that the scripts of move-story share. Check-CriteriaProof.ps1 of check-pr-contract uses them too.
 
 .DESCRIPTION
 Invoke-GitHubCli runs one gh command, or the test seam in its place. Get-StoryMoveSettings finds the
-repository and the label name from the caller or from aisdlc.json. The module lives in this skill
+repository and the label name from the caller or from aisdlc.json. Get-StoryKeyList lists every issue a
+pull request names as its story: in the branch, in the title and after a closing keyword in the body. A key
+of the given repository comes back as #42, and a key of another one keeps its repository. The module lives in this skill
 because the github pack, which has a similar helper, may not be installed.
 
 .PARAMETER Arguments
@@ -28,12 +30,21 @@ github.repository of aisdlc.json are used.
 For Get-StoryMoveSettings: the label name. When empty, tracker.inReviewLabel of aisdlc.json is used,
 then in-review.
 
+.PARAMETER Pr
+For Get-StoryKeyList: the pull request, with headRefName, title and body.
+
 .EXAMPLE
 Invoke-GitHubCli -Arguments @('issue', 'view', '42', '--json', 'state')
 
 .EXAMPLE
 Get-StoryMoveSettings -Repository contoso/portal
 #>
+
+function Import-StoryConfigModule {
+    $aiSdlcGates = Join-Path $PSScriptRoot '..' '..' 'ai-sdlc-gates' 'scripts'
+    if (-not (Test-Path -LiteralPath $aiSdlcGates)) { $aiSdlcGates = Join-Path $PSScriptRoot '..' '..' '..' '..' '..' '..' 'core' '.apm' 'skills' 'ai-sdlc-gates' 'scripts' }
+    Import-Module (Join-Path $aiSdlcGates 'AiSdlcConfig.psm1')
+}
 
 function Invoke-GitHubCli {
     param(
@@ -63,9 +74,7 @@ function Get-StoryMoveSettings {
     $tracker = $null
     $github = $null
     if (-not $Repository -or -not $Label) {
-        $aiSdlcGates = Join-Path $PSScriptRoot '..' '..' 'ai-sdlc-gates' 'scripts'
-        if (-not (Test-Path -LiteralPath $aiSdlcGates)) { $aiSdlcGates = Join-Path $PSScriptRoot '..' '..' '..' '..' '..' '..' 'core' '.apm' 'skills' 'ai-sdlc-gates' 'scripts' }
-        Import-Module (Join-Path $aiSdlcGates 'AiSdlcConfig.psm1')
+        Import-StoryConfigModule
         if (-not $RepoRoot) { $RepoRoot = Find-AiSdlcRepoRoot -StartPath $PSScriptRoot }
         $config = Get-AiSdlcConfig -RepoRoot $RepoRoot
         $tracker = $config.tracker
@@ -84,4 +93,33 @@ function Get-StoryMoveSettings {
     }
 }
 
-Export-ModuleMember -Function Invoke-GitHubCli, Get-StoryMoveSettings
+function Get-StoryKeyList {
+    <#
+    .SYNOPSIS
+        Returns the key of each story a pull request names: in the branch, the title and after a closing
+        keyword in the body. A story of this repository is "#n".
+    #>
+    param([object]$Pr, [string]$Repository)
+
+    Import-StoryConfigModule
+    # GitHub closes an issue on a closing keyword only; a plain mention in the body names no story.
+    $found = [System.Collections.Generic.List[string]]::new()
+    $found.Add([string](Get-AiSdlcBranchStoryKey -Branch ([string]$Pr.headRefName)))
+    $found.Add([string](Get-AiSdlcStoryKey -Text ([string]$Pr.title)))
+    $closing = '(?<!\w)(?:fix(?:e[sd])?|close[sd]?|resolve[sd]?)\s*:?\s+(?<key>(?:[\w.-]+/[\w.-]+)?#\d+)\b'
+    foreach ($match in [regex]::Matches([string]$Pr.body, $closing, 'IgnoreCase')) {
+        $found.Add([string](Get-AiSdlcStoryKey -Text $match.Groups['key'].Value))
+    }
+
+    $keys = [System.Collections.Generic.List[string]]::new()
+    foreach ($key in $found) {
+        if (-not $key) { continue }
+        $parts = [regex]::Match($key, '^(?<repo>[\w.-]+/[\w.-]+)?#(?<n>\d+)$')
+        $normal = if ($parts.Groups['repo'].Success -and $parts.Groups['repo'].Value -ine $Repository) { $key } else { '#' + $parts.Groups['n'].Value }
+        if (-not ($keys | Where-Object { $_ -ieq $normal })) { $keys.Add($normal) }
+    }
+
+    return $keys.ToArray()
+}
+
+Export-ModuleMember -Function Invoke-GitHubCli, Get-StoryMoveSettings, Get-StoryKeyList

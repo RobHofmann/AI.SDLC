@@ -42,17 +42,22 @@ approves a story or another document, before it is written to an issue or a page
 ## What to know
 
 - The shared files are read-only in a repository that installs them. A fix goes into AI.SDLC.
+- Near its top, the pull request has a short "For you" list with only the criteria that need a person. Each one
+  has the step to take and the result to expect. The agent marks every other criterion Done, with the test or the
+  check that proves it. A Done never publishes or merges anything. A
+  check in the build warns when a criterion is missing or its test does not exist.
 - A person signs off, never the agent ([C09](../core/.apm/skills/ai-sdlc-handbook/references/constitution.md)). The agent opens a draft pull request, a person publishes it, and the owner's merge is the approval. The agent merges or publishes only when the developer approves that one action in the permission prompt.
 - Two reviews run before the pull request opens. One checks the change against the issue: a missing
   criterion, or code nobody asked for. The other checks how it is built. You read them as two short
-  reports in the pull request.
+  reports in the pull request. The reviewers run on another model than the one that builds the change.
 - The build fixes a small break of a rule itself, and stops for you only when a fix needs a design
   change. It also stops before it builds a story that would give a pull request above the size limit,
-  and proposes a split. The pull request says how to try the change, so you see it work before you merge.
+  and proposes a split. The "For you" list also says how to try the change, so you see it work before you merge.
+  The block at the top of the draft sends you to that list. When a draft has no such list, it asks you to try the change yourself.
 - The build reuses before it builds. Before the code, the walk names the code and the tests that
   already exist for what the change touches. The builder extends those first, so a review rarely has
   to ask for a second copy to be removed.
-- A story fits on one screen: six short sections, goal first, and at most 5 acceptance criteria. The test results behind it sit in a dated comment, not in the body.
+- A story fits on one screen: six short sections, goal first, and at most 5 acceptance criteria. Its last line says what is out of scope, so you see the limit before the build starts. The test results behind it sit in a dated comment, not in the body.
 - Copilot reviews the pull request when the agent opens it, and again only after a change of 20 lines or more.
 - After you publish the draft, the agent adds the `in-review` label to its open stories. So a team sees with one search which stories wait for review.
 - The words this layer uses are in the [glossary](glossary.md).

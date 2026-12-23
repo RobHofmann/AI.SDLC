@@ -108,8 +108,9 @@ Confirms the skill earns its place against a capable agent that does not have it
 1. **Run two agents on the same representative task.** Use a DRY RUN: report the plan, no live
    writes. One is **with-skill** (reads the SKILL.md). One is **baseline**: no skill, but given the
    repo conventions a real agent would have.
-2. **Judge blind:** hand both plans to the `blind-judge` agent
-   on Opus 5.5 (model `opus` in Claude Code, `claude-opus-5.5` in Copilot), without saying which is which. If you
+2. **Judge blind:** hand both plans to the `blind-judge` agent on Opus, without saying which is which.
+   In Claude Code pass model `opus`.
+   In Copilot always pass the `model` argument of the task tool, with the newest Opus in its model list. If you
    cannot run agents, ask a fresh session or a team member to judge; do not judge your own run. It scores
    both plans against a rubric. The default rubric is the five items of the `blind-judge` agent, 0 to
    2 each, out of 10.

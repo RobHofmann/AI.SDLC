@@ -111,8 +111,9 @@ The canvas file is a local file and needs no confirmation.
    way, the chain hypothesis -> story -> ADR -> code is navigable, and every hop carries its reason. See
    [artifact-graph.md](/.claude/skills/ai-sdlc-handbook/references/artifact-graph.md).
 
-7. **Checkpoint Alpha.** Hand the canvas file to the `draft-reviewer` agent on Opus 5.5 (model `opus`
-   in Claude Code, `claude-opus-5.5` in Copilot) for a blind review. If you cannot run agents, check it against
+7. **Checkpoint Alpha.** Hand the canvas file to the `draft-reviewer` agent for a blind review, on Opus.
+   In Claude Code pass model `opus`.
+   In Copilot always pass the `model` argument of the task tool, with the newest Opus in its model list. If you cannot run agents, check it against
    [node-templates.md](/.claude/skills/ai-sdlc-handbook/references/node-templates.md) yourself and say so at Checkpoint Alpha.
    Then stop at Checkpoint Alpha and show the review result and the canvas file with its path. Also
    show the `write-story` update-mode diff that records the file path and the pull request link on the

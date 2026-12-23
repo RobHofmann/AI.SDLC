@@ -24,6 +24,15 @@ The gates of the core and of the packs are on the [shared gate list](../core/.ap
 - Checks: It reads every file except `CHANGELOG.md` and the sync manifest, and fails on an old skill name from `config/retired-skill-names.txt`. It does not check a name that is not on that list. Exit 2 means the list is missing or a line in it is not a pair of names. Exit 3 means no file is left to read.
 - Fix: Replace the old skill name with its new name, as the retired list gives it.
 
+### No shared agent or skill names a model version
+
+- Clause: AI-SDLC
+- Mode: Blocking
+- Runs in: pre-push hook, pull request action, local run
+- Script: `tools/Check-ModelVersions.ps1`
+- Checks: It reads every file under `core/.apm` and `packs/<name>/.apm`, and fails on Opus, Sonnet or Haiku with a version number. A dated test result in the handbook page `pattern.md` may name a version. It does not check that a hand-off passes a model. Exit 2 means there is no `core` or `packs` folder, and exit 3 means no shared file is left to read.
+- Fix: Write Opus or Sonnet without a version, with the hand-off sentence of the handbook page `pattern.md`.
+
 ### No shared example closes an issue by a real-looking number
 
 - Clause: AI-SDLC

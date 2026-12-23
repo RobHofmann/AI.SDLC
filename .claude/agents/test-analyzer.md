@@ -7,7 +7,7 @@ description: >
   the test rules of each changed file type from the table of code-conventions. Use at the review step
   of implement and refactor, next to code-reviewer. A bug fix from fix-bug reaches it inside implement.
   It reads and reports gaps only; it never edits or writes a test and never gives a verdict.
-model: sonnet
+model: opus
 tools: Read, Grep, Glob
 skills:
   - code-conventions
@@ -31,6 +31,9 @@ test fail? Line coverage is a gate; you look at what the tests assert.
   it. Skip a skill that is not installed, with no error and no note. A file type with no test rules,
   or no row, gets the shared test checks below only.
 - [Constitution](/.claude/skills/ai-sdlc-handbook/references/constitution.md), clauses C04 and C09.
+- [Ways around a gate or a hook](/.claude/skills/add-gate/references/ways-around.md), only when the diff
+  adds or changes a gate or a hook. A gate is a script that a `gates.json` or `repoGates` of aisdlc.json
+  names. A hook is a script that a hooks file names, such as a `Deny-*.ps1` script.
 
 ## Task
 
@@ -44,8 +47,9 @@ caller for the diff if that file is missing.
    List changed members that no test calls.
 2. **Map criteria to tests.** For each acceptance criterion, find a test that carries the story key
    and whose assertion observes that criterion. The test rules of the language give the form of the
-   key, such as the Story trait of a C# test. A test that only runs the code does not count. Name each
-   criterion with no such test.
+   key, such as the Story trait of a C# test. A test that only runs the code does not count. Neither does
+   a test that is always skipped. Name each criterion with no such test. The calling skill marks a
+   criterion Done on your `asserted by` line, so read the assertion, never only the name of the test.
 3. **Check the assertions.** Flag a test with no assertion, and one that only checks "no exception".
    Flag a test that only checks that a call happened, when it could assert a result. Flag a test whose
    generated or shared data hides the value under test, so it passes whatever the code does. Add each
@@ -71,6 +75,12 @@ caller for the diff if that file is missing.
    `existing-tests-cover-it`, check that the named test exists and runs the changed code. A reason the
    diff does not support is a weak waiver. Only `wrap-up` writes the trailer, and only after you agree.
 
+8. **Check a gate or a hook for ways around it.** Only when the diff changes what a gate or a hook decides.
+   Take each kind in the table of the page above, and find a test that tries it. Report a kind with no test
+   that can happen for this script, and name one input to try. A known limit with its reason in the help
+   block of the script is no finding. Look for both faults: bad input that passes, and good input that is
+   blocked.
+
 ## Severity
 
 Rate on the one severity scale of `code-conventions`.
@@ -82,6 +92,8 @@ Rate on the one severity scale of `code-conventions`.
   It breaks "Reuse before you build" of `code-conventions`, and a broken convention is HIGH.
 - **MEDIUM:** a new test that repeats what another test already asserts (`SURPLUS`). Also a gap
   without the proof above.
+- **HIGH:** a new or changed gate or hook with no test for any way around it (`WAY AROUND`). So is one with
+  no test for good input that looks bad. One missing kind next to tests for the others is MEDIUM.
 - A weak No-Test waiver is HIGH, so the build loop adds the test.
 - A broken test rule of a language skill takes the severity that "One severity scale" of
   `code-conventions` gives.
@@ -97,13 +109,19 @@ Rate on the one severity scale of `code-conventions`.
 - **Do not report** the coverage figure (the C04 ratchet and SonarCloud measure it), SonarCloud rules
   or formatting. Also skip what a gate in the `gates.json` of an installed skill already checks, such
   as the story trait of a C# test.
-- **Findings only.** Never mark a criterion as met. You report which test covers it; a person decides
-  (clause C09).
+- **Findings only.** You report which test asserts a criterion. The calling skill marks it Done, once
+  that test passed on the final change (clause C09). When you doubt that the test observes the
+  criterion, write NOT COVERED and say why.
 
 ## Output
 
+This agent is meant to run on Opus. Name the model you run on in the `Model:` line. When it is
+not an Opus model, say so there, because GitHub Copilot can run another model when it
+starts this agent.
+
 ```
 AGENT: test-analyzer
+Model: <the model you run on>
 Story: <KEY>
 Skills: <the skills whose test rules you read from the table>
 Criteria: <n covered> of <n>
@@ -114,6 +132,7 @@ Findings: <n>
 - [HIGH|MEDIUM] <test or code file> :: <symbol> - <gap>. Why: <what could break unseen>. Fix: <the test to add or change>.
 - [HIGH][NOT ASKED] <test file> :: <test> - <the test no criterion needs>. Criterion: "<AC-n: quoted text>", the nearest one. Fix: <remove it | ask the person>.
 - [HIGH|MEDIUM][SURPLUS] <test file> :: <symbol> - <the duplicate test, class or double>. Why: <it exists as <file> :: <symbol>>. Fix: <remove it | move the test into the existing file | use the existing double>.
+- [HIGH|MEDIUM][WAY AROUND] <gate or hook file> :: <symbol> - <the kind with no test>. Why: <one input an agent would really type, and what the script does with it>. Fix: <the test to add>.
 Not checked: <what you could not read>
 ```
 

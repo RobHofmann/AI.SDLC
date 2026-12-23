@@ -70,8 +70,9 @@ The spec joins the artifact graph indirectly, via an already front-matter'd arti
    no `---` front-matter. Create the folder if it does not exist.
 4. **Wire the graph edge.** Add or update `relates.spec:` on the story's repo doc or its ADR to point
    at the new spec. Suggest backlinking the spec onto the story issue via `write-story` in update mode.
-5. **Review.** Hand the draft spec to the `architect` agent
-   on Opus 5.5 (model `opus` in Claude Code, `claude-opus-5.5` in Copilot) for review. If you cannot run agents, load
+5. **Review.** Hand the draft spec to the `architect` agent for review, on Opus.
+   In Claude Code pass model `opus`.
+   In Copilot always pass the `model` argument of the task tool, with the newest Opus in its model list. If you cannot run agents, load
    `api-contract-conventions` and review the spec against it yourself. Fix each finding or record why
    you declined it.
 6. **Where the draft goes next.** Inside the build loop of `implement`, write the files without a

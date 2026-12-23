@@ -78,7 +78,9 @@ Two rules hold in every run of every skill, and each is defined in one place:
    `UNVERIFIED:`. The script also checks the title, the em-dash rule and the reading level. Start
    with that list. Check every sentence about behaviour against the source.
    Keep only what you confirmed, drop the rest, and delete the facts file. Then hand the page to the
-   `docs-reviewer` agent. A draft
+   `docs-reviewer` agent on Opus. In Claude Code pass model `opus`.
+   In Copilot always pass the `model` argument of the task tool, with the newest Opus in its model list.
+   A draft
    with no confirmed claim beyond names and paths is still a page: say the name and where it lives.
 7. **Fix the reading level and the links, page by page.** Split the long sentences and swap the hard
    words, as the language page describes. A word that is the exact name of a thing goes on the allow

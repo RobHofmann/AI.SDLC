@@ -124,7 +124,8 @@ Repo-local files (the journey file, any diagram source and the front matter) nee
    ```
 
 5. **Checkpoint Alpha, then anchor on the issue.** Before any issue write, hand the draft to the
-   `draft-reviewer` agent on Opus 5.5 (model `opus` in Claude Code, `claude-opus-5.5` in Copilot) for a blind review. If you cannot run agents, check it against
+   `draft-reviewer` agent for a blind review, on Opus. In Claude Code pass model `opus`.
+   In Copilot always pass the `model` argument of the task tool, with the newest Opus in its model list. If you cannot run agents, check it against
    [node-templates.md](/.claude/skills/ai-sdlc-handbook/references/node-templates.md) yourself and say
    so at Checkpoint Alpha. Then stop and show these:
    - the review result and the diagram;

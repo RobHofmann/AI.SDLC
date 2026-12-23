@@ -51,7 +51,9 @@ check is unknown, never a pass.
    includes `🧒 ELI5`.
 4. **Governing references** - the ADR, spec or PRD the story rests on is linked when one is needed.
 5. **Single concern** - the criteria serve one concern and fit one story. A vertical slice through every layer is one concern.
-6. **Scope clean** - nothing in the text quietly adds a feature.
+6. **Scope clean** - nothing in the text quietly adds a feature. The last bullet of `⚠️ Risks & Blockers` in a
+   new story, bug or task starts with `Out of scope:` and names something specific. Fail a missing line, a
+   filler such as "other things", and "nothing" without a reason. Do not fail an existing issue for it.
 7. **Estimate honest** - compared against real stories and labelled `to-refine`.
 8. **Claims checked** - every technical claim was read in the code, or is an open question. Check a
    sample yourself with Grep.
@@ -114,8 +116,9 @@ creates, edits, comments on, closes or reopens an issue, commits or pushes.
 
 ## Output
 
-This agent is meant to run on Opus 5.5. Name the model you run on in the `Model:` line. When it is
-not Opus 5.5, say so there, because GitHub Copilot can run another model when it starts this agent.
+This agent is meant to run on Opus. Name the model you run on in the `Model:` line. When it is
+not an Opus model, say so there, because GitHub Copilot can run another model when it
+starts this agent.
 
 ```
 AGENT: draft-reviewer

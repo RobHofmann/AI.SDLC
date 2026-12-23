@@ -99,8 +99,8 @@ These were checked, not assumed. Each one decides where something lives.
     steps run without asking, and they stop only on the stop list. Agents are an accelerator, never a
     requirement: every hand-off names how to do the step without one. Contract:
     [orchestration.md](orchestration.md).
-12. **A human signs off.** An agent reports evidence. It never marks a criterion done or moves a work item
-    to done. It never resolves a flagged conflict, never approves a pull request, and never merges one on its own judgement. Constitution C09
+12. **A human signs off.** An agent reports evidence. It marks a criterion Done only on recorded proof, in
+    the pull request description. It never moves a work item to done. It never resolves a flagged conflict, never approves a pull request, and never merges one on its own judgement. Constitution C09
     ([constitution.md](constitution.md)).
 13. **One source, many repositories.** The core and the packs are shared from AI.SDLC and installed with
     APM. A repository installs the packs that fit its stack and keeps its own facts in `aisdlc.json`, so

@@ -88,6 +88,15 @@ Describe 'New-PullRequest' {
         ([regex]::Matches($state.Body, '## Before you publish')).Count | Should -Be 1
     }
 
+    It 'tells the person to read the code and do the steps under "For you", and to try the change when there is no such list' -Tag '#199' {
+        $state = @{}
+        Invoke-Helper -Parameters @{ Title = 'T'; Description = 'body text'; SourceBranch = '42-x'; GhInvoker = (New-Invoker -State $state) } | Out-Null
+
+        $bullet = @($state.Body -split "`n")[3]
+        $bullet | Should -BeLike '* Read the code yourself, then do each step under "For you".*'
+        $bullet | Should -BeLike '*Is there no such list? Then run the change and try it yourself.*'
+    }
+
     It 'asks gh for the isDraft field in the read-back' {
         $state = @{}
         Invoke-Helper -Parameters @{ Title = 'T'; Description = 'body text'; SourceBranch = '42-x'; GhInvoker = (New-Invoker -State $state) } | Out-Null

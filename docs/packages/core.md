@@ -19,11 +19,12 @@ The `core` package provides shared AI-SDLC agents, skills, gates, hooks, workflo
 ### Agents
 
 Agents live under `core/.apm/agents/`. Each names its model: `opus` for `architect`, `blind-judge`,
-`security-reviewer` and `spec-reviewer`, `sonnet` for `builder`, `code-reviewer`, `docs-reviewer`, `substrate-walker` and `test-analyzer`. `Check-AgentHygiene.ps1` allows only
-`opus`, `sonnet` or `inherit`. An `opus` agent names the model it runs on in a `Model:` line of its
-output. GitHub Copilot can run an agent on another model, and that line shows it. In Copilot the hand-off
-must pass the model, such as `claude-opus-5.5`: without it, the `task` tool does not start an agent whose
-file says `opus` or `sonnet`. Every agent is
+`code-reviewer`, `docs-reviewer`, `security-reviewer`, `spec-reviewer` and `test-analyzer`, `sonnet` for `builder` and `substrate-walker`. `Check-AgentHygiene.ps1` allows only
+`opus`, `sonnet` or `inherit`. Those short names follow the newest model that the install offers, so no shared agent or skill
+names a version number, and `tools/Check-ModelVersions.ps1` fails one. Every agent names the model it runs
+on in a `Model:` line of its output, because GitHub Copilot can run an agent on another model. In Copilot
+the hand-off must always pass the `model` argument. Without it, the agent runs on the session model with
+no warning. Every agent is
 read-only except `builder`, the one agent on the writer list of that gate. The agents carry no tracker
 tools: they read issues with `gh` or the GitHub MCP read tools.
 
@@ -31,9 +32,9 @@ tools: they read issues with `gh` or the GitHub MCP read tools.
 - `builder` builds a planned change test-first: it writes the tests and the code, and runs the build and the tests. It never commits, pushes or opens a pull request.
 - `blind-judge` scores two task outputs without knowing which output used the tested skill. It reads and scores, but never edits.
 - `docs-reviewer` checks both documentation layers, their links, related ADRs, and documentation gates. It runs gates only in check mode.
-- `spec-reviewer` checks whether a change is the right thing. It compares the diff with the approved GitHub issue and the governing ADRs, and reports missing, unasked and wrong behaviour, each with the criterion quoted. It reads criteria under `✅ Success Criteria` and `✅ Acceptance Criteria`. It has no shell, so `implement` reads the issue with `gh` and passes it in. `refactor` does not run it. See [ADR 0016](../adrs/0016-a-spec-review-runs-next-to-the-code-review.md).
+- `spec-reviewer` checks whether a change is the right thing. It compares the diff with the approved GitHub issue and the governing ADRs, and reports missing, unasked and wrong behaviour, each with the criterion quoted. It also reads the `Out of scope:` line, and quotes it when the change builds what the line leaves out. It reads criteria under `✅ Success Criteria` and `✅ Acceptance Criteria`. It has no shell, so `implement` reads the issue with `gh` and passes it in. `refactor` does not run it. See [ADR 0016](../adrs/0016-a-spec-review-runs-next-to-the-code-review.md).
 - `code-reviewer` reviews a change in any language against `code-conventions` and the convention skill of each changed file type. It looks for code no criterion asks for, swallowed failures and a second copy next to existing code. It also checks code rot, closed sets and comments that break C10.
-- `test-analyzer` checks whether the tests of a change prove each acceptance criterion, and flags tests that assert nothing or are surplus. It reads the test rules of each changed file type.
+- `test-analyzer` checks whether the tests of a change prove each acceptance criterion, and flags tests that assert nothing or are surplus. It reads the test rules of each changed file type. For a new or changed gate or hook it also reports a way around it that no test tries.
 - `security-reviewer` reviews a change in any language for security defects, and reads the `## Security` section of each changed file type's skill. It also voices the Lead in the `grilling` and `convene-personas` panels.
 - The three review agents moved here from the dotnet pack, so a repository with only core has them. They use the one severity scale of `code-conventions`: HIGH and MEDIUM. `update-constitution` uses `code-reviewer` in check mode.
 - `substrate-walker` gathers issue, architecture, spec, code, caller, reuse, and recent-change context. It reads but never writes. It reads issues with `gh` (read-only use) and greps the knowledge folder next to the repository docs when it exists.
@@ -50,7 +51,7 @@ Workflow skills include:
 
 - `guide-me` reports the current lifecycle phase and next step. Without an issue, it reads the skill descriptions and names the command that fits a situation.
 - `walk-substrate` gathers context before implementation. It is an internal step. For a change to C# or Razor it runs `scripts/Find-NearestExample.ps1`. That script names the test class of each touched type and the test doubles of its dependencies. When it finds nothing, it says "none found" and what it searched, and it always exits 0.
-- `implement` runs the development flow from a refined story to a tested pull request. Every change gets a plan, a one-line fix too, and the plan opens with an `Approach:` line. `/implement <n> manual` is the step-by-step mode. It stops for the person after the walk and after the plan. It also stops before the code of each test and before the review fixes. The evidence record names the model of the session and of each agent step.
+- `implement` runs the development flow from a refined story to a tested pull request. Every change gets a plan, a one-line fix too, and the plan opens with an `Approach:` line. `/implement <n> manual` is the step-by-step mode. It stops for the person after the walk and after the plan. It also stops before the code of each test and before the review fixes. After the green pre-flight it marks each criterion Done on recorded proof, or leaves it in the "For you" list ([Done or For you](../../core/.apm/skills/ai-sdlc-handbook/references/orchestration.md#done-or-for-you), [ADR 0035](../adrs/0035-an-agent-marks-a-criterion-done-on-recorded-proof.md)). The evidence record names the model of the session and of each agent step.
 - `refactor` improves code structure without changing observable behaviour. Like `implement`, it starts only from a refined issue: the `refined` label and a `size:<n>` label.
 - `wrap-up` updates tests, documentation, issues, and gates after code works. Then it commits and runs the pre-flight on that commit. It works only on a branch named with an issue number (`42-short-name`).
 - `run-preflight` runs local pull-request checks before a push. It is an internal step that `wrap-up` calls.
@@ -76,7 +77,7 @@ Framework support skills include:
 - `ai-sdlc-handbook` holds the full AI-SDLC rules and shared layout guidance.
 - `ai-sdlc-gates` explains deterministic gates and their exit codes.
 - `ai-sdlc-hooks` explains AI-SDLC hooks and clone setup.
-- `add-gate` turns a plain-language rule into a deterministic gate and test. Started by a person, a repository gate ends like `write-prd` after you agree to the diff. A shared gate goes to AI.SDLC through its own pull request.
+- `add-gate` turns a plain-language rule into a deterministic gate and test. Before it shows the gate, it tries ways around it and good input that it may block, from its page `references/ways-around.md`. Started by a person, a repository gate ends like `write-prd` after you agree to the diff. A shared gate goes to AI.SDLC through its own pull request.
 - `test-skills` checks skills with the layered test harness.
 - `capture-learning` sends a lesson to the rule that owns it. It has one entry for the session and one for the feedback on a pull request. Started by a person, a change to the repository ends like `write-prd`.
 - `handoff` writes the costly parts of a session to their own home, then a handoff document for the next session. Only a person starts it.
@@ -278,7 +279,7 @@ The agent never merges on its own judgement, because the owner's merge is the ap
 
 `Invoke-GitReadSignal.ps1` reads `git fetch`, `git log`, `git diff` and `git show` before they run. On `--upload-pack`, `--ext-diff` or `--output`, which run a program or write a file, it gives the agent one line that names the option and what it does. The command runs, because the threat is a mistake of the agent, not misuse ([ADR 0030](../adrs/0030-a-hook-signals-asks-or-refuses.md)). It reads the words with `Split-ShellWord`, so a quoted, joined or shortened option counts too. When it cannot read such a command as plain words, it says so in one line. It returns no permission decision, so it never allows, asks or refuses. The options it checks are a short list at the top of the script.
 
-The language page of the handbook holds three rules. They are CEFR B2 sentences and B1 words, English for what we keep, and the ASD-STE100 writing rules ([ADR 0023](../adrs/0023-a-story-has-six-sections-with-budgets-at-most-5-criteria-and-ste100.md)). Clause C11 points to all three. The `architect` plan has a `Proof:` line that names the test or the check by hand for each acceptance criterion.
+The language page of the handbook holds three rules. They are CEFR B2 sentences and B1 words, English for what we keep, and the ASD-STE100 writing rules ([ADR 0023](../adrs/0023-a-story-has-six-sections-with-budgets-at-most-5-criteria-and-ste100.md)). Clause C11 points to all three. The `architect` plan has a `Proof:` line that names a test, an agent check or a step for the person for each acceptance criterion.
 
 `Invoke-PostEditCheck.ps1` runs the house-style or build check that fits a file after an edit. Both edit hooks judge a file in a git worktree under the main checkout on that worktree. They use its root, its packs, its allow lists and its `apm.lock.yaml`. `Get-HookCheckoutRoot` in `HookPayload.psm1` finds that worktree.
 
@@ -322,7 +323,7 @@ Keep both documentation layers and a page for each unit. The documentation cover
 
 `implement`, `fix-bug` (github-issues pack), and `refactor` use `walk-substrate` before implementation.
 
-`implement` uses `architect` to write the plan and `builder` to build it test-first. The plan names the test class each touched type's tests go in (`Tests go in:`), and the builder reports what it reused (`Reused:`). The order is reuse, then extend, then new code, as `code-conventions` says. Two things stop the loop. One is a plan that adds product code only for a test seam. The other is a change where no acceptance criterion maps to a test or a check. `write-docs` uses `docs-reviewer` after documentation updates. Each hand-off names the model in both spellings: `opus` or `sonnet` for Claude Code, `claude-opus-5.5` or `claude-sonnet-5.5` for Copilot.
+`implement` uses `architect` to write the plan and `builder` to build it test-first. The plan names the test class each touched type's tests go in (`Tests go in:`), and the builder reports what it reused (`Reused:`). The order is reuse, then extend, then new code, as `code-conventions` says. Two things stop the loop. One is a plan that adds product code only for a test seam. The other is an acceptance criterion with no test, no agent check and no step for the person. `write-docs` uses `docs-reviewer` after documentation updates. Each hand-off names Opus or Sonnet without a version. Claude Code gets `opus` or `sonnet`. Copilot always passes the `model` argument, with the newest one in its list.
 
 `wrap-up` uses tests, both documentation layers, issues, and gates to complete a change. It is the single owner of the docs, the ADR check, the story and pull request contract, the lessons step, the commit and the pre-flight. `implement`, `refactor`, `fix-pr-feedback` and `adopt-docs` call it. `write-prd`, `write-pipeline` of the github pack, and `write-hypothesis`, `draw-customer-journey` and `write-research-summary` of the discovery pack call it for the repository files they write. `write-platform-note` of the knowledge pack writes to the knowledge repository instead, through its own branch and pull request there. `write-adr`, `update-constitution`, `write-docs`, `add-gate`, `capture-learning` and `write-api-spec` of the dotnet pack call it only when a person starts them. When `wrap-up` calls `write-docs`, `write-adr` or `capture-learning` itself, they write the files and do not call it back. None of them runs those steps itself; they push the commit it made. It stops before its first step on `main`, `master` or a branch with no issue number.
 

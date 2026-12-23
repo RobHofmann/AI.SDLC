@@ -34,7 +34,7 @@ The story template lives at `packs/github-issues/.apm/skills/write-story/referen
 
 ### The issue form
 
-A new issue has six sections, goal first: goal, background, approach, value, acceptance criteria, and risks. Each section has a budget: at most 3 bullets for the background, the value and the risks, and at most 5 for the approach. A story, bug or task has at most 5 criteria under `✅ Acceptance Criteria`; an epic and a spike have no limit. An issue with the heading `✅ Success Criteria` has the old form, with an ELI5 and at most 8 criteria. Every reader accepts both forms, and an old issue keeps its form unless a person asks.
+A new issue has six sections, goal first: goal, background, approach, value, acceptance criteria, and risks. Each section has a budget: at most 3 bullets for the background, the value and the risks, and at most 5 for the approach. The last risk of a story, bug or task is the fixed line `Out of scope:`. The readiness check fails a new draft without it, and `spec-reviewer` quotes it when a change builds what it leaves out. An existing issue without the line can still be built. A story, bug or task has at most 5 criteria under `✅ Acceptance Criteria`; an epic and a spike have no limit. An issue with the heading `✅ Success Criteria` has the old form, with an ELI5 and at most 8 criteria. Every reader accepts both forms, and an old issue keeps its form unless a person asks.
 
 The body holds conclusions only. Test results, probes and measurements go in one evidence comment per run, which starts with `Evidence YYYY-MM-DD HH:mm`. The one other dated comment is the docs impact of `grilling`, which starts with `📚 Docs impact YYYY-MM-DD HH:mm` and says per docs page what it will say. `write-story` posts both with `gh issue comment` after the Checkpoint Alpha go. The walk carries them into the context block: evidence as context, the docs impact as docs scope. Update mode rewrites a section the agent wrote, and only adds to text a person wrote.
 
@@ -46,6 +46,7 @@ The gate configuration lives at `packs/github-issues/.apm/skills/check-pr-contra
 
 - `The pull request is tied to a refined issue, and a data-model change has an ADR for that story` is blocking in the pull request build. Locally it is not applicable (exit 3).
 - `Each issue that an ADR names points back at that ADR` is advisory in the pull request build. Locally it is not applicable (exit 3).
+- `Each criterion of the story is Done with proof, or in the For you list` is advisory in the pull request build. Locally it is not applicable (exit 3), unless you pass `-PrNumber`.
 
 ### Scripts and tests
 
@@ -58,6 +59,10 @@ Its test is `packs/github-issues/tests/skills/check-pr-contract/scripts/Check-Pr
 `packs/github-issues/.apm/skills/check-pr-contract/scripts/Check-StoryBackEdges.ps1` checks whether an anchoring repository artifact has a backlink from its issue. It reads an ADR only when the change adds or changes the `story:` line of that ADR.
 
 Its test is `packs/github-issues/tests/skills/check-pr-contract/scripts/Check-StoryBackEdges.Tests.ps1`.
+
+`packs/github-issues/.apm/skills/check-pr-contract/scripts/Check-CriteriaProof.ps1` compares the criteria of every story of a pull request with its description. It warns on a criterion that is left out and on a Done without proof. It also warns on a named test that does not exist or is always skipped. It finds a skip in Pester, C#, JavaScript and TypeScript. In another language it only checks that the name is in the file. It runs no test. The line format is in the handbook ([Done or For you](../../core/.apm/skills/ai-sdlc-handbook/references/orchestration.md#done-or-for-you), [ADR 0035](../adrs/0035-an-agent-marks-a-criterion-done-on-recorded-proof.md)). It finds the stories with `Get-StoryKeyList` of `StoryMoveGh.psm1`, which `move-story` uses too. An edit of the description starts no run, so run the workflow again after one.
+
+Its test is `packs/github-issues/tests/skills/check-pr-contract/scripts/Check-CriteriaProof.Tests.ps1`.
 
 `packs/github-issues/.apm/skills/check-pr-contract/scripts/Invoke-IssuePreflight.ps1` provides the issue part of the local pre-flight through the PR-story contract, read with `gh`.
 It fails a branch whose name has no issue number (`42-short-name`) before it reads the issue, so that branch never gets a receipt.

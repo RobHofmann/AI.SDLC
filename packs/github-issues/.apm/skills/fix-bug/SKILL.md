@@ -110,8 +110,9 @@ the body, the labels (kind, priority and size among them), the links and the com
    the title or body change and the duplicate links. A diff the person confirms at Checkpoint Alpha is
    applied as shown, also when it rewrites the title or a false claim. A kind change (bug to story)
    is a label change (`--remove-label bug`), plus `--type` when the repository uses issue types.
-8. **Checkpoint Alpha.** Hand the triage to the `draft-reviewer` agent on Opus 5.5 (model `opus` in Claude Code,
-   `claude-opus-5.5` in Copilot) for a blind review. If you cannot run agents, check it yourself against
+8. **Checkpoint Alpha.** Hand the triage to the `draft-reviewer` agent for a blind review, on Opus.
+   In Claude Code pass model `opus`.
+   In Copilot always pass the `model` argument of the task tool, with the newest Opus in its model list. If you cannot run agents, check it yourself against
    the steps above and say so. Then stop once and show the review result, the `write-story`
    update-mode diff and the open questions for the reporter. Ask one confirmation that names every write
    ([orchestration.md](/.claude/skills/ai-sdlc-handbook/references/orchestration.md)). Then

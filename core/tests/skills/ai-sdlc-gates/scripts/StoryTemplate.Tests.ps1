@@ -79,6 +79,37 @@ Describe 'The story template has six sections with the goal first' -Skip:$NoSour
     }
 }
 
+Describe 'A new story says what is out of scope' -Skip:$NoSource {
+    It 'ends the risks of <Part> with the fixed line' -Tag '#196' -ForEach @(
+        @{ Part = 'the template'; Index = 0 }
+        @{ Part = 'the worked example'; Index = 1 }
+    ) {
+        $blocks = @([regex]::Matches($script:Template, '(?s)```\r?\n(🎯.*?)```') | ForEach-Object { $_.Groups[1].Value })
+        $blocks | Should -HaveCount 2
+        $risks = [regex]::Match($blocks[$Index], '(?s)⚠️ Risks & Blockers\s+(.*)$').Groups[1].Value
+        $bullets = @($risks -split '\r?\n' | Where-Object { $_ -match '^\* ' })
+        $bullets.Count | Should -BeLessOrEqual 3
+        $bullets[-1] | Should -Match '^\* Out of scope: \S'
+    }
+
+    It 'asks for the reason when nothing is out of scope' -Tag '#196' {
+        $script:Template | Should -Match '`Out of scope: nothing, because '
+    }
+
+    It 'fails a new draft and lets an existing story be built, in the readiness check' -Tag '#196' {
+        $script:Conventions | Should -Match '`Out of scope:` point is for a new story, bug or task'
+        $script:Conventions | Should -Match 'A missing `Out of scope:` line does not stop it'
+    }
+
+    It 'is read by <File>' -Tag '#196' -ForEach @(
+        @{ File = 'core/.apm/agents/spec-reviewer.agent.md' }
+        @{ File = 'packs/github-issues/.apm/agents/draft-reviewer.agent.md' }
+        @{ File = 'packs/github-issues/.apm/skills/write-story/SKILL.md' }
+    ) {
+        Read-Source $File | Should -Match '`Out of scope:`'
+    }
+}
+
 Describe 'The issue conventions state the limits of both forms' -Skip:$NoSource {
     It 'says at most 5 criteria, and 8 in the old form' {
         $script:Conventions | Should -Match 'at most 5 criteria, or 8 in the old form'

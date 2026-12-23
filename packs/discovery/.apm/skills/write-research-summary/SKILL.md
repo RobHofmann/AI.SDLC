@@ -89,8 +89,9 @@ Repo-local files (the synthesis file and its front matter) need no confirmation.
    issue from here: that skill owns creating work items, the house template, and duplicate-checking.
    Its draft joins the same Checkpoint Alpha below.
 
-4. **Checkpoint Alpha.** First hand the draft to the `draft-reviewer` agent
-   on Opus 5.5 (model `opus` in Claude Code, `claude-opus-5.5` in Copilot) for a blind review. If you cannot
+4. **Checkpoint Alpha.** First hand the draft to the `draft-reviewer` agent for a blind review, on Opus.
+   In Claude Code pass model `opus`.
+   In Copilot always pass the `model` argument of the task tool, with the newest Opus in its model list. If you cannot
    run agents, check it against [node-templates.md](/.claude/skills/ai-sdlc-handbook/references/node-templates.md)
    yourself and say so at Checkpoint Alpha. Then stop once and show these:
    - the review result;

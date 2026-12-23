@@ -141,7 +141,9 @@ the handbook page `docs-wiki.md` for the full rule. The points below are how thi
    hook runs the same scripts.
 10. **Review.** Run `git add --intent-to-add .` first, so the new pages show in the diff. Then hand
    the changed pages to the `docs-reviewer` agent
-   on Sonnet 5.5 (model `sonnet` in Claude Code, `claude-sonnet-5.5` in Copilot). It checks both layers against the change. If you cannot run agents, load `docs-wiki-conventions` and check the pages yourself.
+   on Opus. In Claude Code pass model `opus`.
+   In Copilot always pass the `model` argument of the task tool, with the newest Opus in its model list.
+   It checks both layers against the change. If you cannot run agents, load `docs-wiki-conventions` and check the pages yourself.
    Fix each finding or record why you declined it, for the evidence record.
 11. **Hand the work to a pull request (standalone run only).** A standalone run is one a person
    starts directly, not from `wrap-up`, a build loop or another skill. The work goes on a branch named

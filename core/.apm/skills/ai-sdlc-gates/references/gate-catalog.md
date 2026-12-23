@@ -420,6 +420,15 @@ A gate that fails or cannot check prints its checks text before its own output. 
 - Checks: It reads an ADR only when the change adds or changes its `story:` line. It reads the issue body with `gh`, and warns when the body does not mention the ADR. Exit 2 means no issue body could be read or there is no merge base. Exit 3 means no ADR story line changed or the run is not GitHub Actions.
 - Fix: Add the ADR to the Decisions and ADRs section of the issue body, and quote the story key in the ADR front matter.
 
+### Each criterion of the story is Done with proof, or in the For you list
+
+- Clause: C09
+- Mode: Advisory
+- Runs in: pull request action (as a warning), local run
+- Script: `.claude/skills/check-pr-contract/scripts/Check-CriteriaProof.ps1`
+- Checks: It reads the pull request and every story it names, and warns on a criterion that the description leaves out. It also warns on a Done without proof, and on a named test that does not exist or is always skipped. It does not see whether a test proves the criterion or passed. Exit 2 means the pull request or a story cannot be read, and exit 3 means there is no story to check.
+- Fix: Show each criterion as Done with its proof, or as a step in the For you list, and run the workflow again.
+
 ## sonarcloud
 
 ### MCP files hold the SonarQube token and organization, and every bearer token, as placeholders, never as values

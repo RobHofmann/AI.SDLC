@@ -22,7 +22,7 @@ Describe 'Deny-AgentMerge' {
     }
 
     Context 'the merge commands it asks about' {
-        It 'asks before <Command>' -ForEach @(
+        It 'asks before <Command>' -Tag '#192' -ForEach @(
             @{ Command = 'gh pr merge 42 --squash' }
             @{ Command = 'gh pr merge --auto --squash 42' }
             @{ Command = 'gh -R contoso/portal pr merge 42' }
@@ -52,7 +52,7 @@ Describe 'Deny-AgentMerge' {
     }
 
     Context 'the publish commands it asks about' {
-        It 'asks before <Command>' -ForEach @(
+        It 'asks before <Command>' -Tag '#192' -ForEach @(
             @{ Command = 'gh pr ready 42' }
             @{ Command = 'gh pr ready' }
             @{ Command = 'gh -R contoso/portal pr ready 42' }

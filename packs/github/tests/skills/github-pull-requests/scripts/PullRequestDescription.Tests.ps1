@@ -228,7 +228,7 @@ Describe 'PullRequestDescription' {
                 '## Before you publish'
                 ''
                 '* This pull request is a draft. Check the pull request and its contents before you publish it.'
-                '* Read the code yourself and test the code yourself: run it and try the change. A green build is not enough.'
+                '* Read the code yourself, then do each step under "For you". Is there no such list? Then run the change and try it yourself. A green build is not enough.'
                 '* Read the evidence record below and the open threads. Publish the draft only when you agree with it.'
                 '* The agent never publishes a draft on its own. Publishing is your step: click Ready for review.'
                 ''
@@ -297,7 +297,7 @@ Describe 'PullRequestDescription' {
         }
 
         It 'does not end the section on a heading inside a fence inside the section' -Tag '#105' {
-            $lines = @('## Before you publish', '```', '## Tests', '```', '* mine', '## Summary', '* one')
+            $lines = @('## Before you publish', '```', '## Tests', 'Fixes #n', '```', '* mine', '## Summary', '* one')
 
             @(Add-PrPublishCheck -Lines $lines) | Should -Be ($script:Block + @('## Summary', '* one'))
         }
@@ -310,6 +310,51 @@ Describe 'PullRequestDescription' {
 
         It 'keeps a line indented 4 spaces, which is code' -Tag '#105' {
             $lines = @('## Summary', '    ## Before you publish', '* kept')
+
+            @(Add-PrPublishCheck -Lines $lines) | Should -Be ($script:Block + $lines)
+        }
+
+        It 'keeps the line under a standard block that has no blank line after it' -Tag '#199' {
+            $lines = $script:Block[0..5] + @('One line of text.', '## Summary')
+
+            @(Add-PrPublishCheck -Lines $lines) | Should -Be ($script:Block + @('One line of text.', '## Summary'))
+        }
+
+        It 'removes a standard block that ends on the last line' -Tag '#199' {
+            $lines = @('## Summary') + $script:Block[0..5]
+
+            @(Add-PrPublishCheck -Lines $lines) | Should -Be ($script:Block + @('## Summary'))
+        }
+
+        It 'keeps the line "<Line>" under a block that a person edited' -Tag '#199' -ForEach @(
+            @{ Line = 'Fixes #n' }
+            @{ Line = '* closes: contoso/portal#n' }
+            @{ Line = 'Refs #n' }
+            @{ Line = 'Show the owner on the order page. Fixes #n' }
+            @{ Line = '- [x] **Fixes GH-n**' }
+            @{ Line = '**Fixes:** #n' }
+            @{ Line = '**Closes** #n' }
+            @{ Line = 'Resolves https://github.com/contoso/portal/issues/n' }
+        ) {
+            $lines = $script:Block[0..4] + @('* My own bullet.', '', $Line, '', '## Summary')
+
+            @(Add-PrPublishCheck -Lines $lines) | Should -Be ($script:Block + @($Line, '## Summary'))
+        }
+
+        It 'removes a line of an edited block that only starts with such a word' -Tag '#199' {
+            $lines = @('## Before you publish', '* Fixes are in the list below.', '## Summary')
+
+            @(Add-PrPublishCheck -Lines $lines) | Should -Be ($script:Block + @('## Summary'))
+        }
+
+        It 'keeps the lines under a standard block that follows a section of the caller' -Tag '#199' {
+            $lines = @('## Before you publish', '* mine') + $script:Block + @('One line of text.')
+
+            @(Add-PrPublishCheck -Lines $lines) | Should -Be ($script:Block + @('One line of text.'))
+        }
+
+        It 'keeps a standard block inside a code fence' -Tag '#199' {
+            $lines = @('## Summary', '```') + $script:Block + @('```', '* after')
 
             @(Add-PrPublishCheck -Lines $lines) | Should -Be ($script:Block + $lines)
         }
